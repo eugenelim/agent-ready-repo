@@ -120,3 +120,5 @@ One Core patch release; no migration or user configuration. Reinstalling the pre
 - Running self-host regeneration before the supervisor requests it invalidates the pinned run.
 
 ## Changelog
+
+- 2026-11-27: spec approved by owner
