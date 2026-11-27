@@ -111,3 +111,141 @@ None. The entry uses `git`, `make`, and `python3`.
 ### Stand-in gap
 
 A tool missing from the interpreter is a named skip, so that check stays uncovered.
+
+## Verify: supervisor snapshot transport
+
+### Surface
+
+The frozen candidate read by `execute-gates` and admitted by `report`, plus the
+Git blob transport and full scratch materializer measured separately. This entry
+is a draft until its success run and deliberate failing proof are recorded.
+
+### Launch
+
+From `<checkout>`, run the real-command preservation cases:
+
+```bash
+WORK_SUPERVISOR_INTEGRATION=1 PYTHONPATH=packages/agentbundle:packages/credbroker python3 -m pytest packs/core/tests/skills/work-loop/test_supervisor_execution.py packs/core/tests/skills/work-loop/test_supervisor_tdd.py -q -k 'test_execute_gates_observes_frozen_candidate or test_report_admits_observed_tree_after_working_tree_mutation'
+```
+
+The case setup in `test_supervisor_execution.py::_execution_repo` creates a
+disposable Git repository, commits the approved gate declaration, starts a run
+and obtains its implementation request. Its CLI boundary is:
+
+```bash
+python3 <checkout>/packs/core/.apm/skills/work-loop/scripts/work-supervisor.py execute-gates <spec-dir> --request <request-id>
+python3 <checkout>/packs/core/.apm/skills/work-loop/scripts/work-supervisor.py report <spec-dir> <result-file>
+```
+
+Run those commands only from the fixture repository, using its issued request
+and the report document built by the preservation case.
+
+### Ready
+
+The fixture has an `implement-task` request. A successful execution returns an
+execution ID, a frozen candidate digest and `outcome: passed`. A successful
+report admits the observed candidate after the checkout has changed.
+
+### Doctor
+
+`python3 <checkout>/packs/core/.apm/skills/work-loop/scripts/work-supervisor.py --help`
+exits 0. `git cat-file -t <tree>` prints `tree` for the frozen measurement input.
+The active Python environment has the repository's test tools; do not install
+the repository packages.
+
+### Isolation
+
+Use a new scratch directory for each lifecycle run. Record its path and every
+child handle. The fixture owns its Git state, execution records and candidate
+files. The measurement driver reads one named tree from `<checkout>` and writes
+only to its own temporary directories. Keep the driver, its context file,
+baseline sources, hashes and raw results in `<evidence-dir>` outside the measured
+tree. Use the changed source files for the batch variant, including uncommitted
+edits; finish edits before comparing variants.
+
+### Drive
+
+1. Run the launch command and retain its complete output and exit code. Check
+   that the cases ran, without integration skips. The execution case checks
+   frozen bytes, gate output and recorded outcome; the report case checks the
+   admitted bytes after a checkout edit.
+2. In a disposable copy of the driven implementation, make one deliberate
+   content or executable-mode mutation at materialization. Rerun the matching
+   preservation case. Require a nonzero result from its content or mode oracle.
+   Record the exact patch and catching assertion; remove only that copy afterward.
+3. Restore the external measurement driver and `context.json` from the delivery's
+   evidence bundle. Verify their recorded hashes. Its baseline sources come from
+   `d3bf9833e3addf31614dcc5525c36d9fe499a2b7`; its context names the baseline and
+   current script directories, repository root and one fixed tree. Both variants
+   must use that same tree. A missing driver or context blocks measurement.
+4. For each of `transport` and `materialize`, run five pairs. Use scalar then
+   batch for pairs 1, 3 and 5; batch then scalar for pairs 2 and 4. Each invocation
+   is `python3 <evidence-dir>/measure.py --variant <scalar-or-batch> --mode <mode>`.
+   Keep each JSON result and exit code. Do not use `--max-entries` for a reported
+   full-tree sample. Run separate samples with `--trace` for allocation evidence;
+   exclude those from the timing comparison.
+5. Run `PYTHONPATH=packages/agentbundle:packages/credbroker python3 <evidence-dir>/lifecycle.py`.
+   It uses the execution fixture and real `execute-gates` command to time capture,
+   materialization, approved gate execution and cleanup separately. It creates
+   256 files of 4,100 bytes each and repeats the same candidate five times,
+   recording the first cold scan and later warm scans. Require passing outcomes
+   and one unchanged candidate digest. Run this stage driver against each source
+   variant and preserve its source-selection inputs with the results.
+6. Compare each variant's item count, content byte count, content digest and
+   error count before interpreting times. Report the median, minimum, maximum
+   and five-run count for each surface. Overlapping ranges mean no measurable
+   difference. Reject failed, partial or changed-tree samples.
+
+### Features
+
+Frozen bytes and modes, admission after checkout mutation, bounded blob transport,
+transport call counts and full-copy cost.
+The focused Git suite separately exercises binary and empty blobs, duplicate
+content, protocol refusals, byte caps, deadlines and child cleanup.
+
+### Evidence
+
+Keep commands, source revisions and hashes, the frozen tree ID, path and unique
+blob counts, content bytes, Git-call counts, timings, error counts and mutation
+output in `<evidence-dir>`. Record durable summaries in the delivery's verification
+ledger. Preserve the external driver and context alongside the raw results so
+the run can be repeated.
+
+Report these modeled limits separately from measured memory: 256 IDs per
+metadata request; 16,640 request bytes and 32,768 metadata response bytes at the
+SHA-256 ceiling; 67,108,864 declared content bytes per payload request; and
+67,141,888 bytes including maximum framing. Runner chunks, the joined response
+and a yielded blob can coexist. Report Python peak allocations and process peak
+RSS separately; the content cap is not a 64 MiB process-memory promise.
+
+### Proof limits
+
+Transport timing excludes directory creation and file writes. Materialization
+timing excludes initial module loading, fixed port setup, validation after the
+copy and cleanup. Lifecycle stage samples expose those other costs but do not
+establish a general speed claim. The scratch directory is neither an OS sandbox
+nor a hermetic environment. A parser test alone does not prove passing execution
+or admission. The deliberate failing proof has no passing grade or receipt.
+
+### Cleanup
+
+Remove only the scratch directories and processes whose handles this run
+recorded. Require every refused batch child to have exited. Never weaken process
+identity checks to bypass a host restriction. Keep the evidence bundle, then
+check that its transcripts, driver, context and mutation proof still exist.
+
+### Helpers
+
+The existing `test_supervisor_execution.py` fixture, the preservation cases in
+that suite and `test_supervisor_tdd.py`, `test_supervisor_git.py`,
+`supervisor_harness.py`, the public supervisor CLI, and
+the archived external `measure.py` and `lifecycle.py` drivers. No measurement
+helper is installed or shipped with the pack.
+
+### Stand-in gap
+
+Lifecycle files and gates are synthetic but use real Git and the public command
+boundary. Full-tree transport and materialization use the named repository tree.
+Failure fixtures replace selected Git responses; real-Git cases cover accepted
+framing and sizes. Network behavior, other operating systems and arbitrary
+consumer gate commands remain uncovered.

@@ -6,6 +6,7 @@ uses a real temporary repository; a marker file proves a planted command ran.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -349,6 +350,8 @@ def test_planted_code_runs_nothing_during_any_supervisor_git_call(
         ws.git.run("diff", "HEAD~1", "HEAD")
         ws.git.run("diff-tree", "-p", "--root", "HEAD")
         ws.git.run("archive", "--format=tar", "HEAD")
+        oid = ws.git.run("rev-parse", "HEAD:README.md").decode().strip()
+        assert list(ws.git.iter_blobs([oid], check_budget=lambda: None)) == [b"base\nmore\n"]
     assert sorted(p.name for p in marks.iterdir()) == []
 
 
@@ -773,6 +776,346 @@ def test_an_oversized_stdout_kills_the_child_and_refuses_by_code(
     with pytest.raises(_git_module.SupervisorGitError) as refused:
         _bounded("import sys\nsys.stdout.write('o' * 1000000)\n", limit=1000)
     assert refused.value.code == "denied-git-output-too-large"
+
+
+@pytest.mark.parametrize("count, expected_calls", [(0, 0), (1, 2), (256, 2), (257, 4), (1024, 8)])
+def test_batch_blobs_bound_real_git_calls_and_preserve_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, count: int, expected_calls: int,
+) -> None:
+    """Repeated one-byte entries still obey the count cap and preserve entry order."""
+    repo = h.make_repo(tmp_path)
+    port = h.workspace(repo).git
+    with h.git_identity():
+        oid = port.run("hash-object", "-w", "--stdin", stdin=b"x").decode().strip()
+        calls: list[tuple[tuple[str, ...], dict[str, Any]]] = []
+        real = port.hardened.run
+
+        def record(*args: str, **kwargs: Any) -> bytes:
+            """Count actual transport calls after fixed Git setup."""
+            calls.append((args, kwargs))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(port.hardened, "run", record)
+        actual = list(port.iter_blobs(iter([oid] * count), check_budget=lambda: None))
+    assert actual == [b"x"] * count
+    assert len(calls) == expected_calls
+    assert all(len(kwargs["stdin"].splitlines()) <= 256 for _, kwargs in calls)
+    assert [args for args, _ in calls] == [
+        ("cat-file", "--batch-check"), ("cat-file", "--batch"),
+    ] * (expected_calls // 2)
+
+
+@pytest.mark.parametrize("contents, request_sizes", [
+    ([b"", b"abc", b"de", b"\x00\n\xff", b"abc", b""], [3, 1, 2]),
+    ([b"12345", b"", b"x"], [2, 1]),
+    ([b"", b""], [2]),
+])
+def test_batch_blobs_split_real_objects_by_declared_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    contents: list[bytes], request_sizes: list[int],
+) -> None:
+    """Binary delimiters, duplicates and empty blobs survive exact-cap splits."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    with h.git_identity():
+        oids = [port.run("hash-object", "-w", "--stdin", stdin=data).decode().strip()
+                for data in contents]
+        calls: list[tuple[tuple[str, ...], dict[str, Any]]] = []
+        real = port.hardened.run
+
+        def record(*args: str, **kwargs: Any) -> bytes:
+            """Record real batch requests and their runner output caps."""
+            calls.append((args, kwargs))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(port.hardened, "run", record)
+        actual = list(port.iter_blobs(oids, limit=5, check_budget=lambda: None))
+    assert actual == contents
+    payloads = [kwargs for args, kwargs in calls if args == ("cat-file", "--batch")]
+    assert [len(kwargs["stdin"].splitlines()) for kwargs in payloads] == request_sizes
+    lengths = dict(zip(oids, map(len, contents), strict=True))
+    for kwargs in payloads:
+        ids = kwargs["stdin"].decode().splitlines()
+        size = sum(lengths[oid] for oid in ids)
+        assert size <= 5
+        assert kwargs["limit"] == size + 129 * len(ids)
+    assert calls[0][1]["limit"] == 128 * len(oids)
+
+
+_BATCH_OID = "a" * 40
+_BATCH_HEADER = (_BATCH_OID + " blob 1\n").encode()
+_BAD_BATCH_HEADERS = [
+    b"", (_BATCH_OID + " missing\n").encode(),
+    ("b" * 40 + " blob 1\n").encode(),
+    (_BATCH_OID + " tree 1\n").encode(),
+    *[(_BATCH_OID + " blob " + size + "\n").encode()
+      for size in ("-1", "+1", "01", "1.0", "x", "", "1 ", "1" * 100)],
+    (_BATCH_OID + "\tblob 1\n").encode(),
+    (_BATCH_OID + "  blob 1\n").encode(),
+    _BATCH_HEADER[:-1], _BATCH_HEADER[:-1] + b"\r\n",
+    _BATCH_HEADER.replace(b"blob", b"bl\x00b"),
+]
+
+
+@pytest.mark.parametrize("phase", ["metadata", "payload"])
+@pytest.mark.parametrize("header", _BAD_BATCH_HEADERS)
+def test_batch_blobs_refuse_malformed_headers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str, header: bytes,
+) -> None:
+    """Both response stages require an exact, bounded blob header."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    calls: list[str] = []
+
+    def response(*args: str, **kwargs: Any) -> bytes:
+        """Supply a malformed response at the existing hardened-runner seam."""
+        calls.append(args[1])
+        if args[1] == "--batch-check":
+            return header if phase == "metadata" else _BATCH_HEADER
+        return header + b"x\n"
+
+    monkeypatch.setattr(port.hardened, "run", response)
+    with pytest.raises(_git_module.SupervisorGitError, match="batch"):
+        list(port.iter_blobs([_BATCH_OID], check_budget=lambda: None))
+    assert calls == (["--batch-check"] if phase == "metadata"
+                     else ["--batch-check", "--batch"])
+
+
+@pytest.mark.parametrize("metadata, payload, count", [
+    (_BATCH_HEADER * 2, _BATCH_HEADER + b"x\n", 1),
+    (_BATCH_HEADER, _BATCH_HEADER + b"x\n", 2),
+    (_BATCH_HEADER, b"", 1),
+    (_BATCH_HEADER, _BATCH_HEADER + b"x", 1),
+    (_BATCH_HEADER, _BATCH_HEADER, 1),
+    (_BATCH_HEADER, _BATCH_HEADER + b"x\x00", 1),
+    (_BATCH_HEADER, _BATCH_HEADER + b"x\r\n", 1),
+    (_BATCH_HEADER, (_BATCH_HEADER + b"x\n") * 2, 1),
+    (_BATCH_HEADER, _BATCH_HEADER.replace(b"blob 1", b"blob 2") + b"xx\n", 1),
+])
+def test_batch_blobs_refuse_incomplete_or_extra_responses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    metadata: bytes, payload: bytes, count: int,
+) -> None:
+    """The declared lengths, separators, response count and final offset must agree."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+
+    def response(*args: str, **kwargs: Any) -> bytes:
+        """Return the supplied metadata or payload fixture."""
+        return metadata if args[1] == "--batch-check" else payload
+
+    monkeypatch.setattr(port.hardened, "run", response)
+    with pytest.raises(_git_module.SupervisorGitError, match="batch"):
+        list(port.iter_blobs([_BATCH_OID] * count, check_budget=lambda: None))
+
+
+@pytest.mark.parametrize("oid", ["HEAD", "a" * 39, "a" * 41, "a" * 63, "a" * 65,
+                                  "A" * 40, "g" * 40, "a" * 40 + "\n"])
+def test_batch_blobs_validate_ids_before_sending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, oid: str,
+) -> None:
+    """Only full lowercase SHA-1 or SHA-256 IDs can enter the request stream."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+
+    def unexpected(*args: str, **kwargs: Any) -> bytes:
+        """Invalid input must refuse before any Git call."""
+        pytest.fail("invalid object ID was sent to Git")
+
+    monkeypatch.setattr(port.hardened, "run", unexpected)
+    with pytest.raises(_git_module.SupervisorGitError, match="object ID"):
+        list(port.iter_blobs([oid], check_budget=lambda: None))
+
+
+def test_batch_blobs_refuse_oversize_metadata_without_requesting_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A one-byte excess is refused before sending any payload request."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    calls: list[str] = []
+
+    def response(*args: str, **kwargs: Any) -> bytes:
+        """Only the declared size is needed to reject the blob."""
+        calls.append(args[1])
+        return (_BATCH_OID + " blob 67108865\n").encode()
+
+    monkeypatch.setattr(port.hardened, "run", response)
+    with pytest.raises(_git_module.SupervisorGitError) as refused:
+        list(port.iter_blobs([_BATCH_OID], check_budget=lambda: None))
+    assert refused.value.code == "denied-git-output-too-large"
+    assert calls == ["--batch-check"]
+
+
+def test_batch_blobs_accept_real_64_mib_boundary_and_refuse_one_more_byte(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The production cap accepts an actual blob and rejects its one-byte extension."""
+    repo = h.make_repo(tmp_path)
+    source = repo / "large-blob"
+    digest = hashlib.sha256()
+    with source.open("wb") as stream:
+        for _ in range(64):
+            chunk = b"z" * (1024 * 1024)
+            stream.write(chunk)
+            digest.update(chunk)
+    oid = h.git(repo, "hash-object", "-w", str(source)).strip()
+    with source.open("ab") as stream:
+        stream.write(b"!")
+    too_large = h.git(repo, "hash-object", "-w", str(source)).strip()
+    port = h.workspace(repo).git
+    with h.git_identity():
+        blobs = port.iter_blobs([oid], check_budget=lambda: None)
+        content = next(blobs)
+        assert len(content) == 64 * 1024 * 1024
+        assert hashlib.sha256(content).digest() == digest.digest()
+        with pytest.raises(StopIteration):
+            next(blobs)
+        del content
+        calls: list[tuple[str, ...]] = []
+        real = port.hardened.run
+
+        def record(*args: str, **kwargs: Any) -> bytes:
+            """Observe whether an oversized real object reaches payload transport."""
+            calls.append(args)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(port.hardened, "run", record)
+        with pytest.raises(_git_module.SupervisorGitError) as refused:
+            list(port.iter_blobs([too_large], check_budget=lambda: None))
+    assert refused.value.code == "denied-git-output-too-large"
+    assert calls == [("cat-file", "--batch-check")]
+
+
+def test_batch_blobs_read_sha256_objects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Full SHA-256 IDs use the same validated framing as SHA-1 IDs."""
+    monkeypatch.setenv("GIT_DEFAULT_HASH", "sha256")
+    port = h.workspace(h.make_repo(tmp_path)).git
+    with h.git_identity():
+        oid = port.run("hash-object", "-w", "--stdin", stdin=b"\0sha256\n").decode().strip()
+        assert len(oid) == 64
+        assert list(port.iter_blobs([oid], check_budget=lambda: None)) == [b"\0sha256\n"]
+
+
+@pytest.mark.parametrize("after_calls", [0, 1, 2])
+def test_batch_blobs_check_shared_budget_around_each_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, after_calls: int,
+) -> None:
+    """Expiry before a request or on either response refuses without returning content."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    calls: list[str] = []
+
+    def response(*args: str, **kwargs: Any) -> bytes:
+        """Advance the fixture clock by one call."""
+        calls.append(args[1])
+        return _BATCH_HEADER + (b"x\n" if args[1] == "--batch" else b"")
+
+    def check_budget() -> None:
+        """Represent the materializer's shared deadline check."""
+        if len(calls) >= after_calls:
+            raise TimeoutError("shared budget expired")
+
+    monkeypatch.setattr(port.hardened, "run", response)
+    with pytest.raises(TimeoutError, match="shared budget"):
+        list(port.iter_blobs([_BATCH_OID], check_budget=check_budget))
+    assert len(calls) == after_calls
+
+
+def test_batch_blobs_recheck_budget_after_consumer_returns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Time spent writing one blob cannot authorize a later payload request."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    calls: list[str] = []
+    expired = False
+
+    def response(*args: str, **kwargs: Any) -> bytes:
+        """Return two metadata records but one payload per request."""
+        calls.append(args[1])
+        return _BATCH_HEADER * 2 if args[1] == "--batch-check" else _BATCH_HEADER + b"x\n"
+
+    def check_budget() -> None:
+        """Expire while the consumer holds the first blob."""
+        if expired:
+            raise TimeoutError("shared budget expired")
+
+    monkeypatch.setattr(port.hardened, "run", response)
+    blobs = port.iter_blobs([_BATCH_OID] * 2, limit=1, check_budget=check_budget)
+    assert next(blobs) == b"x"
+    expired = True
+    with pytest.raises(TimeoutError, match="shared budget"):
+        next(blobs)
+    assert calls == ["--batch-check", "--batch"]
+
+
+@pytest.mark.parametrize("phase", ["--batch-check", "--batch"])
+@pytest.mark.parametrize("failure", ["timeout", "stdout", "stderr", "interrupt", "stdin-close"])
+def test_batch_blobs_runner_failures_leave_no_live_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str, failure: str,
+) -> None:
+    """The real bounded runner kills and reaps a refused batch child at either stage."""
+    port = h.workspace(h.make_repo(tmp_path)).git
+    with h.git_identity():
+        oid = port.run("hash-object", "-w", "--stdin", stdin=b"x").decode().strip()
+    real_launch = _git_module._launch_bounded
+    real_popen = _git_module.subprocess.Popen
+    real_join = _git_module.threading.Thread.join
+    children: list[subprocess.Popen[bytes]] = []
+    interrupted = False
+
+    def popen(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        """Keep a handle to the exact children started by this test."""
+        child = real_popen(*args, **kwargs)
+        children.append(child)
+        return child
+
+    def join(thread: Any, timeout: float | None = None) -> None:
+        """Interrupt after the runner has started its child and drain threads."""
+        nonlocal interrupted
+        if failure == "interrupt" and not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt
+        real_join(thread, timeout)
+
+    def launch(argv: list[str], **kwargs: Any) -> Any:
+        """Replace only the selected batch process, preserving runner controls."""
+        if phase not in argv:
+            return real_launch(argv, **kwargs)
+        scripts = {
+            "timeout": "import time; time.sleep(120)",
+            "interrupt": "import time; time.sleep(120)",
+            "stdout": "import sys; sys.stdout.buffer.write(b'x' * 1000000)",
+            "stderr": "import sys; sys.stderr.buffer.write(b'x' * 1000000)",
+            "stdin-close": "import os; os.close(0)",
+        }
+        with monkeypatch.context() as scoped:
+            scoped.setattr(_git_module.subprocess, "Popen", popen)
+            scoped.setattr(_git_module.threading.Thread, "join", join)
+            return real_launch([sys.executable, "-c", scripts[failure]], **kwargs)
+
+    monkeypatch.setattr(_git_module, "_launch_bounded", launch)
+    monkeypatch.setattr(_git_module, "GIT_TIMEOUT_S", .5)
+    expected = KeyboardInterrupt if failure == "interrupt" else _git_module.SupervisorGitError
+    with h.git_identity(), pytest.raises(expected) as refused:
+        list(port.iter_blobs([oid], check_budget=lambda: None))
+    if failure != "interrupt":
+        assert refused.value.code == {
+            "timeout": "denied-git-unavailable", "stdout": "denied-git-output-too-large",
+            "stderr": "denied-git-output-too-large", "stdin-close": "denied-git-batch",
+        }[failure]
+    assert len(children) == 1
+    assert all(child.poll() is not None for child in children)
+
+
+def test_batch_blobs_keep_pinned_git_control_checks(tmp_path: Path) -> None:
+    """A batch read still refuses when the previously pinned Git directory disappears."""
+    repo = h.make_repo(tmp_path)
+    port = h.workspace(repo).git
+    with h.git_identity():
+        oid = port.run("hash-object", "-w", "--stdin", stdin=b"x").decode().strip()
+        (repo / ".git").rename(repo / "moved-git")
+        with pytest.raises(_git_module.SupervisorGitError) as refused:
+            list(port.iter_blobs([oid], check_budget=lambda: None))
+    assert refused.value.code == "denied-git-control-state"
+
+
 # ── the whole-tree scans seed their private index from the work tree's own ──
 
 
