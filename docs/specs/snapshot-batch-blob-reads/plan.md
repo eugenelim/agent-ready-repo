@@ -1,0 +1,122 @@
+# Plan: Snapshot batch blob reads
+
+- **Spec:** [spec.md](spec.md)
+- **Status:** Drafting
+- **Repository anchors:** `docs/architecture/work-loop-product-ref.md`; `GitPort.blob`, `HardenedGit.run` and `_launch_bounded`; `_materialize` and `test_supervisor_execution.py`; `test_supervisor_git.py`. No new module, dependency or abstraction layer. The security-boundary trigger fires because the change parses Git responses and controls resource use.
+
+## Approach
+
+Add a bounded batch iterator to the existing Git port, then consume it in the existing materializer. Keep the scalar blob reader for its other consumers. Separate transport tests from filesystem/admission tests, then measure both costs and ship one Core patch release.
+
+## Constraints
+
+The request preserves frozen Git trees, execution-specific manifests, warm private indexes and disposable gate directories. There is no new published schema. The standard library and the existing bounded runner cover the transport; a new process protocol layer and persistent cache are declined under the repository's reuse rule.
+
+Expected review shape: DEEP, split into three dependency-ordered tasks with independent transport, materialization and measurement proof. One release joins them; generated projections are mechanical. Inspect final behavior/test line counts before completion.
+
+## Construction tests
+
+Each task owns its tests below. `WORK_SUPERVISOR_INTEGRATION=1` enables the real-Git integration cases; an unintended skip is an evidence gap. The focused suite is the four files named in the spec's gate declaration. `make precheck` runs in the primary checkout because a gate scratch directory deliberately has no `.git`.
+
+## Durable-output map
+
+| Output | Task | Implementation evidence | Closeout evidence |
+| --- | --- | --- | --- |
+| Architecture snapshot subsection | T2 | Current transport description | Matches code and guarantee |
+| Snapshot verify entry | T1, T3 | Executed recipe and deliberate failing proof | Commands, subjects, limits retained |
+| Core release | T3 | Version bump, fragment, projections | Precheck and zero-diff rebuild |
+| Delivery evidence | T1–T3 | Verification ledger and completion handoff | Every accepted criterion has current evidence |
+
+## Design (LLD)
+
+### Interfaces and data flow
+
+Owned by: T1, T2
+
+The new GitPort iterator consumes object IDs in entry order and yields each blob for immediate use. Exact method naming is implementation-discovered inside `_supervisor_commit.py`; the constraint is a bounded iterator through `GitPort.run`, not a whole-tree byte dictionary. Repeated IDs may be requested repeatedly; deduplication is optional within a chunk and must not share file inodes.
+
+Use `cat-file --batch-check` for metadata in groups of at most 256 IDs. Check that each input is a full lowercase 40- or 64-digit hexadecimal object ID before sending it. Parse exactly one response per request: matching ID, `blob` type and a canonical nonnegative decimal size. Refuse oversized blobs before issuing their payload request. Limit each header to 128 bytes including its newline.
+
+Partition that metadata group in order into payload chunks whose declared sizes total at most 64 MiB. Fetch each with `cat-file --batch` through the hardened bounded runner. Its stdout cap is the sum of declared content bytes plus 129 bytes per requested object (header plus payload newline). Parse by declared length, never by scanning payload delimiters. Validate the returned ID, type, size, exact content length, trailing newline, response count and final consumed offset. Release the previous payload before fetching another chunk.
+
+Metadata buffering is at most 32,768 response bytes and 16,640 request bytes for 256 SHA-256 IDs. A framed payload response is at most 67,141,888 bytes. Runner chunks, its joined response and the yielded content can temporarily coexist, so this is a byte-buffer bound, not a 64 MiB process-RSS claim; report the observed peak separately. Do not accumulate yielded blob copies.
+
+The existing materializer's preflight, exclusive file creation, executable bits, delayed symlink creation and final complete-link-graph validation stay in place. Each duplicate-content regular file is written separately. The Git port does not interpret paths.
+
+### Failure and deadlines
+
+Owned by: T1, T2
+
+Reuse `HardenedGit.run` and `_launch_bounded` for config/environment neutralization, pinned control checks, simultaneous pipe draining, byte caps, per-call timeout, child kill and wait. Keep the existing timeout ceiling and lock cleanup reserve. Check the shared materialization deadline before and after each batch call and during consumption; expiry aborts through the existing execution cleanup path. Do not add a raw subprocess path or silently retry malformed output.
+
+The existing execution record and mode-sensitive, execution-specific candidate manifests remain untouched. `_supervisor_tdd.py` is a preservation consumer, not an intended production edit.
+
+### Measurement and evidence
+
+Owned by: T3
+
+The baseline is the original materializer and scalar reader from `d3bf9833e3addf31614dcc5525c36d9fe499a2b7`, applied to the same frozen tree as the new implementation. Capture that implementation in disposable evidence tooling before source changes. Use an isolated Git fixture for capture and execution lifecycle measurement; use the frozen current repository tree for transport and full-materialization comparison. Record capture, transport, directory creation/write/link checks, approved gate time and cleanup separately without adding production telemetry.
+
+Alternate old/new then new/old order until each variant has five observations for each measured surface. Report median, range, path/content counts, output bytes, process counts and refusal/error counts. Distinguish modeled buffer ceilings from measured Python allocation/RSS values. Do not multiply the historical 100-blob microbenchmark into a full-run speed claim. Report overlapping timing ranges as no measurable difference.
+
+## Tasks
+
+### T1: Bounded transport rejects invalid responses and reduces Git calls
+
+**Depends on:** none
+
+**Touches:** packs/core/.apm/skills/work-loop/scripts/_supervisor_commit.py, packs/core/tests/skills/work-loop/test_supervisor_git.py, docs/VERIFICATION.md
+
+**Verification mode:** TDD; measurement preparation.
+
+**Tests:**
+- AC-0004, AC-0005: use the existing hardened-runner seam for malformed-response fixtures, and actual Git objects for empty/binary/repeated objects and size-boundary acceptance. Cover negative sizes, overlong/invalid headers, missing/wrong objects, truncated data, separators and extra responses; assert oversize metadata sends no payload request. Run the declared parser rules against recorded output from this checkout, counting accepted and rejected records before locking the refusal matrix.
+- AC-0008: instrument actual Git-port calls for zero, one, 256, 257 and 1,024 small objects. Force payload splitting with a small test cap, including exact-cap, cap-plus-one, duplicate and zero-byte objects. Assert output bytes independently from the generated expectations.
+- AC-0006, AC-0007, AC-0010: run the existing runner timeout, slow-drip, silent-child, stderr/stdout flood, stdin-close and config/control tests; add batch-call refusal cases at the runner boundary if the existing cases do not reach it.
+- Create the snapshot verify entry and retain the baseline driver before production changes. The entry covers both the materializer and the public `execute-gates`/`report` journey in a disposable repository. It records the exact commands, evidence check, cleanup handles and proof limits. Its success and deliberate-failure runs belong to T2/T3 before their modes can be claimed.
+
+**Done when:** the T1 Tests pass, `make lint-ruff lint-mypy` passes, and `make precheck` reports no new failure after the required release/projection stage. No repository package is installed.
+
+### T2: Batch materialization retains frozen-input admission and safe files
+
+**Depends on:** T1
+
+**Touches:** packs/core/.apm/skills/work-loop/scripts/_supervisor_execution.py, packs/core/tests/skills/work-loop/test_supervisor_execution.py, packs/core/tests/skills/work-loop/test_supervisor_tdd.py, docs/architecture/work-loop-product-ref.md
+
+**Verification mode:** TDD; behavior pin; manual QA.
+
+**Tests:**
+- AC-0001, AC-0003: compare both materializers over one frozen fixture with executable, binary, empty, duplicate-content, deletion and confined-link entries; compare public index bytes and refs before/after. Assert distinct regular-file inode identities. Pin the expected map independently and show a deliberate wrong-content or wrong-mode mutation fails it.
+- AC-0002: retain `test_execute_gates_observes_frozen_candidate`, mode-manifest tests and `test_report_admits_observed_tree_after_working_tree_mutation`; drive the installed public commands in the verify entry and observe the admitted file bytes and mode after a checkout edit.
+- AC-0004, AC-0006, AC-0010: inject batch protocol and timing failures into observed execution, assert no passing record and inspect process termination and scratch cleanup. Preserve interrupted-execution and cleanup-failure behavior.
+- AC-0007: retain path spelling, `.git`, depth, unsupported mode, link graph, preexisting hardlink/symlink and large-blob cases; adapt test doubles only where the transport interface changes. Run warm/cold-index equivalence and forged-index protections unchanged.
+
+**Done when:** the T2 Tests and the focused four-suite gate pass, `make lint-ruff lint-mypy` passes, and the real invocation plus failing mutation proof is recorded. The architecture subsection reflects the resulting behavior.
+
+### T3: Measured transport and the Core release are reviewable
+
+**Depends on:** T2
+
+**Touches:** packs/core/pack.toml, packs/core/.claude-plugin/plugin.json, packs/core/tests/skills/work-loop/, docs/product/changelog.d/, docs/VERIFICATION.md, generated adapter projections
+
+**Verification mode:** Measurement; goal-based check; manual QA.
+
+**Tests:**
+- AC-0009: run the saved driver against the fixed current tree using the design's alternating schedule. Record five samples per side for transport and full materialization, plus separate lifecycle-stage measurements and explicit budgets. Do not treat a changed tree, partial copy, failed command or leftover child as a timing sample.
+- AC-0001 through AC-0008: rerun the focused suites after integration and the supervisor's projection regeneration. Update the pack eval coverage for the added transport behavior without introducing a second test harness.
+- Run `make lint-ruff lint-mypy`, `make precheck`, the documented agentbundle CLI verification, and `make build-self` followed by a zero-diff repeat when the supervisor requests regeneration. Keep the installed supervisor pinned during earlier tasks. Run contract alignment, spec status, graph pointer and priority checks before completion.
+
+**Done when:** the T3 Tests pass; the Core patch versions match, release evidence and changelog agree, and the supervisor's mandatory adversarial, quality and security reports leave no unresolved Blocker or Concern. The final completion handoff states measured results and proof limits.
+
+## Rollout
+
+One Core patch release; no migration or user configuration. Reinstalling the preceding release restores scalar transport. Keep the release number unique relative to the integration base. The release fragment records an observed preparation outcome without a general speed promise.
+
+## Risks
+
+- Batching increases transient buffer size; the fixed chunk cap and measured memory evidence bound the trade-off.
+- Full-tree writes, link checks, capture and cleanup remain costs after Git calls fall.
+- A baseline that changes input or runs only before the new implementation creates a misleading comparison.
+- Running self-host regeneration before the supervisor requests it invalidates the pinned run.
+
+## Changelog
