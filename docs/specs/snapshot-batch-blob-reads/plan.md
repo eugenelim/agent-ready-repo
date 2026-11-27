@@ -33,7 +33,7 @@ Each task owns its tests below. `WORK_SUPERVISOR_INTEGRATION=1` enables the real
 
 Owned by: T1, T2
 
-The new GitPort iterator consumes object IDs in entry order and yields each blob for immediate use. Exact method naming is implementation-discovered inside `_supervisor_commit.py`; the constraint is a bounded iterator through `GitPort.run`, not a whole-tree byte dictionary. Repeated IDs may be requested repeatedly; deduplication is optional within a chunk and must not share file inodes.
+`GitPort.iter_blobs(oids, *, check_budget, limit=64 * 1024 * 1024)` consumes object IDs in entry order and yields each blob for immediate use through `GitPort.run`. T1 grounded this implementation-discovered seam in `_supervisor_commit.py`. The required callback checks the materializer's existing deadline; `limit` can only lower the content cap. The caller exhausts and closes the iterator and releases each consumed blob before fetching another chunk. Repeated IDs are requested in order and must not share file inodes.
 
 Use `cat-file --batch-check` for metadata in groups of at most 256 IDs. Check that each input is a full lowercase 40- or 64-digit hexadecimal object ID before sending it. Parse exactly one response per request: matching ID, `blob` type and a canonical nonnegative decimal size. Refuse oversized blobs before issuing their payload request. Limit each header to 128 bytes including its newline.
 
