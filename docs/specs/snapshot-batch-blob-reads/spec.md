@@ -1,6 +1,6 @@
 # Spec: Snapshot batch blob reads
 
-- **Status:** Approved
+- **Status:** Implementing
 - **Owner:** repository maintainer
 - **Plan:** [plan.md](plan.md)
 - **Constrained by:** none

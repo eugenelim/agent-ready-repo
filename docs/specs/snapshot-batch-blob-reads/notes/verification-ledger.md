@@ -15,7 +15,7 @@
 - Resolved: cold shaping review is Clean after ownership, measurement-boundary and criterion-separation corrections.
 - Deferred Nit: adversarial review cites `plan.md:38-42` for repeated limits and measurement schedule. The contract remains authoritative; no mutation is made from this advisory finding.
 - Resolved: independent adjudication of the security report is Clean. The owner explicitly approved the available host profile under strict read-only adjudicator instructions on 2026-11-27. This exception grants no write, network, project-code execution, recursive dispatch, or spec/plan approval authority.
-- Pending: the two human approval gates. The committed draft is ready for `spec-approved`; `plan-approved` follows the scope approval. No supervisor run exists.
+- Resolved: the owner approved spec digest `d3ff8581c1bdeb47f1b95d4320999369d3d827955894a21837d78611976863ef`; the plan reviewer approved plan digest `defe29bacdf77f94e57ca9f3b4910ff857268f0e0be80a3ab1c7761dbe77f71f`. Both exact digests came from their approval answers on 2026-11-27.
 - Resolved by scope: sparse copies, persistent caches, snapshot deletion and record consolidation are excluded.
 
 ## Artifact and review evidence
