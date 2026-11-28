@@ -1,7 +1,7 @@
 # Plan: Snapshot batch blob reads
 
 - **Spec:** [spec.md](spec.md)
-- **Status:** Executing
+- **Status:** Done
 - **Repository anchors:** `docs/architecture/work-loop-product-ref.md`; `GitPort.blob`, `HardenedGit.run` and `_launch_bounded`; `_materialize` and `test_supervisor_execution.py`; `test_supervisor_git.py`. No new module, dependency or abstraction layer. The security-boundary trigger fires because the change parses Git responses and controls resource use.
 
 ## Approach

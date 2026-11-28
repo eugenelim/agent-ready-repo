@@ -1,6 +1,6 @@
 # Spec: Snapshot batch blob reads
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Owner:** repository maintainer
 - **Plan:** [plan.md](plan.md)
 - **Constrained by:** none
@@ -65,16 +65,16 @@ No public command, record schema or approval authority changes. The existing gui
 
 ## Acceptance Criteria
 
-- [ ] **AC-0001.** For the same frozen candidate, the materialized path-to-entry map equals the baseline map of raw file bytes, executable bits and symlink targets, including empty, binary and repeated-content entries and the absence of deleted paths.
-- [ ] **AC-0002.** Admission retains the passing execution's frozen candidate when checkout contents change afterward; mode-only candidates and distinct execution manifests cannot substitute for one another.
-- [ ] **AC-0003.** Snapshot capture and materialization leave the public index bytes and public refs unchanged.
-- [ ] **AC-0004.** A batch with a missing object, non-blob type, wrong object ID, malformed header, invalid size, truncated payload, wrong separator or extra trailing response is refused before any passing execution record is written.
-- [ ] **AC-0005.** Each payload request carries at most 64 MiB of declared blob content, measured as the sum of its metadata sizes before retrieval. Two individually valid blobs whose sum crosses that cap split into separate requests; a single blob of 64 MiB plus one byte is refused from metadata without a payload request. This limits requested content, not process memory or temporary copies inside the runner.
-- [ ] **AC-0006.** Batch preparation cannot turn deadline expiry, child output overflow, interruption or scratch cleanup failure into a passing execution.
-- [ ] **AC-0007.** The existing unsafe-path, link-graph, fresh-inode, hardened-config/environment, Git-control-state and warm/cold-index regression cases retain their expected outcomes on the batch path.
-- [ ] **AC-0008.** For 1,024 entries of one byte each, blob transport uses at most eight Git calls after fixed port setup; an empty entry set uses zero blob-transport calls. Request batches contain at most 256 IDs, with the 257th ID starting another metadata request.
-- [ ] **AC-0009.** A reproducible before/after report identifies the frozen tree, path count, content bytes, transport Git-call counts and explicit buffer budgets, with separate transport and full-materialization timings from five alternating runs per variant on the same inputs.
-- [ ] **AC-0010.** A refused batch call leaves no live Git child after timeout, output overflow or interruption.
+- [x] **AC-0001.** For the same frozen candidate, the materialized path-to-entry map equals the baseline map of raw file bytes, executable bits and symlink targets, including empty, binary and repeated-content entries and the absence of deleted paths.
+- [x] **AC-0002.** Admission retains the passing execution's frozen candidate when checkout contents change afterward; mode-only candidates and distinct execution manifests cannot substitute for one another.
+- [x] **AC-0003.** Snapshot capture and materialization leave the public index bytes and public refs unchanged.
+- [x] **AC-0004.** A batch with a missing object, non-blob type, wrong object ID, malformed header, invalid size, truncated payload, wrong separator or extra trailing response is refused before any passing execution record is written.
+- [x] **AC-0005.** Each payload request carries at most 64 MiB of declared blob content, measured as the sum of its metadata sizes before retrieval. Two individually valid blobs whose sum crosses that cap split into separate requests; a single blob of 64 MiB plus one byte is refused from metadata without a payload request. This limits requested content, not process memory or temporary copies inside the runner.
+- [x] **AC-0006.** Batch preparation cannot turn deadline expiry, child output overflow, interruption or scratch cleanup failure into a passing execution.
+- [x] **AC-0007.** The existing unsafe-path, link-graph, fresh-inode, hardened-config/environment, Git-control-state and warm/cold-index regression cases retain their expected outcomes on the batch path.
+- [x] **AC-0008.** For 1,024 entries of one byte each, blob transport uses at most eight Git calls after fixed port setup; an empty entry set uses zero blob-transport calls. Request batches contain at most 256 IDs, with the 257th ID starting another metadata request.
+- [x] **AC-0009.** A reproducible before/after report identifies the frozen tree, path count, content bytes, transport Git-call counts and explicit buffer budgets, with separate transport and full-materialization timings from five alternating runs per variant on the same inputs.
+- [x] **AC-0010.** A refused batch call leaves no live Git child after timeout, output overflow or interruption.
 
 ## Follow-ons
 
