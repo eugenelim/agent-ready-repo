@@ -218,6 +218,30 @@ output in `<evidence-dir>`. Record durable summaries in the delivery's verificat
 ledger. Preserve the external driver and context alongside the raw results so
 the run can be repeated.
 
+For each observed pytest gate, create a fresh absolute `<absolute-evidence-dir>`
+under ignored `.context/verify/` storage, outside disposable or shared scratch.
+The supervisor's `_supervisor_execution.py::_observe` retains stdout/stderr
+digests, not their text. Before `execute-gates`, set this inherited reporting-only
+environment value for the approved pytest command:
+
+```bash
+PYTEST_ADDOPTS='--junitxml=<absolute-evidence-dir>/pytest.xml' python3 <checkout>/packs/core/.apm/skills/work-loop/scripts/work-supervisor.py execute-gates <spec-dir> --request <request-id>
+```
+
+Replace the placeholders; use a new report path for every execution and record
+the environment value alongside its execution ID. Keep the approved argv and
+test assertions unchanged. Require the actual `execution.outcome` and the
+matching report's test, failure, error and skip counts; JUnit alone is not gate
+proof. Retain the execution record, frozen candidate tree, output digests,
+report and child/scratch cleanup evidence together.
+
+Pytest or host failure may leave no JUnit report, leaving the failure
+unattributed. Preserve the failed execution, tree and digests. When details are
+needed, run the same approved command against that exact frozen tree in a fresh
+diagnostic directory and retain stdout/stderr directly. Diagnostic output is
+not supervisor-admitted proof. Neither a passing rerun nor a low-disk observation
+establishes the cause of a past failure.
+
 Report these modeled limits separately from measured memory: 256 IDs per
 metadata request; 16,640 request bytes and 32,768 metadata response bytes at the
 SHA-256 ceiling; 67,108,864 declared content bytes per payload request; and
