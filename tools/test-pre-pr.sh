@@ -42,11 +42,18 @@ seed_sandbox() {
     echo "FAIL [seed]: could not seed the sandbox" >&2
     exit 1
   fi
-  (cd "$SANDBOX" \
+  # Retain the commits that live delivery records reference without checking
+  # out committed files over the seeder's modified and untracked inputs.
+  if ! (cd "$SANDBOX" \
     && git init -q \
+    && git fetch -q --no-tags "$REPO_ROOT" HEAD \
+    && git reset --soft FETCH_HEAD \
     && git -c user.email=t@t -c user.name=t add -A \
-    && git -c user.email=t@t -c user.name=t commit -q -m baseline \
-    && git update-ref refs/remotes/origin/main HEAD)
+    && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m baseline \
+    && git update-ref refs/remotes/origin/main HEAD); then
+    echo "FAIL [seed-history]: could not retain the sandbox's Git history" >&2
+    exit 1
+  fi
   # The sandbox has no remote; pre-pr's fragment validation resolves a merge
   # base against origin/main, so the baseline commit stands in for it.
 }

@@ -11,7 +11,7 @@ These repository-owned assertions span core-pack content and catalogue tooling,
 so they live in the root roster rather than either component's local suite.
 
 Sandbox construction mirrors the working tree (tracked + untracked-not-ignored),
-then `git init` so any git-aware probe resolves. Runs on Linux, macOS, and
+then retains its history so delivery records resolve. Runs on Linux, macOS, and
 Windows (Gate A-tests runs it on all three).
 """
 
@@ -78,6 +78,7 @@ def test_catalogue_hook_runs_core_checks_and_delegates() -> None:
 
 
 def _seed_sandbox(dst: Path) -> Path:
+    """Retain live file inputs and the commits referenced by delivery records."""
     tracked = subprocess.run(
         ["git", "ls-files", "-z"], cwd=REPO_ROOT, capture_output=True, check=True,
     ).stdout
@@ -95,12 +96,16 @@ def _seed_sandbox(dst: Path) -> Path:
         shutil.copy2(src, out, follow_symlinks=False)
     subprocess.run(["git", "init", "-q"], cwd=dst, check=True)
     subprocess.run(
+        ["git", "fetch", "-q", "--no-tags", str(REPO_ROOT), "HEAD"], cwd=dst, check=True,
+    )
+    subprocess.run(["git", "reset", "--soft", "FETCH_HEAD"], cwd=dst, check=True)
+    subprocess.run(
         ["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"],
         cwd=dst, check=True,
     )
     subprocess.run(
         ["git", "-c", "user.email=t@t", "-c", "user.name=t",
-         "commit", "-q", "-m", "baseline"],
+         "commit", "-q", "--allow-empty", "-m", "baseline"],
         cwd=dst, check=True,
     )
     return dst
