@@ -117,8 +117,7 @@ A tool missing from the interpreter is a named skip, so that check stays uncover
 ### Surface
 
 The frozen candidate read by `execute-gates` and admitted by `report`, plus the
-Git blob transport and full scratch materializer measured separately. This entry
-is a draft until its success run and deliberate failing proof are recorded.
+Git blob transport and full scratch materializer measured separately.
 
 ### Launch
 
@@ -173,24 +172,32 @@ edits; finish edits before comparing variants.
    content or executable-mode mutation at materialization. Rerun the matching
    preservation case. Require a nonzero result from its content or mode oracle.
    Record the exact patch and catching assertion; remove only that copy afterward.
-3. Restore the external measurement driver and `context.json` from the delivery's
-   evidence bundle. Verify their recorded hashes. Its baseline sources come from
+3. Restore the external measurement drivers and `context.json` from the delivery's
+   evidence bundle. Verify the recorded hashes of every driver, the context and
+   all baseline and current source files. The baseline sources come from
    `d3bf9833e3addf31614dcc5525c36d9fe499a2b7`; its context names the baseline and
    current script directories, repository root and one fixed tree. Both variants
-   must use that same tree. A missing driver or context blocks measurement.
+   must use that same tree. Missing source bytes, hashes, a driver or its context
+   block measurement.
 4. For each of `transport` and `materialize`, run five pairs. Use scalar then
    batch for pairs 1, 3 and 5; batch then scalar for pairs 2 and 4. Each invocation
    is `python3 <evidence-dir>/measure.py --variant <scalar-or-batch> --mode <mode>`.
    Keep each JSON result and exit code. Do not use `--max-entries` for a reported
    full-tree sample. Run separate samples with `--trace` for allocation evidence;
    exclude those from the timing comparison.
-5. Run `PYTHONPATH=packages/agentbundle:packages/credbroker python3 <evidence-dir>/lifecycle.py`.
+5. Run `PYTHONPATH=packages/agentbundle:packages/credbroker python3 <evidence-dir>/lifecycle.py --variant <scalar-or-batch>`
+   once for each variant.
    It uses the execution fixture and real `execute-gates` command to time capture,
    materialization, approved gate execution and cleanup separately. It creates
    256 files of 4,100 bytes each and repeats the same candidate five times,
    recording the first cold scan and later warm scans. Require passing outcomes
-   and one unchanged candidate digest. Run this stage driver against each source
-   variant and preserve its source-selection inputs with the results.
+   and one unchanged candidate digest. The selector changes only the materializer;
+   both variants use the current capture, CLI, gate runner and cleanup code.
+   Preserve those source-selection inputs with the results.
+   For a separate breakdown within each materialization call, run
+   `PYTHONPATH=packages/agentbundle:packages/credbroker python3 <evidence-dir>/lifecycle-attribution.py`
+   in a fresh evidence bundle directory. It alternates five samples per variant
+   and creates `lifecycle-attribution.jsonl`; retain its source and hash too.
 6. Compare each variant's item count, content byte count, content digest and
    error count before interpreting times. Report the median, minimum, maximum
    and five-run count for each surface. Overlapping ranges mean no measurable
@@ -217,13 +224,23 @@ SHA-256 ceiling; 67,108,864 declared content bytes per payload request; and
 67,141,888 bytes including maximum framing. Runner chunks, the joined response
 and a yielded blob can coexist. Report Python peak allocations and process peak
 RSS separately; the content cap is not a 64 MiB process-memory promise.
+RSS comes from `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` for the Python
+measurement process, including validation after timing. It excludes Git children
+and the total memory used by the job.
+
+For the within-call breakdown, subtract that call's measured blob transport and
+tree enumeration times from its materialization time. The remainder includes
+path preflight, directory creation, file writes, link checks and timing-collector
+overhead; it is not a direct filesystem timer. Never subtract medians from
+separate timing series to derive this remainder.
 
 ### Proof limits
 
 Transport timing excludes directory creation and file writes. Materialization
 timing excludes initial module loading, fixed port setup, validation after the
-copy and cleanup. Lifecycle stage samples expose those other costs but do not
-establish a general speed claim. The scratch directory is neither an OS sandbox
+copy and cleanup. Lifecycle stage samples expose those other costs with a fixed
+current lifecycle; they do not compare the full historical supervisor or establish
+a general speed claim. The scratch directory is neither an OS sandbox
 nor a hermetic environment. A parser test alone does not prove passing execution
 or admission. The deliberate failing proof has no passing grade or receipt.
 
@@ -239,7 +256,8 @@ check that its transcripts, driver, context and mutation proof still exist.
 The existing `test_supervisor_execution.py` fixture, the preservation cases in
 that suite and `test_supervisor_tdd.py`, `test_supervisor_git.py`,
 `supervisor_harness.py`, the public supervisor CLI, and
-the archived external `measure.py` and `lifecycle.py` drivers. No measurement
+the archived external `measure.py`, `lifecycle.py` and `lifecycle-attribution.py`
+drivers. No measurement
 helper is installed or shipped with the pack.
 
 ### Stand-in gap
