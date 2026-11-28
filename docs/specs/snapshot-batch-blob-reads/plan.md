@@ -152,6 +152,21 @@ The real-process orphan test must reach its gate command before testing supervis
 
 **Done when:** the controlled pre-marker failure is demonstrated, the fixture reaches its intended real orphan paths with all original assertions intact, the focused gates pass, and current independent review is clean. Production and measured source hashes remain unchanged.
 
+### T6: Observed verification retains failure details
+
+**Depends on:** T5
+
+**Touches:** docs/VERIFICATION.md
+
+**Verification mode:** Goal-based check; manual QA.
+
+**Tests:**
+- Ground the snapshot verification entry's evidence-retention gap against the actual supervisor: command receipts keep stdout/stderr digests, while pytest must write a separate report to retain assertion details. Document reporting-only `PYTEST_ADDOPTS` with a fresh absolute JUnit path in the ignored evidence directory, without changing approved command arguments or assertions.
+- State that a missing JUnit report leaves the failure unattributed. Preserve its execution record, frozen tree and output digests; a direct diagnostic over that exact tree must retain stdout/stderr and remains distinct from admitted gate proof. Do not infer a cause from disk-space observations or a passing diagnostic.
+- Use the documented reporting path for fresh observed task and whole-change gates. Require the execution outcome and matching JUnit counts, retain cleanup evidence, and obtain current whole-change reviews. Keep production files, test assertions and measured source hashes unchanged.
+
+**Done when:** the existing verification entry gives an exercised reporting recipe and its limits, current observed gates pass with retained reports, and independent review is clean.
+
 ## Rollout
 
 One Core patch release; no migration or user configuration. Reinstalling the preceding release restores scalar transport. Keep the release number unique relative to the integration base. The release fragment records an observed preparation outcome without a general speed promise.
