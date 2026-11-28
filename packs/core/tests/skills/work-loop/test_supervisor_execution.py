@@ -7,6 +7,7 @@ import copy
 import importlib.util
 import json
 import sys
+from collections.abc import Callable, Generator, Iterable
 from pathlib import Path
 from types import ModuleType
 
@@ -595,7 +596,8 @@ def test_orphan_gate_deadline_and_recovery(
     )
     repo, request = _execution_repo(tmp_path, [command])
     execution = h.cli._supervisor("_supervisor_execution.py")
-    monkeypatch.setattr(execution, "GATE_BUDGET_SECONDS", 30 if termination == "recovery" else .6)
+    # Allow real process startup; orphan death is bounded separately below.
+    monkeypatch.setattr(execution, "GATE_BUDGET_SECONDS", 30 if termination == "recovery" else 2)
     child = os.fork()
     if child == 0:
         try:
@@ -907,6 +909,233 @@ def test_execute_gates_accepts_confined_link_chains(tmp_path: Path) -> None:
     assert record["commands"][0]["exit_code"] == 0
 
 
+def _frozen_materializer_fixture(tmp_path: Path) -> tuple[object, str, dict[str, tuple[str, bytes]]]:
+    """Build one frozen tree from explicit bytes, with a deletion only in the private index."""
+    from types import SimpleNamespace
+
+    h = _harness()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    h.git(repo, "init", "-q")
+    expected = {
+        "binary": ("100644", b"\x00\xff\nblob 7\n"),
+        "empty": ("100644", b""),
+        "duplicate-a": ("100644", b"same frozen bytes\n"),
+        "duplicate-b": ("100644", b"same frozen bytes\n"),
+        "run": ("100755", b"#!/bin/sh\nexit 0\n"),
+        "dir/data": ("100644", b"nested\n"),
+        "link": ("120000", b"dir/data"),
+        "dir/link": ("120000", b"../link"),
+    }
+    for name, (mode, content) in expected.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            path.symlink_to(content.decode())
+        else:
+            path.write_bytes(content)
+            path.chmod(0o755 if mode == "100755" else 0o644)
+    (repo / "deleted").write_bytes(b"absent from the frozen candidate")
+    h.git(repo, "add", "-A")
+    h.git(repo, "commit", "-qm", "fixture")
+    commit = h.cli._supervisor("_supervisor_commit.py")
+    port = commit.GitPort(repo, "docs/specs/fixture", clock=lambda: "2026-11-27T00:00:00Z")
+    with h.git_identity(), port._private_index("HEAD") as env:
+        port.run("update-index", "--force-remove", "deleted", env=env)
+        tree = port.text("write-tree", env=env).strip()
+    return SimpleNamespace(git=port), tree, expected
+
+
+def test_materialize_preserves_independent_frozen_map_and_public_git_state(tmp_path: Path) -> None:
+    """Bytes, modes, links and deletion match a literal oracle; every file has its own inode."""
+    import os
+
+    ws, tree, expected = _frozen_materializer_fixture(tmp_path)
+    h = _harness()
+    repo = ws.git.root
+    index = (repo / ".git/index").read_bytes()
+    refs = h.git(repo, "show-ref", "--head")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    # Frozen Git objects must win even when source files change after capture.
+    (repo / "binary").write_bytes(b"later checkout content")
+    with h.git_identity():
+        _load("execution")._materialize(ws, tree, scratch, float("inf"))
+    actual = {}
+    inodes = set()
+    for path in scratch.rglob("*"):
+        if path.is_symlink():
+            value = ("120000", os.fsencode(os.readlink(path)))
+        elif path.is_file():
+            info = path.stat()
+            value = ("100755" if info.st_mode & 0o111 else "100644", path.read_bytes())
+            inodes.add((info.st_dev, info.st_ino))
+            assert info.st_nlink == 1
+            assert not path.samefile(repo / path.relative_to(scratch))
+        else:
+            continue
+        actual[path.relative_to(scratch).as_posix()] = value
+    assert actual == expected
+    assert len(inodes) == 6
+    assert (scratch / "dir/link").read_bytes() == b"nested\n"
+    assert (repo / "deleted").exists() and not (scratch / "deleted").exists()
+    assert (repo / ".git/index").read_bytes() == index
+    assert h.git(repo, "show-ref", "--head") == refs
+
+
+def test_materialize_reads_frozen_blobs_in_bounded_batches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One small frozen tree needs one metadata and one payload process."""
+    ws, tree, expected = _frozen_materializer_fixture(tmp_path)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    calls: list[tuple[str, ...]] = []
+    real = ws.git.hardened.run
+
+    def record(*args: str, **kwargs: object) -> bytes:
+        """Observe real transport calls rather than a replacement materializer."""
+        if args[0] == "cat-file":
+            calls.append(args)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ws.git.hardened, "run", record)
+    with _harness().git_identity():
+        _load("execution")._materialize(ws, tree, scratch, float("inf"))
+    assert (scratch / "binary").read_bytes() == expected["binary"][1]
+    assert calls == [("cat-file", "--batch-check"), ("cat-file", "--batch")]
+
+
+@pytest.mark.parametrize("failure", ["missing", "extra", "write", "final-budget"])
+def test_materialize_exhausts_and_closes_blob_iterator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    """Short/long iterators, failed writes and final budget expiry cannot pass or retain a packet."""
+    from types import SimpleNamespace
+
+    execution = _load("execution")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    if failure == "write":
+        (scratch / "file").write_bytes(b"existing")
+    closed: list[bool] = []
+    now = 0.0
+    monkeypatch.setattr(execution, "lock_clock", lambda: now)
+
+    def blobs(
+        oids: Iterable[str], *, check_budget: Callable[[], None], limit: int,
+    ) -> Generator[bytes, None, None]:
+        """Model a transport that needs closure or a final resumption to release its packet."""
+        nonlocal now
+        assert list(oids) == ["blob"]
+        try:
+            if failure != "missing":
+                yield b"frozen"
+            if failure == "extra":
+                yield b"unexpected"
+            if failure == "final-budget":
+                now = 1.0
+                check_budget()
+        finally:
+            closed.append(True)
+
+    ws = SimpleNamespace(git=SimpleNamespace(
+        tree_modes=lambda tree: {"file": ("100644", "blob")}, iter_blobs=blobs,
+    ))
+    with pytest.raises(execution.ExecutionRefused):
+        execution._materialize(ws, "tree", scratch, 1.0)
+    assert closed == [True]
+    if failure == "write":
+        assert (scratch / "file").read_bytes() == b"existing"
+
+
+@pytest.mark.parametrize("failure", ["protocol", "deadline", "overflow", "timeout", "interrupt"])
+def test_execute_gates_batch_failure_never_passes_and_reaps_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    """Refused batch preparation cannot start a gate or mint a completed passing record."""
+    import subprocess
+
+    marker = tmp_path / "gate-started"
+    repo, request = _execution_repo(tmp_path, [_command(
+        f"from pathlib import Path; Path({str(marker)!r}).touch()",
+    )])
+    h = _harness()
+    execution = h.cli._supervisor("_supervisor_execution.py")
+    git = h.cli._supervisor("_supervisor_git.py")
+    real_materialize, real_launch = execution._materialize, git._launch_bounded
+    real_popen, real_join, real_clock = git.subprocess.Popen, git.threading.Thread.join, execution.lock_clock
+    children: list[subprocess.Popen[bytes]] = []
+    inside = expired = interrupted = False
+
+    def materialize(*args: object) -> None:
+        """Keep the fault local to candidate preparation, after capture and record setup."""
+        nonlocal inside
+        inside = True
+        try:
+            real_materialize(*args)
+        finally:
+            inside = False
+
+    def popen(*args: object, **kwargs: object) -> subprocess.Popen[bytes]:
+        """Retain the exact batch child handle for the cleanup assertion."""
+        child = real_popen(*args, **kwargs)
+        children.append(child)
+        return child
+
+    def join(thread: object, timeout: float | None = None) -> None:
+        """Interrupt only once the runner owns a real child and its drain threads."""
+        nonlocal interrupted
+        if failure == "interrupt" and not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt
+        real_join(thread, timeout)
+
+    def launch(argv: list[str], **kwargs: object) -> object:
+        """Use the production bounded runner even when its child is a failure fixture."""
+        nonlocal expired
+        if not inside or "--batch" not in argv:
+            return real_launch(argv, **kwargs)
+        if failure in ("overflow", "timeout", "interrupt"):
+            script = ("import sys; sys.stdout.buffer.write(b'x' * 1000000)"
+                      if failure == "overflow" else "import time; time.sleep(120)")
+            argv = [sys.executable, "-c", script]
+        with monkeypatch.context() as scoped:
+            scoped.setattr(git.subprocess, "Popen", popen)
+            scoped.setattr(git.threading.Thread, "join", join)
+            done = real_launch(argv, **kwargs)
+        if failure == "protocol":
+            done.stdout = b"invalid batch response\n"
+        if failure == "deadline":
+            expired = True
+        return done
+
+    monkeypatch.setattr(execution, "_materialize", materialize)
+    monkeypatch.setattr(execution, "lock_clock", lambda: real_clock() + (100000 if expired else 0))
+    monkeypatch.setattr(git, "_launch_bounded", launch)
+    monkeypatch.setattr(git, "GIT_TIMEOUT_S", .5)
+    if failure == "interrupt":
+        with pytest.raises(KeyboardInterrupt):
+            h.run_cli(repo, "execute-gates", h.SPEC_DIR, "--request", request["request_id"])
+    else:
+        code, result = h.run_cli(repo, "execute-gates", h.SPEC_DIR,
+                                 "--request", request["request_id"])
+        assert code == 1 and result["refusal"]["code"] == "gate-execution-invalid", result
+    assert not marker.exists()
+    assert len(children) == 1 and all(child.poll() is not None for child in children)
+    store = h.workspace(repo).git.ensure_store(request["run_id"])
+    started, = store.glob("exec-*.started.json")
+    runtime = json.loads(started.read_bytes())["runtime"]
+    assert runtime["processes"] == []
+    assert not list(store.glob("exec-*.completed.json"))
+    scratch = Path(runtime["scratch"])
+    if failure == "deadline":
+        # Existing cleanup refuses an exhausted budget; recovery owns this orphan.
+        assert scratch.exists()
+        assert execution._cleanup(scratch, execution.CLEANUP_SECONDS)
+    assert not scratch.exists()
+
+
 @pytest.mark.parametrize("entries", [
     {"b": ("120000", b"z/../leak"), "z": ("120000", b".")},
     {"a": ("120000", b"missing")},
@@ -945,7 +1174,7 @@ def test_materialize_refuses_unsafe_entries(
     outside.write_bytes(b"untouched")
     ws = SimpleNamespace(git=SimpleNamespace(
         tree_modes=lambda tree: {p: (mode, p) for p, (mode, _) in entries.items()},
-        blob=lambda oid, limit=None: entries[oid][1],
+        iter_blobs=lambda oids, **kwargs: (entries[oid][1] for oid in oids),
     ))
     with pytest.raises(execution.ExecutionRefused) as error:
         execution._materialize(ws, "tree", scratch, float("inf"))
@@ -981,7 +1210,7 @@ def test_materialize_never_writes_through_existing_entries(
             os.mkfifo(target)
     ws = SimpleNamespace(git=SimpleNamespace(
         tree_modes=lambda tree: {"parent/file": ("100644", "blob")},
-        blob=lambda oid, limit=None: b"overwritten",
+        iter_blobs=lambda oids, **kwargs: (b"overwritten" for _ in oids),
     ))
     # Refusal must precede opening a FIFO, which would otherwise block the test.
     if obstacle == "fifo":
@@ -1015,7 +1244,7 @@ def test_materialize_neutralizes_source_hardlinks(tmp_path: Path) -> None:
     scratch.mkdir()
     ws = SimpleNamespace(git=SimpleNamespace(
         tree_modes=lambda tree: {"file": ("100644", "blob")},
-        blob=lambda oid, limit=None: source.read_bytes(),
+        iter_blobs=lambda oids, **kwargs: (source.read_bytes() for _ in oids),
     ))
     _load("execution")._materialize(ws, "tree", scratch, float("inf"))
     assert (scratch / "file").stat().st_nlink == 1
@@ -1033,7 +1262,7 @@ def test_materialize_refuses_absolute_target_inside_scratch(tmp_path: Path) -> N
     blobs = {"file": b"frozen", "link": os.fsencode(scratch / "file")}
     ws = SimpleNamespace(git=SimpleNamespace(
         tree_modes=lambda tree: {"file": ("100644", "file"), "link": ("120000", "link")},
-        blob=lambda oid, limit=None: blobs[oid],
+        iter_blobs=lambda oids, **kwargs: (blobs[oid] for oid in oids),
     ))
     execution = _load("execution")
     with pytest.raises(execution.ExecutionRefused):

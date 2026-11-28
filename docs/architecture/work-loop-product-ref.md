@@ -58,12 +58,28 @@ Three operations have different costs:
 | Working change capture | `working_changes()` and `change_set()` copy the existing index and run `git add -A` through that private copy. Unchanged files can use Git's cached file metadata. The spec directory and any caller-selected rehash paths are read again. |
 | Gate scratch copy | `_materialize()` reads and writes every frozen tracked blob into a fresh directory, checks paths and links, and preserves modes. This still costs whole-tree I/O even when working change capture uses the cached index. |
 
-The current blob reader starts two Git processes per path: `cat-file -s` for
-the byte limit, then `cat-file blob` for the content. Each uses the hardened
-Git runner. A bounded batch reader could remove most of that process cost
-while keeping the same frozen tree, path/link checks, size limits, modes,
-deadlines, and separate writable files. This is an optimization proposal;
-the current implementation still reads each blob separately.[^11]
+The scratch copy reads blob sizes with `cat-file --batch-check`, in groups of
+at most 256 full object IDs. It refuses a blob over 64 MiB before requesting
+content. It then uses `cat-file --batch` for chunks whose declared sizes total
+at most 64 MiB. Each response must match the requested ID, blob type and size,
+with complete binary content, exact separators and no extra responses. For
+1,024 one-byte entries, transport uses eight Git calls; an empty tree uses
+none. The scalar reader remains available to other consumers.[^11]
+
+Both batch calls use the hardened Git runner, including its timeout ceiling,
+output caps and child cleanup. The materializer shares its lock deadline with
+the reader, consumes each blob in entry order, and closes the reader on failure.
+It exhausts the reader before checking links, so the final deadline check also
+runs. Files retain separate writable inodes, executable bits and the existing
+path and link checks.[^11]
+
+The 64 MiB bound limits requested content, not process memory. A framed response
+can reach 67,141,888 bytes; runner chunks, the joined response and one yielded
+blob can coexist. The previous response and consumed blob are released before
+the next payload request. Transport reduces process calls, while the fresh copy
+still reads and writes the whole frozen tree. The
+[snapshot verification entry](../VERIFICATION.md#verify-supervisor-snapshot-transport)
+keeps transport, full materialization and lifecycle measurements separate.
 
 The index copy preserves its original timestamps so a same-size edit made in
 the index's own second remains visible to Git. An unusable, oversized, or
@@ -186,10 +202,12 @@ replaces an admission that never landed.
     and `working_changes`;
     `_supervisor_readiness.py`: `delivery_subject`.
 
-[^11]: `_supervisor_commit.py`: `GitPort.blob`; `_supervisor_git.py`:
+[^11]: `_supervisor_commit.py`: `GitPort.iter_blobs` and `GitPort.blob`; `_supervisor_git.py`:
     the hardened Git runner; `_supervisor_execution.py`: `_materialize` and
     `_observe`; `packs/core/tests/skills/work-loop/test_supervisor_execution.py`:
-    frozen-candidate admission after scratch mutation.
+    frozen-map, file safety and failure lifecycle cases;
+    `test_supervisor_tdd.py`: frozen-candidate admission after checkout mutation;
+    `test_supervisor_git.py`: transport framing, byte budgets and process counts.
 
 ## Direct light authority and construction-history limits
 
