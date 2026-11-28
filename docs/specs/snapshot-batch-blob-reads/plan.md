@@ -12,7 +12,7 @@ Add a bounded batch iterator to the existing Git port, then consume it in the ex
 
 The request preserves frozen Git trees, execution-specific manifests, warm private indexes and disposable gate directories. There is no new published schema. The standard library and the existing bounded runner cover the transport; a new process protocol layer and persistent cache are declined under the repository's reuse rule.
 
-Expected review shape: DEEP, split into three dependency-ordered tasks with independent transport, materialization and measurement proof. One release joins them; generated projections are mechanical. Inspect final behavior/test line counts before completion.
+Expected review shape: DEEP, with three dependency-ordered implementation tasks and one bounded verification repair. Transport, materialization and measurement retain independent proof. One release joins them; generated projections are mechanical. Inspect final behavior/test line counts before completion.
 
 ## Construction tests
 
@@ -58,6 +58,14 @@ Owned by: T3
 The baseline is the original materializer and scalar reader from `d3bf9833e3addf31614dcc5525c36d9fe499a2b7`, applied to the same frozen tree as the new implementation. Capture that implementation in disposable evidence tooling before source changes. Use an isolated Git fixture for capture and execution lifecycle measurement; use the frozen current repository tree for transport and full-materialization comparison. Record capture, transport, directory creation/write/link checks, approved gate time and cleanup separately without adding production telemetry.
 
 Alternate old/new then new/old order until each variant has five observations for each measured surface. Report median, range, path/content counts, output bytes, process counts and refusal/error counts. Distinguish modeled buffer ceilings from measured Python allocation/RSS values. Do not multiply the historical 100-blob microbenchmark into a full-run speed claim. Report overlapping timing ranges as no measurable difference.
+
+### Review-required verification repairs
+
+Owned by: T4
+
+Extend the existing work-loop behavior/output eval corpus with one snapshot-performance scenario. It must require frozen-tree and execution identity, fresh files in separate disposable directories, bounded blob transport through the hardened runner, and measured evidence with stated limits. Keep the existing eval schema and activation scope.
+
+The six new mocked protocol/budget test families construct a Git port against their owned temporary directory and replace its runner before use. They need no Git repository or commit because their assertions concern supplied response bytes and budget callbacks. Preserve their 56 cases and all real-Git integration checks. These changes repair verification obligations without changing the production transport or materializer.
 
 ## Tasks
 
@@ -107,6 +115,21 @@ Alternate old/new then new/old order until each variant has five observations fo
 - Run `make lint-ruff lint-mypy`, `make precheck`, the documented agentbundle CLI verification, and `make build-self` followed by a zero-diff repeat when the supervisor requests regeneration. Keep the installed supervisor pinned during earlier tasks. Run contract alignment, spec status, graph pointer and priority checks before completion.
 
 **Done when:** the T3 Tests pass; the Core patch versions match, release evidence and changelog agree, and the supervisor's mandatory adversarial, quality and security reports leave no unresolved Blocker or Concern. The final completion handoff states measured results and proof limits.
+
+### T4: Required eval coverage and bounded parser-test setup are complete
+
+**Depends on:** T3
+
+**Touches:** packs/core/.apm/skills/work-loop/evals/evals.json, packs/core/tests/skills/work-loop/test_supervisor_git.py
+
+**Verification mode:** Goal-based check; behavior pin.
+
+**Tests:**
+- Repair supported finding F1: add one meaningful existing-harness behavior/output scenario for snapshot performance work. Cover the frozen candidate and execution binding, bounded hardened transport, fresh regular-file inodes and separate disposable directories, and honest measurement limits. Validate the eval schema and existing neighboring eval contracts; distinguish structural checks from an agent runtime evaluation.
+- Repair supported finding QF-0001: remove real-repository creation from the six new test families that mock the hardened runner. Keep all 56 response-validation and budget cases, their assertions, and all real-Git integration, size, scaling, child and control tests. Confirm by bounded source inspection that these cases no longer call the real-repository setup helper.
+- Run the affected targeted tests and the declared four-suite gate with integration enabled, plus `make lint-ruff lint-mypy`. Confirm the two production script hashes are unchanged so the fixed-tree measurements still apply. Submit both repairs to fresh adversarial, quality and security review; run final precheck after the supervisor requests projection regeneration.
+
+**Done when:** the eval corpus includes the required scenario, all parser/budget cases preserve their assertions without unrelated Git setup, the shared checks pass, and independent review closes F1 and QF-0001 without a scope or risk waiver.
 
 ## Rollout
 
