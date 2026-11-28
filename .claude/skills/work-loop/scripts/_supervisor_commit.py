@@ -30,6 +30,7 @@ import threading
 from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from types import ModuleType
 from typing import BinaryIO
@@ -213,6 +214,23 @@ def _ls_tree_entries(out: bytes) -> dict[str, tuple[str, str]]:
 
 # A work tree index larger than this is not copied; its scan starts cold instead.
 _MAX_INDEX_BYTES = 256 * 1024 * 1024
+_BLOB_BATCH_COUNT = 256
+_BLOB_BATCH_BYTES = 64 * 1024 * 1024
+_BLOB_HEADER_BYTES = 128
+_BLOB_OID_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+
+
+def _batch_header(data: bytes, offset: int, oid: str) -> tuple[int, int]:
+    """Read one bounded blob header, returning its size and the next byte offset."""
+    end = data.find(b"\n", offset, offset + _BLOB_HEADER_BYTES)
+    if end < 0:
+        raise SupervisorGitError("denied-git-batch", "batch header is missing or too long")
+    prefix = oid.encode("ascii") + b" blob "
+    header = data[offset:end]
+    size = header[len(prefix):]
+    if not header.startswith(prefix) or re.fullmatch(rb"(?:0|[1-9][0-9]*)", size) is None:
+        raise SupervisorGitError("denied-git-batch", "batch object ID, type or size is invalid")
+    return int(size), end + 1
 
 
 class GitPort:
@@ -314,6 +332,80 @@ class GitPort:
                 "denied-git-output-too-large", f"blob {oid[:12]} holds {size} bytes"
             )
         return self.run("cat-file", "blob", oid, limit=limit)
+
+    def iter_blobs(
+        self, oids: Iterable[str], *, check_budget: Callable[[], None],
+        limit: int = _BLOB_BATCH_BYTES,
+    ) -> Generator[bytes, None, None]:
+        """Yield raw blobs in input order through bounded metadata and payload calls.
+
+        *check_budget* raises when the caller's shared deadline expires. *limit*
+        may lower the content cap; framing and runner copies are additional memory.
+        No payload survives into the next request or enters the port's blob cache.
+        """
+        if not 0 <= limit <= _BLOB_BATCH_BYTES:
+            raise ValueError("batch content limit must be between zero and 64 MiB")
+        pending = iter(oids)
+        while group := list(islice(pending, _BLOB_BATCH_COUNT)):
+            check_budget()
+            if any(_BLOB_OID_RE.fullmatch(oid) is None for oid in group):
+                raise SupervisorGitError("denied-git-batch", "batch input object ID is invalid")
+            request = ("\n".join(group) + "\n").encode("ascii")
+            metadata = self.run(
+                "cat-file", "--batch-check", stdin=request,
+                limit=_BLOB_HEADER_BYTES * len(group),
+            )
+            check_budget()
+            sizes: list[int] = []
+            offset = 0
+            for oid in group:
+                check_budget()
+                size, offset = _batch_header(metadata, offset, oid)
+                if size > limit:
+                    raise SupervisorGitError(
+                        "denied-git-output-too-large", f"batch blob {oid[:12]} holds {size} bytes"
+                    )
+                sizes.append(size)
+            if offset != len(metadata):
+                raise SupervisorGitError("denied-git-batch", "batch metadata has extra responses")
+            del metadata
+            start = 0
+            while start < len(group):
+                end, total = start, 0
+                while end < len(group) and total + sizes[end] <= limit:
+                    total += sizes[end]
+                    end += 1
+                request = ("\n".join(group[start:end]) + "\n").encode("ascii")
+                check_budget()
+                data = self.run(
+                    "cat-file", "--batch", stdin=request,
+                    limit=total + (_BLOB_HEADER_BYTES + 1) * (end - start),
+                )
+                check_budget()
+                spans: list[tuple[int, int]] = []
+                offset = 0
+                for index in range(start, end):
+                    check_budget()
+                    size, offset = _batch_header(data, offset, group[index])
+                    if size != sizes[index]:
+                        raise SupervisorGitError("denied-git-batch", "batch blob size changed")
+                    stop = offset + size
+                    if stop >= len(data) or data[stop:stop + 1] != b"\n":
+                        raise SupervisorGitError(
+                            "denied-git-batch", "batch payload is truncated or lacks its separator"
+                        )
+                    spans.append((offset, stop))
+                    offset = stop + 1
+                if offset != len(data):
+                    raise SupervisorGitError(
+                        "denied-git-batch", "batch payload has extra responses"
+                    )
+                for first, last in spans:
+                    check_budget()
+                    yield data[first:last]
+                    check_budget()
+                del data
+                start = end
 
     def patch_id(self, base: str, result: str, path: str, limit: int = _READ_LIMIT) -> str:
         """``git patch-id --verbatim`` of the diff of *path* from *base* to *result*."""

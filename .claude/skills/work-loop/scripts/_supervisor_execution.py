@@ -488,7 +488,7 @@ def _freeze(ws: Any, state: Any, deadline: float) -> tuple[str, str]:
 
 
 # A gate candidate is the whole tracked tree, so one blob may exceed the review
-# read limit; each blob is read and written one at a time under this bound.
+# read limit; each batch's declared content stays under this bound.
 MATERIALIZE_BLOB_LIMIT = 64 * 1024 * 1024
 
 
@@ -497,11 +497,16 @@ def _materialize(ws: Any, tree: str, directory: Path, deadline: float) -> None:
     # Archives apply export-ignore/subst, so materialize the recorded blobs directly.
     commit = _launcher()._supervisor("_supervisor_commit.py")
     max_depth = commit.sibling("_supervisor_confined_entries.py").DEFAULT_MAX_DEPTH
+
+    def check_budget() -> None:
+        """Share the existing lock deadline with transport and file consumption."""
+        if lock_clock() >= deadline:
+            raise ExecutionRefused("candidate materialization exceeded the lock budget")
+
     entries = ws.git.tree_modes(tree)
     spellings: dict[str, str] = {}
     for path, (mode, _) in entries.items():
-        if lock_clock() >= deadline:
-            raise ExecutionRefused("candidate materialization exceeded the lock budget")
+        check_budget()
         parts = path.split("/")
         if (len(parts) - 1 > max_depth or mode not in ("100644", "100755", "120000")
                 or any(part in ("", ".", "..") or part.casefold() == ".git"
@@ -518,40 +523,48 @@ def _materialize(ws: Any, tree: str, directory: Path, deadline: float) -> None:
                 raise ExecutionRefused("candidate path is written through another entry")
     links: list[tuple[Path, str]] = []
     try:
-        for path, (mode, oid) in entries.items():
-            if lock_clock() >= deadline:
-                raise ExecutionRefused("candidate materialization exceeded the lock budget")
-            target = directory / path
-            # lstat each parent, including the root; never use recursive mkdir
-            # or resolution as permission to write through a link.
-            if not stat.S_ISDIR(directory.lstat().st_mode):
-                raise ExecutionRefused("candidate root is not a plain directory")
-            if target.parent != directory:
-                commit.ensure_directory(directory, target.parent.relative_to(directory).as_posix())
-            content = ws.git.blob(oid, limit=MATERIALIZE_BLOB_LIMIT)
-            if mode == "120000":
-                value = os.fsdecode(content)
-                if not value or "\0" in value or Path(value).is_absolute():
-                    raise ExecutionRefused("candidate symlink target is not relative")
-                links.append((target, value))
-            else:
-                # Exclusive creation refuses links, hardlinks and special files,
-                # and copies blob bytes to a fresh inode rather than linking it.
-                with target.open("xb") as stream:
-                    stream.write(content)
-                    os.fchmod(stream.fileno(), 0o755 if mode == "100755" else 0o644)
+        with contextlib.closing(ws.git.iter_blobs(
+            (oid for _, oid in entries.values()), check_budget=check_budget,
+            limit=MATERIALIZE_BLOB_LIMIT,
+        )) as blobs:
+            for path, (mode, _) in entries.items():
+                check_budget()
+                target = directory / path
+                # lstat each parent, including the root; never use recursive mkdir
+                # or resolution as permission to write through a link.
+                if not stat.S_ISDIR(directory.lstat().st_mode):
+                    raise ExecutionRefused("candidate root is not a plain directory")
+                if target.parent != directory:
+                    commit.ensure_directory(
+                        directory, target.parent.relative_to(directory).as_posix()
+                    )
+                content = next(blobs)
+                try:
+                    if mode == "120000":
+                        value = os.fsdecode(content)
+                        if not value or "\0" in value or Path(value).is_absolute():
+                            raise ExecutionRefused("candidate symlink target is not relative")
+                        links.append((target, value))
+                    else:
+                        # Exclusive creation refuses links, hardlinks and special files,
+                        # and copies blob bytes to a fresh inode rather than linking it.
+                        with target.open("xb") as stream:
+                            stream.write(content)
+                            os.fchmod(stream.fileno(), 0o755 if mode == "100755" else 0o644)
+                finally:
+                    del content
+            if next(blobs, None) is not None:
+                raise ExecutionRefused("candidate blob count does not match its entries")
         for target, value in links:
-            if lock_clock() >= deadline:
-                raise ExecutionRefused("candidate materialization exceeded the lock budget")
+            check_budget()
             target.symlink_to(value)
         # A later link can change how an earlier target's '..' is interpreted.
         # Strict real-path resolution also refuses dangling links and cycles.
         for target, _ in links:
-            if lock_clock() >= deadline:
-                raise ExecutionRefused("candidate materialization exceeded the lock budget")
+            check_budget()
             if not target.resolve(strict=True).is_relative_to(directory):
                 raise ExecutionRefused("candidate symlink escapes scratch")
-    except (OSError, ValueError, RuntimeError, commit.SupervisorGitError) as exc:
+    except (OSError, ValueError, RuntimeError, StopIteration, commit.SupervisorGitError) as exc:
         if isinstance(exc, ExecutionRefused):
             raise
         raise ExecutionRefused("candidate cannot be materialized safely") from exc
