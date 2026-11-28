@@ -1,7 +1,7 @@
 """The supervisor's hardened Git helper and the admission check on Git settings.
 
-VI-5010 (AC-0009), VI-5011 (AC-0010, AC-0011), VI-5012 (AC-0012). Every test
-uses a real temporary repository; a marker file proves a planted command ran.
+VI-5010 (AC-0009), VI-5011 (AC-0010, AC-0011), VI-5012 (AC-0012). Integration
+cases use real temporary repositories; parser cases supply bounded responses.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def _helper(name: str) -> ModuleType:
 
 h = _helper("supervisor_harness")
 sup = _helper("supervisor_support")
-pytestmark = sup.INTEGRATION  # every test here drives real Git
+pytestmark = sup.INTEGRATION  # run the transport fixtures with the real-Git suite
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="marker scripts are POSIX shell")
 
@@ -862,7 +862,7 @@ def test_batch_blobs_refuse_malformed_headers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str, header: bytes,
 ) -> None:
     """Both response stages require an exact, bounded blob header."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
     calls: list[str] = []
 
     def response(*args: str, **kwargs: Any) -> bytes:
@@ -895,7 +895,7 @@ def test_batch_blobs_refuse_incomplete_or_extra_responses(
     metadata: bytes, payload: bytes, count: int,
 ) -> None:
     """The declared lengths, separators, response count and final offset must agree."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
 
     def response(*args: str, **kwargs: Any) -> bytes:
         """Return the supplied metadata or payload fixture."""
@@ -912,7 +912,7 @@ def test_batch_blobs_validate_ids_before_sending(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, oid: str,
 ) -> None:
     """Only full lowercase SHA-1 or SHA-256 IDs can enter the request stream."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
 
     def unexpected(*args: str, **kwargs: Any) -> bytes:
         """Invalid input must refuse before any Git call."""
@@ -927,7 +927,7 @@ def test_batch_blobs_refuse_oversize_metadata_without_requesting_payload(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A one-byte excess is refused before sending any payload request."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
     calls: list[str] = []
 
     def response(*args: str, **kwargs: Any) -> bytes:
@@ -999,7 +999,7 @@ def test_batch_blobs_check_shared_budget_around_each_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, after_calls: int,
 ) -> None:
     """Expiry before a request or on either response refuses without returning content."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
     calls: list[str] = []
 
     def response(*args: str, **kwargs: Any) -> bytes:
@@ -1022,7 +1022,7 @@ def test_batch_blobs_recheck_budget_after_consumer_returns(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Time spent writing one blob cannot authorize a later payload request."""
-    port = h.workspace(h.make_repo(tmp_path)).git
+    port = h.commit_module.GitPort(tmp_path, h.SPEC_DIR, clock=lambda: h.FIXED_TIME)
     calls: list[str] = []
     expired = False
 
