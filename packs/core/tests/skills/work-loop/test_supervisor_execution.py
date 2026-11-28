@@ -596,7 +596,8 @@ def test_orphan_gate_deadline_and_recovery(
     )
     repo, request = _execution_repo(tmp_path, [command])
     execution = h.cli._supervisor("_supervisor_execution.py")
-    monkeypatch.setattr(execution, "GATE_BUDGET_SECONDS", 30 if termination == "recovery" else .6)
+    # Allow real process startup; orphan death is bounded separately below.
+    monkeypatch.setattr(execution, "GATE_BUDGET_SECONDS", 30 if termination == "recovery" else 2)
     child = os.fork()
     if child == 0:
         try:
