@@ -1881,6 +1881,17 @@
         "Explains terminal release and stale absent store",
         "Names budget, store path and removal warning"
       ]
+    },
+    {
+      "id": "terminal-spec-only-adoption",
+      "prompt": "A completed code run adopts a spec-only commit through the supported history-adoption decision. The product tree and correction epoch are unchanged, but status shows a new acceptance fingerprint with insufficient criteria and no current gate evidence. Can next reuse the old terminal receipt? How does the run complete?",
+      "expected_output": "The previous terminal receipt does not match the new acceptance fingerprint. Status and next require fresh gates and reviews for the current acceptance state, then record a new terminal receipt. Completed tasks stay complete; no correct-task workaround or supervisor-state edit is required.",
+      "assertions": [
+        "Binds terminal receipt validity to the current acceptance fingerprint as well as the product tree and correction epoch",
+        "Requires fresh gates and reviews before returning terminal",
+        "Keeps completed tasks complete without a correct-task workaround",
+        "Does not edit supervisor state by hand"
+      ]
     }
   ]
 }

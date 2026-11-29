@@ -2003,3 +2003,77 @@ def test_commit_record_refuses_custom_installed_skill_path(
     code, out = record_call(repo, path, data)
     assert code == 1 and out["refusal"]["code"] == "record-path-refused", out
     assert rev(repo, "HEAD") == rev(repo, ref_name(repo)) == before
+
+
+def test_spec_only_adoption_after_terminal_requires_fresh_acceptance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Adopting spec docs renews gates and reviews without correcting a task."""
+    repo = started(tmp_path)
+    ctl = controller(repo, tmp_path)
+    assert ctl.drive().get("terminal")
+    code, before = h.run_cli(repo, "status", h.SPEC_DIR, "--json")
+    assert code == 0 and before["terminal"] and before["readiness"]["ready"], before
+    product = manifest(repo, "HEAD")
+    doc = repo / h.SPEC_DIR / "spec.md"
+    top = foreign_commit(
+        repo, f"{h.SPEC_DIR}/spec.md", doc.read_text("utf-8") + "\nAdoption note.\n"
+    )
+    request = next_ok(repo)["request"]
+    assert request["reason"] == "history-adoption" and request["spec_dir_changed"]
+    code, admitted = ctl.report(decision_result(request, top))
+    assert code == 0, admitted
+    assert manifest(repo, "HEAD") == product
+    state = h.loop.derive(h.loop.Workspace(repo, h.SPEC_DIR))
+    assert not state.corrections
+    assert all(state.is_complete(task) for task in state.tasks)
+    code, status = h.run_cli(repo, "status", h.SPEC_DIR, "--json")
+    assert code == 0, status
+    readiness = status["readiness"]
+    assert readiness["acceptance_fingerprint"] != before["readiness"]["acceptance_fingerprint"]
+    assert not readiness["ready"] and not readiness["gates_ran_for_subject"]
+    assert set(readiness["criteria"].values()) == {"insufficient"}
+    assert not status["terminal"] and status["request"]["kind"] == "run-gates", status
+    assert next_ok(repo)["request"]["request_id"] == status["request"]["request_id"]
+    original_work = ctl.work
+
+    def fresh_review(request: dict[str, Any]) -> dict[str, Any]:
+        """Issue distinct clean reports for the adopted acceptance subject."""
+        result = original_work(request)
+        if "report" in result:
+            result["report"]["report_id"] += "-adopted"
+            result["report"]["terminal_status"] = "clean"
+            result["report"]["findings"] = []
+        return result
+
+    monkeypatch.setattr(ctl, "work", fresh_review)
+    ctl.log.clear()
+    assert ctl.drive().get("terminal")
+    kinds = [entry["request"]["kind"] for entry in ctl.log if "request" in entry]
+    assert "run-gates" in kinds and "review-role" in kinds
+    assert "implement-task" not in kinds and "write-stub" not in kinds
+    code, final = h.run_cli(repo, "status", h.SPEC_DIR, "--json")
+    assert code == 0 and final["terminal"] and final["readiness"]["ready"], final
+    assert final["readiness"]["gates_ran_for_subject"]
+    assert final["readiness"]["acceptance_fingerprint"] == readiness["acceptance_fingerprint"]
+    state = h.loop.derive(h.loop.Workspace(repo, h.SPEC_DIR))
+    assert not state.corrections
+    assert len([s for s in state.steps if s.startswith("terminal:")]) == 2
+    head = rev(repo, "HEAD")
+    assert next_ok(repo).get("terminal") and next_ok(repo).get("terminal")
+    assert rev(repo, "HEAD") == head
+
+    # Squashing away adoption history must not bypass acceptance binding.
+    base = h.workspace(repo).approvals()[0]["base"]
+    message = h.git(repo, "log", "-1", "--format=%B").strip()
+    tree = h.git(repo, "rev-parse", "HEAD^{tree}").strip()
+    squashed = h.git(repo, "commit-tree", tree, "-p", base, "-m", message).strip()
+    h.git(repo, "update-ref", "refs/heads/main", squashed)
+    h.git(repo, "reset", "-q", "--hard", squashed)
+    shutil.rmtree(store_dir(repo))
+    code, squashed_status = h.run_cli(repo, "status", h.SPEC_DIR, "--json")
+    assert code == 0 and not squashed_status["terminal"], squashed_status
+    assert not squashed_status["readiness"]["ready"]
+    assert squashed_status["readiness"]["acceptance_fingerprint"] != readiness[
+        "acceptance_fingerprint"
+    ]
