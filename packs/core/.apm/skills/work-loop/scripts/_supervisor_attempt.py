@@ -1070,7 +1070,7 @@ class Attempts:
         store = self._store_dir(run_id)
         previous = self._load(run_id, store)
         seq = (previous.seq if previous is not None else 0) + 1
-        if request["kind"] in ("write-stub", "implement-task", "red-proof"):
+        if request["kind"] in ("write-stub", "implement-task", "red-proof", "run-concurrent"):
             task = next((t for t in state.tasks
                          if t["task_id"] == request.get("task", {}).get("task_id")), {})
             # A legacy run may establish ownership through its approved Writes.

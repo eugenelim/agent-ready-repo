@@ -23,7 +23,7 @@ Owned by: T1
 
 Approved task Writes entries already have a parser and task-revision binding. Reuse
 that grammar for exact file and subtree selection. Before publishing the run's first
-worker or automatic red-proof issuance, capture its dirty entries in a create-once run baseline. Without Writes,
+worker, concurrent-dispatch or automatic red-proof issuance, capture its dirty entries in a create-once run baseline. Without Writes,
 omit unchanged baseline paths and refuse edits overlapping them. This same run baseline
 survives task failures, stale reissue and replans, so the task's newly created edits never
 become unrelated baseline files. Legacy open attempts without a baseline may use valid

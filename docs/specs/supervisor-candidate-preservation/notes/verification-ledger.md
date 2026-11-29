@@ -262,3 +262,34 @@ and diff whitespace checks all passed. Metadata lint retains the same 116 existi
 repository warnings. Changes are reviewed. The owner subsequently authorized PR publication, CI repair
 and squash merge once green. A fresh origin/main fetch confirms the implementation
 base is current; this supersedes the earlier freshness limitation.
+
+
+## PR CI correction
+
+PR #1768 initially failed the concurrency-records and permutation suites. Both
+reported the same missing baseline when a new run starts with concurrent tasks
+and later reaches a sequential task without Writes. A clean checkout reproduced
+three roster setup errors in 118.78s. The first `run-concurrent` issuance now
+captures the same create-once baseline as other first worker issuances; the
+legacy no-reconstruction guard remains unchanged.
+
+Adversarial and quality delta reviews each returned the complete report:
+
+> Clean — ready to commit.
+
+The legacy-missing-baseline refusal regression still passes (1 case, 1.99s).
+Ruff, canonical mypy and precheck pass after projection regeneration. The same
+clean-checkout concurrency roster is rerunning with the one-line correction.
+
+
+Security delta review, complete report:
+
+> Clean — ready to commit.
+>
+> Not checked
+>
+> - CI suite execution and scanners: this pass reviewed the baseline-capture delta
+>   and its existing authorization, locking, and replay guards; execution remains
+>   the implementation gates.
+
+The corrected clean-checkout concurrency roster passed all 3 cases in 152.10s.
