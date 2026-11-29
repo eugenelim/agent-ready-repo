@@ -198,3 +198,15 @@ regenerated. Existing runs are not migrated. The owner subsequently authorized P
 CI repairs and squash merge once green. Remote freshness was then verified by
 fetching origin; the feature branch matched main before its feature commit.
 Core 5.0.10 release highlights provide the Now page update.
+
+### CI coverage repair
+
+PR CI found that the new integration suite was absent from the workflow's
+explicit suite list. Added it to the existing product-ref job and included its
+measured local cost in the job's budget comment; the timeout remains 30 minutes.
+The suite-registration tests pass: **6 passed, 0.93 seconds**. Runtime code is
+unchanged.
+
+The pack source check also required the new `invalid-completion-record` code in
+the refusal table. Added its explanation and recovery guidance, then regenerated
+projections. Combined source and CI-registration checks: **22 passed, 7.40 seconds**.
