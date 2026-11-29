@@ -8,15 +8,14 @@
 - **Supersedes:** ADR-0125
 - **Supersedes in part:** ADR-0061 D1,D2,D8; ADR-0064 D1,D2,D5,D6
 - **Superseded by:** none
-- **Superseded in part:** ADR-0151 D3,D11; ADR-0154 D9,D11; ADR-0156 D9; ADR-0158 D8
+- **Superseded in part:** ADR-0151 D3,D11; ADR-0154 D9,D11; ADR-0156 D9; ADR-0158 D8; ADR-0187 D1
 - **Related:** RFC-0028 (the TDD stub vehicle this keeps — stubs still live in the plan's task `Tests:`, and the guard here enforces what that RFC left to prose); ADR-0014 (light mode runs no engine — unchanged here); ADR-0005 (parallel-write gating — untouched; Slice 7 owns it); ADR-0042 / ADR-0047 (which reviewers run — unchanged in meaning, now expressed as review-policy data); FEAT-0036 (the review-gate cutover this record absorbs); ADR-0115 (the telemetry exporter — unaffected, because it reads the same event file shape)
 
 ## Decision summary
 
 - **Decision:** We will make a supervisor that ships inside the `work-loop` skill the single owner of delivery procedure, replacing the phase engine, the cohort writer, the whole-plan lock, and the legacy review gate, with no legacy compatibility layer.
 - **Because:** procedure can then change tasks inside the reviewed envelope without approval, while criteria, evidence, and structured review facts become the only authority for completion.
-- **Applies to:** explicitly supervised `code` and `spec-plan` runs of `work-loop`, including existing admitted runs and parked supervisor gates; not new default session runs, parallel writes, or canonical result integration.
-- **Applicability amended 2026-11-28:** the owner selected session execution at either risk depth, reusing the verification ledger. Full review depth no longer requires this engine. Existing runs cannot switch routes to evade gates or refusals. The protocol decisions below remain binding within this narrowed scope. See [session-default spec](../specs/work-loop-session-default/spec.md).
+- **Applies to:** full-mode `code` and `spec-plan` runs of `work-loop`; not light mode, parallel writes, or canonical result integration.
 - **Tradeoff accepted:** an in-flight run started under the old engine is re-derived by the loop rather than read by a compatibility adapter, and reversal means reinstalling the prior Core release.
 - **Revisit if:** an adopter population appears that cannot tolerate a re-derived in-flight run, or a supported host cannot run a standard-library script from the installed skill directory.
 

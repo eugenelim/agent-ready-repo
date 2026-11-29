@@ -14,7 +14,8 @@ commit, ref, or journal line.
 Worker attempts are untrusted, and each is checked against a manifest.
 
 **Status:** Current. Governing record:
-[ADR-0144](../adr/0144-work-loop-supervisor-owns-procedure.md).
+[ADR-0144](../adr/0144-work-loop-supervisor-owns-procedure.md), with execution
+selection set by [ADR-0187](../adr/0187-work-loop-session-default.md).
 
 Neighbouring pages own the rest:
 

@@ -183,3 +183,16 @@ Clean — ready to commit.
 
 The prior required Ruff failure is resolved. The local implementation is
 complete; remote checks and publication are the separately authorized next step.
+
+### CI correction — PR 1767
+
+The work-loop root-validation job found that the spec's descriptive Contract
+header was parsed as a producer pointer to a missing artifact. Corrected it to
+none; no published contract file exists. The seven affected roster tests passed
+in 11.26s. No runtime or gate was weakened.
+
+ADR-0144's accepted body is restored. ADR-0187 records the already-authorized
+session default with mirrored D1 supersession metadata and a regenerated index.
+ADR shape and ordinal checks pass. Incremental adversarial review:
+
+Clean — ready to commit.

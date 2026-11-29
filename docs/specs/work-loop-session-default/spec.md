@@ -3,11 +3,11 @@
 - **Status:** Shipped (2026-11-29)
 - **Owner:** Core maintainers
 - **Plan:** [plan.md](plan.md)
-- **Constrained by:** ADR-0014; ADR-0144 applies to explicitly supervised runs
+- **Constrained by:** ADR-0014; ADR-0187; ADR-0144 governs supervised runs
 - **Brief:** none
 - **Discovery:** none
 - **Depends on:** none
-- **Contract:** work-loop execution routing and evidence retention
+- **Contract:** none
 - **Shape:** integration
 - **Risk triggers:** security-boundary, structural-interface
 
