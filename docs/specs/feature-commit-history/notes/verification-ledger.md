@@ -210,3 +210,10 @@ unchanged.
 The pack source check also required the new `invalid-completion-record` code in
 the refusal table. Added its explanation and recovery guidance, then regenerated
 projections. Combined source and CI-registration checks: **22 passed, 7.40 seconds**.
+
+CI's ADR shape gate also rejected explanatory suffixes in two supersession
+metadata fields. Removed those suffixes; ADR-0188 retains the publication-only
+scope. All 188 ADRs pass shape and index checks; shape fixtures: **91 passed**.
+Independent review of the metadata correction is clean. A local full build-check
+attempt stopped earlier at an unrelated existing supervisor record whose status
+needed a sandbox-denied Git write; this is not a full local gate pass.
