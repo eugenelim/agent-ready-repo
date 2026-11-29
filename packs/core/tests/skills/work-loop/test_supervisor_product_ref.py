@@ -2063,7 +2063,7 @@ def test_spec_only_adoption_after_terminal_requires_fresh_acceptance(
     assert next_ok(repo).get("terminal") and next_ok(repo).get("terminal")
     assert rev(repo, "HEAD") == head
 
-    # Squashing away adoption history must not bypass acceptance binding.
+    # Published completion binds the final content even after adoption history is squashed.
     base = h.workspace(repo).approvals()[0]["base"]
     message = h.git(repo, "log", "-1", "--format=%B").strip()
     tree = h.git(repo, "rev-parse", "HEAD^{tree}").strip()
@@ -2072,8 +2072,9 @@ def test_spec_only_adoption_after_terminal_requires_fresh_acceptance(
     h.git(repo, "reset", "-q", "--hard", squashed)
     shutil.rmtree(store_dir(repo))
     code, squashed_status = h.run_cli(repo, "status", h.SPEC_DIR, "--json")
-    assert code == 0 and not squashed_status["terminal"], squashed_status
-    assert not squashed_status["readiness"]["ready"]
-    assert squashed_status["readiness"]["acceptance_fingerprint"] != readiness[
+    assert code == 0 and squashed_status["terminal"], squashed_status
+    assert squashed_status["publication"]["status"] == "current"
+    assert squashed_status["readiness"]["ready"]
+    assert squashed_status["readiness"]["acceptance_fingerprint"] == readiness[
         "acceptance_fingerprint"
     ]

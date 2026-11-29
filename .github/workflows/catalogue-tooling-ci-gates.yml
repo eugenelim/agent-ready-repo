@@ -288,7 +288,7 @@ jobs:
   supervisor-integration-product:
     name: "Gate A-supervisor — the product-ref and step-loop suites"
     runs-on: ubuntu-latest
-    # Budget: about 11 min: gates5 timed both suites, 482 s and 187 s (669 s); timeout 30 min.
+    # Budget: about 13 min: prior suites 669 s plus publication 93 s locally; timeout 30 min.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -306,6 +306,7 @@ jobs:
         run: >-
           python -m pytest
           packs/core/tests/skills/work-loop/test_supervisor_product_ref.py
+          packs/core/tests/skills/work-loop/test_supervisor_publication.py
           packs/core/tests/skills/work-loop/test_supervisor_step_loop.py
           -q -rs --durations=10
 

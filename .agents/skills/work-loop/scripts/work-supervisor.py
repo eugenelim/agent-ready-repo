@@ -978,12 +978,12 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
         view = loop.status(workspace)
         view["verification"] = workspace.attempts.verification
         run_id = view.get("run", {}).get("run_id")
-        if run_id and not view["terminal"]:
+        if run_id and not view["terminal"] and "publication" not in view:
             view["run_store"] = str(workspace.git._store_dir(run_id))
             view["worktree_removal_warning"] = "Removing the worktree discards the run store."
 
         _emit(view)
-        if not args.check or view["terminal"]:
+        if not args.check or view["terminal"] or "publication" in view:
             return EXIT_OK
         if view["retry_count"] >= int(workspace.policy["implementation_retry_cap"]):
             return EXIT_CAP

@@ -83,6 +83,7 @@ dependency of pack source or of a target runtime.
 | Tracker provenance | The `source-authority` block of the canonical artifact (its `tracker_profile` table) | The accepting intake workflow | Refresh and reconciliation workflows |
 | Session evidence | `docs/specs/**/notes/verification-ledger.md`, or the active session for direct-light | Session controller | Reviewers and maintainers |
 | Supervised delivery records | `docs/specs/**/delivery/` (committed) | `work-loop` `work-supervisor.py` | Supervisor re-derivation, pre-PR hooks, delivery fact feed, reviewers |
+| Published completion | `delivery/completion.jsonl` beside supervised delivery records | Supervisor terminal transaction | Read-only status in fresh or shallow publication checkouts, without checkpoint ancestry |
 | Supervised run store | Under the Git directory: attempt manifests, pinned supervisor digests, owed confirmations, the product ref's recorded value, and the made-commit list | `work-loop` `work-supervisor.py` | The supervisor only (attempt-security trust root) |
 | Supervised product result | `refs/agentbundle/delivery/<run-id>/<token>/product`, moved with `HEAD` in one compare-and-swap per step | `work-loop` `work-supervisor.py` only | The delivery subject under `result_authority` `protected-product-ref`, readiness, and reviewers |
 | Supervised run status | `docs/specs/**/.supervisor/` (self-ignoring, deletable) | `work-loop` `work-supervisor.py` | Harness operators and workspace MCP |
@@ -113,7 +114,9 @@ dependency of pack source or of a target runtime.
    hands the diff and evidence to reviewers or the requesting contributor. In
    either risk depth, session execution uses ordinary Git and one verification
    ledger. Explicitly supervised and existing supervisor runs retain
-   `work-supervisor.py`, its per-step commits and `delivery/` records.
+   `work-supervisor.py`, its per-step working commits and `delivery/` records.
+   Squash publication retains content-bound completion evidence while omitting
+   checkpoint ancestry from the target branch.
 4. **Scratch → knowledge capture → enquiry.** `project-knowledge` capture
    admits a strict observation from scratch material. Its distill mode
    reconciles pending observations into topics under `docs/knowledge/`. Its
