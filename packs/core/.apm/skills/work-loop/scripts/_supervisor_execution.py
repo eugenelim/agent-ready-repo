@@ -466,9 +466,12 @@ def candidate_manifest(
     return manifest
 
 
-def _freeze(ws: Any, state: Any, deadline: float) -> tuple[str, str]:
+def _freeze(ws: Any, state: Any, deadline: float, request: dict[str, Any]) -> tuple[str, str]:
     """Retain an exact candidate tree without touching the public index or refs."""
-    changes = ws.git.working_changes()
+    changes = {}
+    if request["kind"] == "implement-task":
+        task = next(t for t in state.tasks if t["task_id"] == request["task"]["task_id"])
+        changes = ws.attempts.task_changes(state, task)
     with ws.git._private_index(state.head) as env:
         for path, entry in changes.items():
             if lock_clock() >= deadline:
@@ -604,7 +607,7 @@ def execute(
     if raw is None:
         raise ExecutionRefused("approved spec is unreadable")
     commands = loop._projector.gate_declaration(raw.decode("utf-8"))
-    tree, digest = _freeze(ws, state, deadline)
+    tree, digest = _freeze(ws, state, deadline, request)
     record: dict[str, Any] = {
         "schema_version": 1, "type": "gate-execution.v1",
         "execution_id": "exec-" + secrets.token_hex(16), "run_id": state.run_id,

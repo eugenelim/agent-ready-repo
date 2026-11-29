@@ -466,6 +466,7 @@ def report_task(
     task = next(t for t in state.tasks if t["task_id"] == request["task"]["task_id"])
     step = request["request_id"]
     if request["kind"] == "write-stub":
+        changed = list(ws.attempts.task_changes(state, task, stub=True))
         stub_paths = sorted(s["path"] for s in task["stubs"])
         if sorted(changed) != stub_paths:
             raise Refusal(
@@ -532,7 +533,7 @@ def report_task(
             step=step,
             operation="implement",
             trailers={**_trailers(task), **proof.get("trailers", {})},
-            paths=() if proof else changed,
+            paths=() if proof else list(ws.attempts.task_changes(state, task)),
             **{key: value for key, value in proof.items() if key != "trailers"},
             appends={"evidence.jsonl": evidence},
             summary=f"{task['position']} {task['title']}"[:200],

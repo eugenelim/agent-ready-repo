@@ -419,6 +419,20 @@ no passing proof. A normal unexpected exit still allows later commands to run.
 Check `execution.outcome` (`passed` or `failed`); on failure report
 `gate.passed: false` through the existing failure path.
 
+Task candidates start from HEAD and add only task-owned changes. Valid approved
+`Writes` entries select exact files or `root/**` subtrees; invalid entries refuse.
+Without `Writes`, the first worker issuance records the run's dirty files once.
+Unchanged files from that baseline stay outside candidates; changing one again
+refuses as ambiguous ownership. Failed attempts and replans retain the baseline,
+so a retry still owns its earlier task edits. Stub admission and final reviews
+also preserve unchanged baseline files. New unadmitted changes still block the
+final gate. Final gates test HEAD, not ambient working changes.
+
+A legacy attempt without the baseline must have valid `Writes`. Close an open
+attempt without claiming success, then amend its task declaration before retrying;
+do not manufacture a baseline or remove unrelated files. A failed gate report
+accounts for the interrupted attempt without admitting its candidate.
+
 A passing report consumes one matching, unconsumed completed execution in the
 same atomic commit that admits the result. It binds run, request, issuance,
 task revision, declaration and candidate tree. A task admits the frozen tested
@@ -641,7 +655,7 @@ A release that changes the value reaches a run in flight only where the reposito
 holds the pack source (a repository that self-hosts the pack): `next` then issues
 `regenerate`, and after you rebuild and report it the run's gate evidence and reviews
 recorded under the earlier subject no longer count, so `run-gates` and the reviews run
-once more. Any other run refuses `supervisor-changed` once the installed skill changes:
+once more. A policy-changing replacement still refuses `supervisor-changed` for an adopter:
 finish it on the prior release or start it again on the new one. The lineage names only
 the authority, so a run taken back to an authority it already used can match evidence
 recorded in that earlier stretch again; only one crossing is guaranteed to start the
@@ -663,6 +677,49 @@ version of a copy's file that is neither `HEAD`'s nor the pack source's, keeps t
 `uncommitted-changes`. The install is product, so the step makes earlier gate evidence and reviews
 stale and readiness runs again. `status` names the pending step as `pending_step`, reports no
 terminal state or gate beside it, and commits nothing.
+
+### Adopter tool migration
+
+An adopter without pack source can update an idle run with
+`migrate-supervisor.py`. This is a separate host-authorized maintenance tool,
+not a normal supervisor verb. Never invoke it automatically to clear a pin
+refusal. A hash proves which bytes were chosen, not who published them: obtain
+and review the replacement through the repository's normal trusted release path.
+The replacement must keep `supervisor-policy.json` and `review-rules.json`
+unchanged; this route cannot raise caps or change result authority.
+
+1. With the old tools still installed, finish or truthfully report failure for
+   every open attempt. An interrupted gate is not a pass. Wait for owned locks
+   and execution recovery to settle through supported commands; do not delete them.
+2. Install and commit the reviewed replacement in the existing tracked adapter
+   skill home. Preserve local work and all run records. Ordinary commands may
+   now refuse `supervisor-changed`; the old supervisor has no new migration verb.
+3. From the repository root, run the replacement's separate preview:
+
+   ```bash
+   python '<skill-dir>/scripts/migrate-supervisor.py' preview <spec-dir>
+   ```
+
+4. Inspect the preview, then apply that exact digest under the owner's authority:
+
+   ```bash
+   python '<skill-dir>/scripts/migrate-supervisor.py' apply <spec-dir> \
+     --digest <preview-digest> --authority-ref owner:<hex>
+   ```
+
+5. Run the replacement's normal `work-supervisor.py next <spec-dir>`. The
+   existing history-adoption decision still governs the installation commit.
+   Migration does not adopt history, move refs, reset counters or pass gates.
+
+The preview binds the checkout, spec, run, HEAD/product state, old pin bytes,
+committed replacement tree and retained store history. An apply with changed
+inputs refuses. Open attempts, unfinished executions, regeneration and held
+work block migration. All runs in the checkout must share the replacement’s
+governing policy and review rules. Another run for the selected spec with
+incompatible tool pins also refuses; it would still block ordinary preflight. An immutable receipt precedes the atomic pin change;
+an identical retry completes an interrupted transition or returns its existing
+result. Do not edit pins or receipts to force a retry. This operation writes
+only its receipt and the selected run's pin map, apart from transient locks.
 
 ### Human decisions
 

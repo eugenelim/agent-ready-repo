@@ -13,6 +13,20 @@ owns the request order and the rest of the procedure.
 [Product result integration](work-loop-result-integration.md) owns the parallel
 design, which is `STATUS: PLANNED`.
 
+## Explicit installed-tool migration
+
+A tracked adopter installation can replace an idle run's tool digests through
+`migrate-supervisor.py`. The owner invokes this separate maintenance tool after
+reviewing and committing the replacement. Preview binds current state and apply
+requires the same digest. Governing policy and review-rule bytes must not change.
+The immutable transition receipt retains old/new manifests; only the digest map
+in pins changes. Ordinary pre-import pin checks remain in force.
+
+This bootstrap authority comes from the host-authorized operator, not the old
+supervisor or the new manifest. It does not move the product ref or admit the
+installation commit. The normal history-adoption decision below still applies.
+The portable supervisor reference owns commands and refusal recovery.
+
 ## 1. One transaction moves the ref and `HEAD` together
 
 The result is `refs/agentbundle/delivery/<run-id>/<token>/product`, and only the
@@ -42,6 +56,15 @@ tree through a private index. It copies those blobs into scratch without
 `.git` and runs the approved commands there. Admission commits that frozen
 tree's changes, including deletions and executable bits, even if the working
 files change after the test.[^9]
+
+Task selection applies the approved `Writes` file/subtree declaration. For a
+task without it, the run records a dirty-file baseline before its first worker
+issuance. Unchanged baseline entries stay outside the candidate, and overlapping
+edits require an explicit ownership declaration. The baseline persists through
+failed attempts and replans. Stub checks, review reports and final-gate selection
+ignore only preserved baseline entries; unexplained new work still blocks
+completion. Final gates materialize HEAD. The public index and unrelated files
+are never cleared to make a candidate clean.
 
 Scratch keeps gate writes separate from the developer's working files. It is
 not an operating-system sandbox or a fixed toolchain: commands inherit the

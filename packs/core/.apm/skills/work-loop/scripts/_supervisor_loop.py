@@ -641,7 +641,7 @@ def decide(ws: Workspace, state: State) -> Action:
                 "gate, review, or evidence is issued",
             ),
         )
-    dirty = ws.git.change_set(rehash=state.cited_paths)
+    dirty = ws.attempts.unadmitted_changes(state)
     if dirty:
         return Action(
             "request",
@@ -1466,6 +1466,7 @@ def report(ws: Workspace, result: object) -> dict[str, Any]:
                                   "correction needs a clean tree")
                 outcome = _report_correction(ws, state, current, checked)
             elif kind == "human-decision":
+                changed = ws.attempts.unadmitted_changes(state)
                 if changed:
                     raise Refusal(
                         "unexpected-change",
@@ -1474,6 +1475,7 @@ def report(ws: Workspace, result: object) -> dict[str, Any]:
                     )
                 outcome = _report_decision(ws, state, current, checked)
             elif kind in ("run-gates", "review-role", "assess-finding"):
+                changed = ws.attempts.unadmitted_changes(state)
                 if changed:
                     raise Refusal(
                         "unexpected-change",
