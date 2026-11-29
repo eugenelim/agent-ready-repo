@@ -1,5 +1,10 @@
 # Work-loop run records
 
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
 A full-mode run keeps its state where it can be checked: in Git commits, in
 committed records, and in a few local files. Putting a counter in prose ("we
 cap at 5 iterations…") leaves it un-enforceable; putting it in records one

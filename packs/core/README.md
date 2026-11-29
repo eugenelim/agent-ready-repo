@@ -1,6 +1,9 @@
 # Core
 
-Your agent can turn a request into an approved spec, build it under supervision, run your tests and checks, and hand you a reviewed diff.
+Your agent can plan a change, build it, run your tests and checks, and hand you
+a reviewed diff. The default runs in the current session and reuses one
+verification ledger. Risk determines review depth. The commit-driven supervisor
+is opt-in; existing supervised runs keep their protocol.
 
 ## Install
 

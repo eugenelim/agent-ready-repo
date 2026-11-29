@@ -1,5 +1,10 @@
 # pre-execute-review — spec-stage review depth (full doctrine)
 
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
 > **Loaded when:** a pre-EXECUTE review trigger fires during PLAN — a **spec
 > amendment** or a **structural change** (adversarial), or the
 > **security-boundary** trigger (secure-design). `SKILL.md` keeps the triggers

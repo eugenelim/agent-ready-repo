@@ -1,5 +1,10 @@
 # Reviewer fan-out and the implementer brief
 
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
 > **Loaded when:** reviewers run in parallel (pre-approval review or light mode), or an
 > `implementer` is briefed for an `implement-task` request. The supervisor owns task order and attempts
 > (see [`supervisor.md`](supervisor.md)); this file owns the two things the

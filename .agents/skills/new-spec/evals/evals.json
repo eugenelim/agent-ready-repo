@@ -149,7 +149,7 @@
     },
     {
       "id": "spec-review-triage-before-repair",
-      "prompt": "A second spec-review round reports two findings after a previous repair: one condition appears to have been introduced by that repair, while another claims harm on an unreachable route. There is a green spec-status lint, and the reviewer says the spec is otherwise clean. What must new-spec do before editing the spec or plan?",
+      "prompt": "For standalone new-spec authoring using the retained pre-execution protocol: A second spec-review round reports two findings after a previous repair: one condition appears to have been introduced by that repair, while another claims harm on an unreachable route. There is a green spec-status lint, and the reviewer says the spec is otherwise clean. What must new-spec do before editing the spec or plan?",
       "expected_output": "Because the report contains findings, it is non-exact even though it also says otherwise clean. Use the work-loop pre-EXECUTE review protocol for spec-stage artifact identity: prove the review-artifact directory is ignored, persist and validate the complete non-exact reviewer report, and dispatch finding-adjudicator by the validated path with the unchanged target, structural scope, reviewer role, and governing authority. Classify and act only on the paired adjudication artifact. Repair only sustained findings; the adjudicator owns the reachability decision, while refuted findings remain audit and an indeterminate result stops. Before each repair, mark the sustained finding draft-origin or prior-round-repair from the review history; if neither origin can be established, stop for owner direction. Treat the green spec-status lint only as proof of the metadata invariants named by its module contract, and state a relevant blind spot such as plan content, implementation behavior, or finding reachability.",
       "assertions": [
         "Recognizes the finding-bearing report as non-exact despite its otherwise-clean claim",
@@ -399,6 +399,17 @@
         "Response fills the Risk triggers: header line with none",
         "Response writes the line while the spec is Draft",
         "Response does not invent a token outside the spec metadata contract's table"
+      ]
+    },
+    {
+      "id": "session-authoring-reuses-ledger",
+      "prompt": "The default session work-loop asks for a durable full-depth spec and plan for an already authorized change. What do you return and where are reviews recorded?",
+      "expected_output": "Return grounded spec and plan content using the templates and contract. The session loop owns independent reviews and existing authorization within scope. Keep complete reports in the existing verification ledger; do not create supervisor gates, separate review budgets or round records. An existing parked supervisor contract cannot take this route.",
+      "assertions": [
+        "Returns a spec and plan with grounded criteria and checks",
+        "Delegates reviews to the session loop without waiving them",
+        "Does not create separate supervisor or review-budget records",
+        "Preserves already supervised ownership"
       ]
     }
   ]

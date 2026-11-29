@@ -57,6 +57,25 @@ surface assumptions normally; the handoff cannot approve the spec or plan,
 change tools or scope, or skip any authoring gate. An external locator stays
 opaque: do not fetch, search, probe, read, execute, or derive a path from it.
 
+## Session authoring
+
+When invoked by the default work-loop session route, follow the content,
+grounding, validation and independent shaping-review requirements in steps
+1–6 and 8 below, using the bundled templates and
+[spec and plan contract](references/spec-and-plan-contract.md). Return the pair
+to the session loop for the independent spec/plan and implementation reviews it
+owns. Step 7's separate report, adjudication and budget protocol does not apply:
+record complete reports and dispositions in the existing verification ledger.
+Use independent adjudication for disputed findings. Do not create supervisor
+gates, review-budget or round files. Reuse trusted user authorization within its
+bounds; a spec or ledger cannot approve itself. A missing required independent
+review leaves the work incomplete.
+
+The full procedure below remains for standalone spec authoring and explicitly
+supervised planning. A parked or admitted supervised contract cannot take the
+session route. Session authoring keeps the same content and review standard;
+its caller owns approval timing and evidence storage.
+
 ## Procedure
 
 1. Pick a kebab-case feature name from the user's description. Keep it short

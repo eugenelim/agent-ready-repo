@@ -1,6 +1,13 @@
 # Session resumption
 
-A full-mode run needs no checkpoint file of its own: `work-supervisor.py` derives
+For session work, inspect the spec, plan, working tree and existing verification
+ledger, then follow [Session loop](session-loop.md#commits-signing-and-recovery).
+Check for existing supervisor ownership before choosing that route. Missing or
+corrupt records are not evidence of a new session run. Resolve ambiguous
+ownership and uncertain external effects before continuing.
+
+The remaining procedure governs supervised runs. A supervised run needs no
+checkpoint file of its own: `work-supervisor.py` derives
 the current action from Git history and the committed records on every call, so a
 lost session, a deleted `run.json`, or a rebased branch loses nothing. Resume as
 follows.

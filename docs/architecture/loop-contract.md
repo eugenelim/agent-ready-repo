@@ -1,5 +1,9 @@
 # Loop contract
 
+Execution scope: this page describes the explicitly supervised contract. New
+work defaults to the session loop at either risk depth, using one verification
+ledger and normal Git. Existing supervised contracts retain the protocol below.
+
 The loop contract is a `spec.md` and `plan.md` pair. The spec states what done
 means, the plan states how it gets built, and the full-mode supervisor
 consumes both once approved and creates neither. Items inside them keep opaque,

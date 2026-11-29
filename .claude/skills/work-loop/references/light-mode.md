@@ -1,7 +1,9 @@
 # Light mode
 
-Load this to decide direct-light eligibility, and whenever light mode is
-selected. A full-mode run never uses it.
+Load this to decide direct-light eligibility. New session work uses
+[Session loop](session-loop.md) for procedure and evidence storage; the separate
+round artifacts below remain only for existing light-mode runs using them.
+A full-mode run never uses light-mode trims.
 
 Light mode covers a single logical task with no risk trigger. It runs the
 full loop spine with four trims. An eligible current
