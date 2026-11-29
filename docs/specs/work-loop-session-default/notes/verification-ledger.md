@@ -196,3 +196,12 @@ session default with mirrored D1 supersession metadata and a regenerated index.
 ADR shape and ordinal checks pass. Incremental adversarial review:
 
 Clean — ready to commit.
+
+### Release fixture correction
+
+Catalogue CI found the registry-upgrade release fixture still pinned Core 5.0.7.
+Updated its version and fragment pointer to this 5.0.8 release, retaining all
+assertions. The module's 32 tests passed in 11.57s; Ruff passed for the changed
+test. Incremental quality review:
+
+Clean — ready to commit.
