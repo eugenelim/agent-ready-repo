@@ -130,7 +130,7 @@ CLOSED_REASONS = frozenset({
     # ingestion and integration
     "attempt-location", "attempt-too-large", "attempt-special-file", "attempt-hard-link",
     "attempt-bad-path", "attempt-git-name", "attempt-unsafe-link", "attempt-changed",
-    "attempt-unreadable", "protected-path-changed",
+    "attempt-unreadable", "protected-path-changed", "outside-task-writes",
     # the refusal reasons of an integration that did not land
     "meets", "content", "merge-attribute", "outside-changed-paths", "stale-authority",
     "cas-lost", "incomplete-attestation", "link-target",
@@ -1026,6 +1026,14 @@ def _ingest(
     ]
     if protected:
         raise _Defect("protected-path-changed")
+    writes = task["writes"]
+    reason = _supervisor("_supervisor_projector.py")._floor_reason(
+        writes, writes=True, spec_dir=ws.spec_rel,
+    )
+    if reason:
+        raise _Defect(reason)
+    if not writes or any(not ws.attempts._owned(path, writes) for path in changed):
+        raise _Defect("outside-task-writes")
     result = _Result()
     result.tree = ingested.tree
     result.entries = changed

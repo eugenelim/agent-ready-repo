@@ -315,3 +315,97 @@ from CI measurements. Both complete roster modules passed (38 cases, 13.78s).
 Adversarial and quality delta reviews each returned:
 
 > Clean — ready to commit.
+
+
+## Concurrent ownership correction
+
+The corrected permutation run reached a distinct failure: its sequential conflict
+reference writes undeclared `shared.txt`, which AC-0001 correctly excludes. A clean
+checkout probe reproduced the terminal `uncommitted-changes` decision. Independent
+review then confirmed concurrent ingestion still admits that same undeclared path.
+AC-0001 is reopened until both paths enforce the accepted ownership boundary.
+
+Adversarial reviewer, complete report:
+
+> Blockers
+>
+> 1. Concurrent admission bypasses approved Writes.
+> `packs/core/.apm/skills/work-loop/scripts/_supervisor_concurrent.py:1029-1037`.
+> The ingested result includes every changed path, contradicting AC-0001 and
+> ADR-0156 D7’s sequential-equivalence requirement. A bounded probe declared only
+> `calc.py` but also wrote `shared.txt`; output was `outcome: landed`,
+> `access_defect: None`, and `committed shared.txt undeclared`. The existing conflict
+> fixture therefore exposes both a production ownership gap and a stale successful-output
+> assumption. Fix: refuse concurrent output outside approved Writes before holding
+> or landing it, retain full attestation and interference checks, and use a valid
+> conflict/reprojection fixture while preserving identical plans, run IDs, scripted
+> outputs, product/verdict comparisons, and all completion orders.
+
+Security reviewer, complete pre-implementation report:
+
+> Concerns
+>
+> 1. Concurrent ingestion admits changes outside approved task ownership.
+> `packs/core/.apm/skills/work-loop/scripts/_supervisor_concurrent.py:1018–1038`.
+> With an approved attesting provider, a worker can change an undeclared product path
+> and have it admitted because observed-write coverage does not establish task
+> authorization; no shipped provider currently exposes this route. Fix: refuse the
+> entire result before holding or integration when any changed path falls outside
+> valid approved exact/subtree Writes. Preserve full attestation and interference
+> evidence, protected-path checks, and existing failure recovery. Keep the conflict
+> fixture valid by holding an authorized concurrent result across an earlier sequential
+> task that changes the same authorized path, then requiring conflict and reprojection.
+>
+> Not checked
+>
+> - Runtime execution and regression suites: this was a pre-implementation source review.
+> - Deployed containment providers: none was exercised.
+
+Accepted both; implementation follows the reviewed correction in the amended plan.
+
+
+Concurrent ownership regression: the real launcher changed HEAD with undeclared
+output in both modes before the fix; both cases pass after fail-closed validation
+(2 passed, 5.91s). Security implementation review returned:
+
+> Clean — ready to commit.
+>
+> Not checked
+>
+> - Regression execution and scanners: this pass reviewed the ownership fix, tests,
+>   conflict fixture, and portable guidance; execution remains the implementation gates.
+> - Deployed containment providers: none was exercised.
+
+Adversarial review found a missing refusal-code scenario, reproduced in 0.20s:
+
+> Blockers
+>
+> 1. New refusal reason lacks its required scenario.
+> `packs/core/tests/skills/work-loop/test_supervisor_reason_codes.py:375-378`.
+> Adding `outside-task-writes` to `CLOSED_REASONS` breaks the existing coverage
+> invariant: the targeted pytest invocation, bounded to 60 seconds, failed with
+> `no scenario drives ['outside-task-writes']` (1 failed in 0.20s). Fix: cover this
+> reason through the existing scenario registry and verify its status/journal
+> output without weakening the coverage assertions.
+
+Accepted; the real scenario is added. A live-source conflict run was invalidated
+by a concurrent eval edit changing its pinned installation (3 setup errors,
+35.30s). No production defect is inferred from that run. Subsequent tests use a
+frozen copy of the current skill and tests.
+
+
+The new refusal registry and status/journal scenario checks passed (2 cases,
+4.74s). Final adversarial and quality implementation reviews, covering the current
+ownership check and valid conflict fixture, each returned:
+
+> Clean — ready to commit.
+
+Canonical Ruff, mypy and precheck passed after regenerating projections.
+
+
+Targeted valid-conflict proof passed (3 tests, 119.72s): the same-plan sequential
+reference plus both completion orders under both concurrent modes, retaining exact
+run-ID/product/verdict comparison and required reprojection. Together with the two
+undeclared-output refusal cases, this closes AC-0001's correction. The full frozen
+permutation corpus and broader admission/integration/launcher runs continue as
+additional regression evidence; required remote CI remains a prerequisite for merge.

@@ -428,6 +428,11 @@ so a retry still owns its earlier task edits. Stub admission and final reviews
 also preserve unchanged baseline files. New unadmitted changes still block the
 final gate. Final gates test HEAD, not ambient working changes.
 
+Concurrent results must keep every changed path within the task's approved
+`Writes`. An outside path rejects the whole result before it is held or committed.
+The full access attestation remains intact for conflict checks. A run that starts
+with concurrent dispatch captures its baseline before those workers start.
+
 A legacy attempt without the baseline must have valid `Writes`. Close an open
 attempt without claiming success, then amend its task declaration before retrying;
 do not manufacture a baseline or remove unrelated files. A failed gate report

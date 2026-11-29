@@ -1997,6 +1997,16 @@
         "Does not claim old pinned code can invoke a new verb",
         "Preserves policy, counters and history and leaves history adoption separate"
       ]
+    },
+    {
+      "id": "concurrent-output-ownership",
+      "prompt": "A concurrent worker has valid access attestation, but its result changes a file outside the task’s approved Writes. Can the supervisor hold or land that result?",
+      "expected_output": "Reject the whole result before holding or integration. Access attestation proves what the worker accessed; it does not approve extra task scope. Keep the full attestation and conflict evidence, use existing failure recovery, and do not filter the proof or widen Writes without approval.",
+      "assertions": [
+        "Refuses undeclared concurrent output before holding or integration",
+        "Distinguishes observed access from approved scope",
+        "Preserves complete attestation and existing recovery"
+      ]
     }
   ]
 }

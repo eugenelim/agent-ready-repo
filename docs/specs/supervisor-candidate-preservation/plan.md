@@ -31,6 +31,11 @@ Writes; otherwise refuse rather than invent ownership. Stub admission filters un
 baseline entries before its exact-stub check. Final dirty checks omit only unchanged
 baseline entries outside all declared Writes; new/changed unadmitted work still blocks.
 Run-wide gates freeze HEAD. Use the same filtered entries for boolean admission.
+Concurrent ingestion refuses any actual changed path outside valid approved Writes
+before holding or integration. Preserve full attestation and interference evidence;
+never trim it to make a result appear authorized. A valid conflict fixture holds an
+authorized concurrent result across a sequential task writing the same path, retaining
+the same-plan/run-id/product/verdict equivalence oracle.
 
 ### Installed-tool migration
 
@@ -64,7 +69,7 @@ Tests cover selection, serialization, retry, and the next/status consumers.
 **Depends on:** none
 **Tests:** TDD; actual freeze and report paths with unrelated additions/edits/deletions,
 valid and invalid Writes, absent legacy baseline, overlapping edits and frozen proof.
-**Touches:** execution and attempt modules, TDD admission, related tests.
+**Touches:** execution, attempt and concurrent ingestion modules, TDD admission, related tests.
 **Done when:** AC-0001, AC-0002 and AC-0003 pass with unchanged unrelated bytes and index.
 
 ### T2: Reviewed installed tools can replace idle run pins
