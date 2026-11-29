@@ -908,6 +908,8 @@ action from Git history and the committed records, so a lost session or a
 deleted `run.json` loses nothing. Run `start` again only to learn the run is
 `current`.
 
+A code run’s terminal receipt is bound to its product tree, correction epoch, and current acceptance fingerprint. Adopting a spec-only change that changes that fingerprint requires fresh gates and reviews before `next` returns terminal again; completed tasks stay complete. Squashing away adopted history can also change the derived acceptance fingerprint. The receipt stays invalid in that case; preserving terminal trailers alone does not establish completion for a different acceptance state.
+
 `status --check` is the gate the pre-PR hooks run: exit 0 sound or terminal, 1
 refusal, 3 retry cap reached (this wins over 1). `status` also reports
 `verification`: `pinned` when it checked the supervisor against the pins in the

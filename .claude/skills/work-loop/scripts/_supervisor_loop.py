@@ -683,13 +683,16 @@ def decide(ws: Workspace, state: State) -> Action:
 
 
 def _terminal_step(ws: Workspace, state: State) -> str:
-    """Bind terminal completion to the current correction epoch as well as the tree."""
+    """Bind completion to the product, correction epoch, and code acceptance state."""
     step = f"terminal:{ws.git.product_tree()}"
+    if state.intent == "code":
+        subject = _supervisor("_supervisor_readiness.py").delivery_subject(ws, state)
+        step += f":acceptance:{subject['acceptance_fingerprint']}"
     return f"{step}:correction:{len(state.corrections)}" if state.corrections else step
 
 
 def is_terminal(ws: Workspace, state: State) -> bool:
-    """True when a terminal step for the current product tree is reachable."""
+    """True when a terminal step for the current acceptance state is reachable."""
     return (_terminal_step(ws, state) in state.steps
             and _pending_correction(ws, state) is None)
 
