@@ -304,3 +304,14 @@ separately from the production fix. The updated test passes (1 passed, 1 integra
 case skipped, 0.09s). Adversarial and quality reviewers each returned:
 
 > Clean — ready to commit.
+
+
+Catalogue CI also found the release-map test still pinned to core 5.0.8 and the
+new integration suites missing from CI's literal suite list. Both failures were
+reproduced in the clean checkout (2 failed, 0.14s). The map now names core 5.0.9
+and its fragment, and the existing integration lane runs both new suites. The
+30-minute timeout is unchanged; the budget comment distinguishes local timings
+from CI measurements. Both complete roster modules passed (38 cases, 13.78s).
+Adversarial and quality delta reviews each returned:
+
+> Clean — ready to commit.
