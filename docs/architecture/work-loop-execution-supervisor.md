@@ -1,6 +1,8 @@
 # Work-loop execution supervisor
 
-`work-loop` runs full mode through one supervisor: `work-supervisor.py` and its
+`work-loop` defaults to session execution at either risk depth, with the existing
+verification ledger and ordinary Git. Explicitly supervised and existing
+supervisor runs use one supervisor: `work-supervisor.py` and its
 `_supervisor_*.py` siblings, which need only the Python standard library.[^1]
 The supervisor issues one typed request at a time. The controller carries it
 out, and `report` commits exactly one step.
@@ -30,7 +32,10 @@ Neighbouring pages own the rest:
 
 ## 1. Scope and Context
 
-The supervisor owns procedure for full-mode runs and nothing about what counts as accepted.
+The supervisor owns procedure for explicitly supervised runs and nothing about
+what counts as accepted. Its native transactions are unsigned; do not select it
+under a mandatory local signing policy without an authorized compatible path.
+Session execution respects normal Git signing and creates no supervisor records.
 
 The [acceptance-centered work-loop brief](../product/briefs/acceptance-centered-work-loop.md#proposed-delivery-slices)
 owns each delivery slice's status.

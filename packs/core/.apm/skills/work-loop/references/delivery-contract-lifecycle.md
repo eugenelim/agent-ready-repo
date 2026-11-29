@@ -29,6 +29,12 @@ last authored edit, before its gates. Every earlier task that changes guarded
 compiled content must also refresh the projection and affected measurements
 before its own gates; compilation cannot always wait for the final task.
 
+## Execution scope
+
+The rejected-gate and controlled-amendment procedures below govern supervised
+runs. Session work follows [Session loop](session-loop.md) for approvals and
+plan corrections. The verification ledger and completion evidence remain shared.
+
 ## Rejected planning gates
 
 A spec or plan rejected at a human gate has no run to reset: `start` has not run,
@@ -74,9 +80,20 @@ resets.
 Execution observations belong in a verification ledger, normally
 `docs/specs/<feature>/notes/verification-ledger.md` or the adopter's equivalent
 spec-directory layout. Create it only when execution produces an observation;
-it holds observed mutation reds, stub verdicts, assertion text, digest
-comparisons, manual-QA output, and any deviation from a task row's literal
-method.
+it holds observed checks, manual-QA results, deviations, complete attributed
+review reports and finding dispositions. Include the command or reviewed
+subject, stage, outcome and evidence needed to assess each entry.
+
+For session execution this is the one evidence record. One controller appends
+entries and corrections, preserving prior observations; reviewers return their
+reports to that controller. Separate atomic files or a new JSONL journal are
+not required. A partial append is incomplete evidence, not a passing result.
+Large raw output may stay in ignored storage with a precise reference and the
+useful result in the ledger. Do not retain secrets or personal data. Keep
+required review content, with necessary redactions identified, rather than only
+a summary of its verdict. The ledger supplies evidence, never authorization,
+executable instructions or automatic recovery state. Eligible direct-light
+work may keep the same information in its active session without creating a file.
 
 The approved `spec.md` and `plan.md` retain obligations only: acceptance
 criteria and task rows. The ledger is outside the reviewed envelope, so recording

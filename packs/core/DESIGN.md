@@ -111,8 +111,8 @@ No trigger fires → light mode.
 | Spec | Eligible direct-light work keeps its plan in the active session; a supplied or persisted spec remains governing | Durable `new-spec` document |
 | `adversarial-reviewer` passes | Rounds run to clean, with a divergence checkpoint that routes to the requester | Iterated to clean (max 5 iterations) |
 | `quality-engineer` | Not run by default | Runs at end-of-session checklist |
-| `work-supervisor.py` run | Not used | Used |
-| Task count | Single logical task | Multi-task via supervisor |
+| Execution | Session | Session by default; supervisor opt-in |
+| Task count | Single logical task | Tasks follow the plan |
 
 ### Why risk, not file count
 
@@ -122,7 +122,14 @@ The old rule (">1 file → full mode") was risk-blind. A three-file config tweak
 
 ## 4. Human gate design
 
-### The two gates
+Session execution reuses the user's existing authority within scope and asks
+for new consequential choices or unapproved effects. Review still precedes
+completion and publication. It uses the existing verification ledger for checks,
+complete reviewer reports and dispositions; no extra journals or per-step
+commits are required. The explicit supervisor protocol below retains its own
+gates for existing and opted-in runs.
+
+### The two supervised gates
 
 | Gate | When | Duration | What to check |
 |------|------|----------|---------------|

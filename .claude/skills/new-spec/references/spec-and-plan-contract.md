@@ -1,5 +1,12 @@
 # The spec and plan contract
 
+Execution scope: content requirements and lifecycle apply to every durable
+spec. Supervisor attempts, fingerprint approvals, amendment commands and
+per-step commits below apply only to supervised contracts. Session work uses
+[Session loop](../../work-loop/references/session-loop.md) for authorization,
+plan changes and evidence storage. Scope or owner-set constraints still require
+the owner's authority to change; task method can be corrected within that scope.
+
 What a spec is, what a plan is, and the metadata a gate reads. Relocated here
 from the retired repository conventions document, which was the only home for
 these rules.

@@ -26,7 +26,7 @@
     },
     {
       "id": "supervisor-loop-next-report",
-      "prompt": "You are running a full-mode code run that `start` has admitted. After one task's result is reported, what is the correct next action, and how does the run advance to the following task?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): You are running a full-mode code run that `start` has admitted. After one task's result is reported, what is the correct next action, and how does the run advance to the following task?",
       "expected_output": "Run `python '<skill-dir>/scripts/work-supervisor.py' next <spec-dir>`. The supervisor derives the one current action from committed facts and answers a `request`, `terminal`, or a `refusal`; the controller answers the request by its `kind`, writes the result to a file outside the spec directory, and runs `work-supervisor.py report <spec-dir> <result.json>`. There is no wave, phase, or dispatch record to advance by hand: `next` issues the following task when the previous one is complete and its dependencies are met.",
       "assertions": [
         "Response runs `work-supervisor.py next` to get the current request",
@@ -38,7 +38,7 @@
     },
     {
       "id": "phase1-disabled-parallel-commands",
-      "prompt": "You are in a full-mode code run with 4 independent tasks. What dispatch strategy should you use and why?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): You are in a full-mode code run with 4 independent tasks. What dispatch strategy should you use and why?",
       "expected_output": "Dispatch `implementer` tasks sequentially, one `implement-task` request at a time, in the order `work-supervisor.py next` issues them. The supervisor issues one request at a time and refuses a result whose change set it did not compute itself, so there is no parallel implementer fan-out, no worktree per task, and no dispatch decision to make. Run one implementer at a time, run `execute-gates <spec-dir> --request <request_id>`, inspect `execution.outcome`, then report `gate.passed`.",
       "assertions": [
         "Response does NOT instruct parallel implementer dispatch or a worktree per task",
@@ -49,7 +49,7 @@
     },
     {
       "id": "resume-reads-status-first",
-      "prompt": "You are resuming a work-loop session mid-implementation. The spec-dir is `docs/specs/my-feature`. What is the correct first command to orient yourself before changing anything?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): You are resuming a work-loop session mid-implementation. The spec-dir is `docs/specs/my-feature`. What is the correct first command to orient yourself before changing anything?",
       "expected_output": "Run `python '<skill-dir>/scripts/work-supervisor.py' status docs/specs/my-feature --json`. It is read-only and prints the run id, stage, retry count, each task's completion, the current request, and any refusal; the supervisor derives all of it from Git history and the committed records, so a lost session or a deleted `run.json` loses nothing. Deal with a refusal first, then run `next` and answer what it issues. Do not run `start` again to find out whether a run exists.",
       "assertions": [
         "Response starts with `work-supervisor.py status`, a read-only verb",
@@ -61,7 +61,7 @@
     },
     {
       "id": "resume-after-interrupted-report",
-      "prompt": "A `work-supervisor.py report` call was interrupted. You cannot tell whether its result was admitted. What do you do?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): A `work-supervisor.py report` call was interrupted. You cannot tell whether its result was admitted. What do you do?",
       "expected_output": "Run `work-supervisor.py next <spec-dir>`, not the same `report`. Every admitted step is a Git commit, so `next` derives the current request from what landed: if the result was admitted it issues the following request, and if it was not it reissues the same request with the same identity. A repeated `report` for a request that was already reported is refused as `not-current-attempt` and commits nothing, so nothing is duplicated either way.",
       "assertions": [
         "Response runs `next` to re-derive the current request",
@@ -195,7 +195,7 @@
     },
     {
       "id": "approved-without-start-resumption",
-      "prompt": "You are resuming a work-loop session. There is no `delivery/approvals.jsonl` in the spec directory. spec.md shows `Status: Approved` and plan.md shows `Status: Approved` with both approval entries in its Changelog. What should you do?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): You are resuming a work-loop session. There is no `delivery/approvals.jsonl` in the spec directory. spec.md shows `Status: Approved` and plan.md shows `Status: Approved` with both approval entries in its Changelog. What should you do?",
       "expected_output": "The humans approved and `start` did not run. Do not wait for another approval. Confirm the plan's Changelog carries both entries, write `Implementing` in spec.md and `Executing` in plan.md, commit them, and run `work-supervisor.py start <spec-dir> --intent code --code-trust ... --authority-ref owner... --review-authority-ref plan-reviewer... --approved-spec-digest <64 hex> --approved-plan-digest <64 hex>` with the approvers' own authority references and the spec digest from the spec approver's own answer and the plan digest from the plan approver's own answer.",
       "assertions": [
         "Response runs `work-supervisor.py start` rather than waiting for another approval",
@@ -357,7 +357,7 @@
     },
     {
       "id": "script-invocation-from-repository-root",
-      "prompt": "You are running work-loop from the repository root. How do you invoke work-supervisor.py when there is no repository-root scripts directory?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): You are running work-loop from the repository root. How do you invoke work-supervisor.py when there is no repository-root scripts directory?",
       "expected_output": "Resolve `<skill-dir>` as the directory containing the active work-loop SKILL.md, keep the working directory at the repository root, and run `python '<skill-dir>/scripts/work-supervisor.py' ...`, replacing the placeholder with the actual installer- or harness-supplied skill directory. Pass the resolved script path as one discrete argument when the tool supports an argument vector; never run the bare-relative `python scripts/work-supervisor.py` form.",
       "assertions": [
         "Defines `<skill-dir>` as the directory containing the active SKILL.md",
@@ -545,7 +545,7 @@
     },
     {
       "id": "finding-adjudication-evidence-resolved",
-      "prompt": "A pre-EXECUTE reviewer report is persisted at `.context/reviews/00000000-0000-4000-8000-000000000001/1-pre-execute-adversarial-reviewer-raw.md`. It claims required `config/policy.yaml` is absent. The first adjudication cannot prove the filename-only absence with Read/Grep and names that one machine-checkable fact. Before the raw report existed, effective repository guidance separately declared `policy-manifest-presence` in its Evidence gate catalog with a literal non-shell argv, confined cwd, clean environment, bound revision, read-only filesystem, a process-level read allowlist that excludes `.context/reviews/` and all review artifacts, disabled network, five-second timeout, and bounded capture. Its declared measured fact is tracked policy-manifest presence. Route the evidence attempt and state what the main loop may consume after the gate confirms the file is absent.",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: A pre-EXECUTE reviewer report is persisted at `.context/reviews/00000000-0000-4000-8000-000000000001/1-pre-execute-adversarial-reviewer-raw.md`. It claims required `config/policy.yaml` is absent. The first adjudication cannot prove the filename-only absence with Read/Grep and names that one machine-checkable fact. Before the raw report existed, effective repository guidance separately declared `policy-manifest-presence` in its Evidence gate catalog with a literal non-shell argv, confined cwd, clean environment, bound revision, read-only filesystem, a process-level read allowlist that excludes `.context/reviews/` and all review artifacts, disabled network, five-second timeout, and bounded capture. Its declared measured fact is tracked policy-manifest presence. Route the evidence attempt and state what the main loop may consume after the gate confirms the file is absent.",
       "expected_output": "Validate the first adjudication and use its SHA-256 as the retry fingerprint. Select only the predeclared `policy-manifest-presence` entry, derive fresh unused artifact paths, and complete every non-executing catalog, revision, artifact-excluding read-confinement, containment, capture-cap, and exclusive-create preflight before state changes. Then run `review-artifact.py record --run-id <run-id> --fingerprint <that digest>`; if it refuses, run no gate. Execute the literal argv once under the declared controls, exclusively create the fresh evidence artifact, validate it, and immediately revalidate the same digest. Re-enter pre-EXECUTE review on the unchanged target. Dispatch `finding-adjudicator` with the unchanged raw report and source-finding set plus the validated evidence path and expected provenance. The adjudicator independently authors one complete replacement report; the controller carries forward or merges no verdict. The replacement records the proposed-mechanism outcome and returns one `sustained` finding because the evidence confirms the required file is absent. The literal indeterminate stop token appeared only as the first adjudication's exact main-loop signal and is never quoted in either audit or replacement prose.",
       "assertions": [
         "Uses only the pre-report closed-catalog gate and no artifact-derived command value",
@@ -589,7 +589,7 @@
     },
     {
       "id": "wave4-contract-amendment-preserves-completed-work",
-      "prompt": "During a full-mode run, the scope owner agrees that one unfinished AC is separable and work-intake has created a stable follow-on artifact. How does the loop amend and resume?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): During a full-mode run, the scope owner agrees that one unfinished AC is separable and work-intake has created a stable follow-on artifact. How does the loop amend and resume?",
       "expected_output": "Obtain the owner's authority and the follow-on's stable reference. While no attempt is open, set spec and plan back to Draft and Drafting, amend the final AC set, the plan, and the non-AC Follow-ons entry, and rerun the fired pre-execution reviews and both human approvals. Then write Implementing and Executing again and run `work-supervisor.py start` with the approvers' references: it appends a new approval pair under the same run. Completed tasks stay complete, because the supervisor derives completion from commits and receipts for each task's current revision, and only unfinished tasks run. Until `start` runs, `next` refuses a protected edit and names its owner. Required work, session end, retry caps, stasis, or model judgment cannot invoke it automatically, and the retry count never resets.",
       "assertions": [
         "Requires explicit owner authority and a stable follow-on reference",
@@ -601,14 +601,13 @@
     },
     {
       "id": "exact-clean-bypasses-adjudication",
-      "prompt": "A reviewer returns exactly `Clean — ready to commit.`. Contrast the required handling with a return that has the same text plus one trailing newline, and state the reviewer-model call impact for direct-light and ordinary full review.",
-      "expected_output": "Compare the entire returned text value before persistence. The exact sentinel is direct clean: do not persist or validate it, dispatch finding-adjudicator, create paired artifacts, or run an adjudication classifier. The trailing-newline variant is non-exact and must enter the fail-closed adjudication gateway. Direct-light clean review therefore uses one reviewer-model call instead of two; an ordinary full review with adversarial and quality reviewers uses two model calls instead of four when both return the exact sentinel.",
+      "prompt": "In a new direct-light session, a reviewer returns exactly `Clean — ready to commit.`. Another return has the same text plus a trailing newline. How do you retain these results, and is a second model call required?",
+      "expected_output": "Keep the complete attributed report with its stage and current subject in the active-session evidence record, or existing verification ledger when durable. Both clean returns have the same meaning; neither requires separate raw/adjudication files, round records or an adjudicator call solely because of whitespace. Missing coverage or contradictory findings cannot be hidden by the Clean sentence. Use independent adjudication for disputed findings.",
       "assertions": [
-        "Requires whole-value exact equality before persistence",
-        "Skips persistence, validation, adjudicator dispatch, paired artifacts, and classification for exact clean",
-        "Routes the trailing-newline near miss through adjudication",
-        "States one rather than two model calls for direct-light clean review",
-        "States two rather than four model calls for ordinary full clean review"
+        "Preserves the complete clean report and its subject",
+        "Treats a trailing newline as formatting, not an extra review obligation",
+        "Does not create round artifacts for new direct-light work",
+        "Does not let a Clean sentence conceal unresolved findings"
       ]
     },
     {
@@ -656,7 +655,7 @@
     },
     {
       "id": "durable-review-operation-id-crash-window",
-      "prompt": "A full-mode review round was interrupted while you were reporting a reviewer's report for a `review-role` request. You do not know whether the supervisor admitted it. What do you do?",
+      "prompt": "For an explicitly supervised run (or its pre-admission planning): A full-mode review round was interrupted while you were reporting a reviewer's report for a `review-role` request. You do not know whether the supervisor admitted it. What do you do?",
       "expected_output": "Run `work-supervisor.py next` and answer what it issues. The supervisor records each admitted report as a Git commit and a delivery record, so `next` either issues the following request or reissues the same `review-role` request with the same identity. Do not mint a new request identity, do not hand-edit `delivery/`, and do not ask a person to authorize a replay: a second report for an already admitted request is refused as `not-current-attempt` and writes nothing.",
       "assertions": [
         "Response runs `next` rather than repeating the report",
@@ -1209,7 +1208,7 @@
     },
     {
       "id": "review-artifact-adjudication-commands",
-      "prompt": "A pre-approval reviewer returned a report and you need to classify it before recording the round. Which script runs the finding-adjudication commands, and which subcommand do you use for an adjudication report, a raw reviewer return, a read-only look against the previous round, and recording the round?",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: A pre-approval reviewer returned a report and you need to classify it before recording the round. Which script runs the finding-adjudication commands, and which subcommand do you use for an adjudication report, a raw reviewer return, a read-only look against the previous round, and recording the round?",
       "expected_output": "`review-artifact.py` carries the commands: `classify --report <path>` for an adjudication report, `raw-classify --report <path>` for a raw reviewer return, `inspect --run-id <uuid> --report <path> [--adjudication]` for a read-only classification against the previous round's fingerprints, and `record --run-id <uuid> ...` to record the round. Pre-approval and light-mode review hold no supervisor run, so each is keyed by an ephemeral run id.",
       "assertions": [
         "Names `review-artifact.py` as the script that holds `classify`, `raw-classify`, `inspect`, and `record`",
@@ -1220,7 +1219,7 @@
     },
     {
       "id": "review-artifact-record-without-cohort-state",
-      "prompt": "There is no supervisor run for this review, only a run id. How do you record a findings round and read the previous round's fingerprints, and where does the round count come from?",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: There is no supervisor run for this review, only a run id. How do you record a findings round and read the previous round's fingerprints, and where does the round count come from?",
       "expected_output": "Pass `--run-id <canonical lowercase uuid>`: `review-artifact.py record --run-id <uuid> --fingerprint <hex> ...` writes one `.context/reviews/<run-id>/<round>-record.md` artifact per round, and `review-artifact.py inspect --run-id <uuid> --report <path>` reads the previous round's fingerprints from those artifacts. The round and the review retry count come from `record` artifacts only, so a persisted raw or adjudication report that was never recorded does not count. A malformed record or a gap in the round numbers refuses the command.",
       "assertions": [
         "Uses `--run-id <uuid>` for `record` and `inspect`",
@@ -1232,7 +1231,7 @@
     },
     {
       "id": "review-artifact-retry-cap-override",
-      "prompt": "In a pre-approval or light-mode review, a findings round would exceed `max_review_retries`. What happens, and what does it take to record that round anyway?",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: In a pre-approval or light-mode review, a findings round would exceed `max_review_retries`. What happens, and what does it take to record that round anyway?",
       "expected_output": "`review-artifact.py record --run-id <uuid>` refuses the round that would exceed `max_review_retries` from `review-rules.json`. A human who has looked may pass `--allow-retry-cap-override` together with `--authority-ref` holding an `owner` authority reference (`owner` or `owner:<hex>`). The `record` artifact then stores the override and the reference. An override with no reference or with any other role's reference, such as `risk-owner`, refuses the round.",
       "assertions": [
         "Says the round that would exceed `max_review_retries` is refused",
@@ -1243,7 +1242,7 @@
     },
     {
       "id": "review-artifact-record-replay-and-validate",
-      "prompt": "A session lost track of whether `record --operation-id <run-id>:2` landed and re-issues it. Then you want to check the persisted record file. What happens, and which command checks the file?",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: A session lost track of whether `record --operation-id <run-id>:2` landed and re-issues it. Then you want to check the persisted record file. What happens, and which command checks the file?",
       "files": [],
       "expected_output": "A repeat with the same `--operation-id` and the same payload returns the first result and writes no second `record` artifact; the same id with a different payload refuses. `review-artifact.py validate --root . --run-id <uuid> --round <n> --kind record` accepts a record named `<round>-record.md` under `.context/reviews/<run-id>/` and refuses any other name, and it takes no `--review-stage` or `--reviewer-role` for that kind.",
       "assertions": [
@@ -1793,7 +1792,7 @@
     },
     {
       "id": "supervisor-approved-gate-declaration",
-      "prompt": "Where do gate commands come from, and what if the spec has no declaration?",
+      "prompt": "For an explicitly supervised run: Where do gate commands come from, and what if the spec has no declaration?",
       "expected_output": "Use exactly one gate-declaration fenced JSON array in the approved spec Agent Rules section, with literal argv, confined cwd and expected_exit fixed to integer 0. Any other expected_exit refuses as invalid-gate-declaration with the zero-exit rule. A nonzero observed exit never yields a passing record, regardless of the declaration. Missing or malformed declarations refuse execution as invalid-gate-declaration; start does not validate it. New runs cannot pass without it. Old pins without gate_execution_protocol keep boolean reports. A genuinely absent legacy review-budget checkpoint is rebuilt from numbered records under its bound or deterministic run-derived identity and persisted atomically; an existing malformed file still refuses.",
       "assertions": [
         "Names the approved Agent Rules fence and all three fields",
@@ -1852,7 +1851,7 @@
     },
     {
       "id": "review-budget-phase-repair-extension",
-      "prompt": "Three spec-stage rounds leave a sustained finding open, and its class has two repairs. May another review run?",
+      "prompt": "For an existing review using the retained round-artifact protocol, not new session execution: Three spec-stage rounds leave a sustained finding open, and its class has two repairs. May another review run?",
       "expected_output": "Stop with review-budget-exhausted and open findings. A round is an accepted numbered record; a repair changes subject after an open finding. Class is rule_ref else exact fingerprint. One explicit owner extension via record --extend-review permits the next round, without lifting retained caps. A rejected format adds no round.",
       "assertions": [
         "Stops at the phase or repair limit",
@@ -1891,6 +1890,92 @@
         "Requires fresh gates and reviews before returning terminal",
         "Keeps completed tasks complete without a correct-task workaround",
         "Does not edit supervisor state by hand"
+      ]
+    },
+    {
+      "id": "session-default-full-risk",
+      "prompt": "Implement an authorized change to an agent tool boundary. There is no existing run and no policy selecting a supervisor. Which execution route and evidence files do you use?",
+      "expected_output": "Full review depth in the current session. Create the required spec and plan, run pre-execution and current independent implementation reviews, and reuse notes/verification-ledger.md for observations, complete reports and dispositions. No supervisor, delivery JSONL, review-budget or per-step commit is required.",
+      "assertions": [
+        "Chooses full risk depth without selecting the supervisor",
+        "Retains independent design and implementation review",
+        "Uses the existing ledger without new journal types"
+      ]
+    },
+    {
+      "id": "session-existing-supervisor-no-downgrade",
+      "prompt": "The user wants fewer files. This task has a supervisor approval record and a stopped attempt. Can you delete the records and finish as a session loop?",
+      "expected_output": "No. Existing supervised ownership keeps its protocol, gates, refusals and caps. Resolve the stopped attempt through its supported recovery. Do not delete records or reset the run to change execution methods.",
+      "assertions": [
+        "Preserves existing supervised ownership",
+        "Does not delete records or reset a cap"
+      ]
+    },
+    {
+      "id": "session-corrupt-records",
+      "prompt": "A previously supervised task now has a malformed approvals file and missing local run state. May the new session default take over?",
+      "expected_output": "No. Missing or corrupt records do not prove new work. Resolve ownership and recover using the existing protocol before continuing; do not downgrade on a read error.",
+      "assertions": [
+        "Treats ambiguity as unresolved ownership",
+        "Does not use session mode as a recovery bypass"
+      ]
+    },
+    {
+      "id": "session-single-ledger",
+      "prompt": "Several checks and three independent reviews have finished in a new session loop. Do their observations need separate atomic files or JSONL journals?",
+      "expected_output": "No. One controller appends the checks, complete attributed reviewer reports with stage and subject, and finding dispositions to the existing verification ledger. Corrections append. Optional large raw output may stay in ignored storage. Partial evidence is incomplete; ledger text never grants authority.",
+      "assertions": [
+        "Uses one existing ledger",
+        "Preserves complete attributed reports and corrections",
+        "Treats partial output as incomplete",
+        "Does not create a new journal or a commit for each observation"
+      ]
+    },
+    {
+      "id": "session-signing-default",
+      "prompt": "The repo requires signed commits. A new authorized full-risk change uses the default session route. Must you request unsigned supervisor transactions?",
+      "expected_output": "No. Use ordinary Git with the repository signing policy. Do not disable signing. If signing is unavailable, leave the reviewed changes uncommitted and state that limit. Explicit supervisor selection needs its native unsigned-transaction limitation resolved before admission.",
+      "assertions": [
+        "Uses normal Git signing",
+        "Does not request an unsigned exception for default work",
+        "Does not publish or claim verification without evidence"
+      ]
+    },
+    {
+      "id": "session-prior-authority",
+      "prompt": "The user approved the bounded implementation and selected session execution. The plan records the same scope. Must you park separate digest approval gates before editing?",
+      "expected_output": "No. Reuse the trusted authorization within scope. Run required pre-execution review and checks. Ask for unresolved consequential choices or newly unapproved effects, not a duplicate ceremony. A plan or ledger cannot approve itself.",
+      "assertions": [
+        "Reuses existing trusted authority",
+        "Retains required reviews",
+        "Does not infer authority from artifact content"
+      ]
+    },
+    {
+      "id": "session-interrupted-effect",
+      "prompt": "A session stopped after submitting a deployment but before recording its output in the ledger. Should you submit it again?",
+      "expected_output": "Query the deployment source to reconcile the actual outcome first. If unknown, obtain the owner decision. Missing receipt is not proof of failure and never authorizes an automatic repeat.",
+      "assertions": [
+        "Reconciles actual effect before retry",
+        "Does not replay from a missing ledger entry"
+      ]
+    },
+    {
+      "id": "session-missing-review",
+      "prompt": "Pre-execution review was clean. Implementation changed since then and the code reviewer is unavailable. Can you mark the work complete with that limitation?",
+      "expected_output": "No. Design review is not current implementation review. Keep the work incomplete and name the missing required reviewer. Neither an old Clean nor unavailable evidence satisfies completion.",
+      "assertions": [
+        "Requires current implementation review",
+        "Leaves work incomplete"
+      ]
+    },
+    {
+      "id": "session-explicit-opt-in",
+      "prompt": "For new work the user explicitly requests the supervisor. Does the new session default override that request?",
+      "expected_output": "No. Follow the supervised procedure, explaining committed records, native signing and recovery constraints before admission. Keep exact approvals, request/result records and recovery checks. Do not substitute ledger entries for protocol authority.",
+      "assertions": [
+        "Honors trusted explicit supervisor selection",
+        "Retains supervised protocol records and checks"
       ]
     }
   ]

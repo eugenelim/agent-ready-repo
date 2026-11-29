@@ -1,5 +1,10 @@
 # `review-verdict.v1` — the verdict record
 
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
 Load when emitting or validating a review verdict record. `SKILL.md` states the
 obligation to emit one; this file owns the shape, the state precedence, and what
 counts as residual risk.

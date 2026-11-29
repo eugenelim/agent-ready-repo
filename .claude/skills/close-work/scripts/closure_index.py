@@ -1372,20 +1372,19 @@ def _build_descendant_closure(
                         else:
                             # No named feature targets → refuse every spec-route feature.
                             raise _ClosureDeliveryRefusal(_code)
-                elif _field == "Brief":
+                elif _field == "Brief" and _code == "delivery-relation-ambiguous":
                     # Malformed/unsafe/missing-target spec Brief: refuses only
                     # brief-route features, not spec-route features.
-                    if _code == "delivery-relation-ambiguous":
-                        # Map each named brief to its feature via Parent intent
-                        # provenance records from the snapshot.
-                        _targets = _diag.get("targets") or []
-                        _s_named_feats: set[str] = set()
-                        for t in _targets:
-                            if isinstance(t, str) and t.startswith("brief:"):
-                                _s_named_feats.update(_brief_parent_feats_s.get(t, set()))
-                        if _s_named_feats and feat_id in _s_named_feats:
-                            raise _ClosureDeliveryRefusal(_code)
-                        # When no briefs resolve to features, only brief-route is affected.
+                    # Map each named brief to its feature via Parent intent
+                    # provenance records from the snapshot.
+                    _targets = _diag.get("targets") or []
+                    _s_named_feats: set[str] = set()
+                    for t in _targets:
+                        if isinstance(t, str) and t.startswith("brief:"):
+                            _s_named_feats.update(_brief_parent_feats_s.get(t, set()))
+                    if _s_named_feats and feat_id in _s_named_feats:
+                        raise _ClosureDeliveryRefusal(_code)
+                    # When no briefs resolve to features, only brief-route is affected.
             for rel in snap["relations"]:
                 if (
                     rel.get("type") == "direct-delivery"

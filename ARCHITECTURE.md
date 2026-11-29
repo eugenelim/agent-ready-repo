@@ -81,10 +81,11 @@ dependency of pack source or of a target runtime.
 | Lifecycle state | The `Status:`, `Depends on:`, and `Priority:` headers of each canonical artifact, and a captured item's own file under `docs/product/captured/` | The workflow that owns the artifact (`work-intake`, `work-loop`, `close-work`) | `work-loop` dispatch, `navigate-intents`, review |
 | Legacy work registry (being retired; the last slice deletes it) | `workspace.toml` | No intake route or workflow adds an entry. Only `workspace-status` repair (`repair-plan`, `repair-apply`) changes it | `workspace-status` repair and `dispatch.py`, which refuses while an entry remains |
 | Tracker provenance | The `source-authority` block of the canonical artifact (its `tracker_profile` table) | The accepting intake workflow | Refresh and reconciliation workflows |
-| Full-mode delivery records | `docs/specs/**/delivery/` (committed) | `work-loop` `work-supervisor.py` | Supervisor re-derivation, pre-PR hooks, delivery fact feed, reviewers |
-| Full-mode run store | Under the Git directory: attempt manifests, pinned supervisor digests, owed confirmations, the product ref's recorded value, and the made-commit list | `work-loop` `work-supervisor.py` | The supervisor only (attempt-security trust root) |
-| Full-mode product result | `refs/agentbundle/delivery/<run-id>/<token>/product`, moved with `HEAD` in one compare-and-swap per step | `work-loop` `work-supervisor.py` only | The delivery subject under `result_authority` `protected-product-ref`, readiness, and reviewers |
-| Full-mode run status | `docs/specs/**/.supervisor/` (self-ignoring, deletable) | `work-loop` `work-supervisor.py` | Harness operators and workspace MCP |
+| Session evidence | `docs/specs/**/notes/verification-ledger.md`, or the active session for direct-light | Session controller | Reviewers and maintainers |
+| Supervised delivery records | `docs/specs/**/delivery/` (committed) | `work-loop` `work-supervisor.py` | Supervisor re-derivation, pre-PR hooks, delivery fact feed, reviewers |
+| Supervised run store | Under the Git directory: attempt manifests, pinned supervisor digests, owed confirmations, the product ref's recorded value, and the made-commit list | `work-loop` `work-supervisor.py` | The supervisor only (attempt-security trust root) |
+| Supervised product result | `refs/agentbundle/delivery/<run-id>/<token>/product`, moved with `HEAD` in one compare-and-swap per step | `work-loop` `work-supervisor.py` only | The delivery subject under `result_authority` `protected-product-ref`, readiness, and reviewers |
+| Supervised run status | `docs/specs/**/.supervisor/` (self-ignoring, deletable) | `work-loop` `work-supervisor.py` | Harness operators and workspace MCP |
 | Delivery lifecycle records | `docs/lifecycle/<delivery_id>.json` | `close-work` only | `close-work` and reviewers |
 | Harness events | `.loop-run/events.jsonl` (ephemeral) | `work-loop` `work-supervisor.py` | Harness operators, workspace MCP, and the separately installed `jsonl-otlp-exporter` |
 | Knowledge records | `docs/knowledge/` | `project-knowledge/scripts/knowledge_store.py` | Capture, enquiry, review, and research workflows |
@@ -110,8 +111,9 @@ dependency of pack source or of a target runtime.
    artifacts whose own headers carry their lifecycle state. `work-loop` dispatch
    resolves context from those headers, `work-loop` performs approved work and gates, then
    hands the diff and evidence to reviewers or the requesting contributor. In
-   full mode, the skill's `work-supervisor.py` owns the procedure and commits
-   each step with its `delivery/` records. Light mode runs no supervisor.
+   either risk depth, session execution uses ordinary Git and one verification
+   ledger. Explicitly supervised and existing supervisor runs retain
+   `work-supervisor.py`, its per-step commits and `delivery/` records.
 4. **Scratch → knowledge capture → enquiry.** `project-knowledge` capture
    admits a strict observation from scratch material. Its distill mode
    reconciles pending observations into topics under `docs/knowledge/`. Its

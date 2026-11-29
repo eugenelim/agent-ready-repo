@@ -15,7 +15,8 @@
 
 - **Decision:** We will make a supervisor that ships inside the `work-loop` skill the single owner of delivery procedure, replacing the phase engine, the cohort writer, the whole-plan lock, and the legacy review gate, with no legacy compatibility layer.
 - **Because:** procedure can then change tasks inside the reviewed envelope without approval, while criteria, evidence, and structured review facts become the only authority for completion.
-- **Applies to:** full-mode `code` and `spec-plan` runs of `work-loop`; not light mode, parallel writes, or canonical result integration.
+- **Applies to:** explicitly supervised `code` and `spec-plan` runs of `work-loop`, including existing admitted runs and parked supervisor gates; not new default session runs, parallel writes, or canonical result integration.
+- **Applicability amended 2026-11-28:** the owner selected session execution at either risk depth, reusing the verification ledger. Full review depth no longer requires this engine. Existing runs cannot switch routes to evade gates or refusals. The protocol decisions below remain binding within this narrowed scope. See [session-default spec](../specs/work-loop-session-default/spec.md).
 - **Tradeoff accepted:** an in-flight run started under the old engine is re-derived by the loop rather than read by a compatibility adapter, and reversal means reinstalling the prior Core release.
 - **Revisit if:** an adopter population appears that cannot tolerate a re-derived in-flight run, or a supported host cannot run a standard-library script from the installed skill directory.
 

@@ -1,5 +1,10 @@
 # Finding-adjudication path protocol
 
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
 Use this reference, in pre-approval review and in light mode, for every raw report classified `findings`, except a Nit-only
 report the implementation thread does not intend to mutate. Full-mode code review does not use it: the supervisor's `review-role` and `assess-finding` requests close that review ([`supervisor.md`](supervisor.md) § *Review*). Defer each such Nit
 in the verdict record with its citation; intended Nit mutations require dispatch.
