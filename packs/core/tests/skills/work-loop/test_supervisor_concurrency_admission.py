@@ -201,3 +201,28 @@ def test_a_floor_attempt_that_is_open_is_never_replaced_by_a_concurrent_one(
     assert code == 0 and execution["execution"]["outcome"] == "passed", execution
     code, admitted = env.report(request, gate={"passed": True})
     assert code == 0 and admitted["admitted"] == "implement"
+
+
+@pytest.mark.parametrize("mode", ["enforced-allowlist", "complete-trace"])
+def test_undeclared_worker_write_refuses_before_holding_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str,
+) -> None:
+    """A real attested launcher cannot admit files outside the task's approved Writes."""
+    env = ls.Env(tmp_path, monkeypatch, mode=mode, script={
+        "write": {**ls.HONEST_WRITE, "shared.txt": "outside task ownership\n"},
+    })
+    request = _first(env)
+    assert request["kind"] == "run-concurrent"
+    before = env.git("rev-parse", "HEAD")
+    code, result = env.verb(request["request_id"])
+    assert code == 0, result
+    assert env.git("rev-parse", "HEAD") == before
+    (record,) = env.records()
+    assert record["reason"] == "outside-task-writes"
+    assert record["state"] == "floor"
+    assert not list((env.store() / "results").glob("*.json"))
+    assert not harness.workspace(env.repo).attempts.held_state(request["run_id"])
+    assert not (env.repo / "shared.txt").exists()
+    floor = env.next()["request"]
+    assert floor["kind"] == "implement-task"
+    assert floor["task"]["task_id"] == request["task"]["task_id"]

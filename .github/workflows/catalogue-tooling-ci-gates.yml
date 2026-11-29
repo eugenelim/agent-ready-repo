@@ -246,7 +246,7 @@ jobs:
   supervisor-integration:
     name: "Gate A-supervisor — the core suites"
     runs-on: ubuntu-latest
-    # Budget: about 8 min: the gates5 run timed six of the seventeen suites (admission, attempt, git, commit, review-closure, ingestion), 307 s in all; the other eleven, including the brief-runner suite, were not timed; timeout 30 min.
+    # Budget: prior core suites about 8 min (six measured at 307 s); candidate/migration suites passed locally in about 4 min but are not CI-timed; timeout 30 min.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -265,8 +265,10 @@ jobs:
           python -m pytest
           packs/core/tests/skills/work-loop/test_supervisor_admission.py
           packs/core/tests/skills/work-loop/test_supervisor_attempt.py
+          packs/core/tests/skills/work-loop/test_supervisor_candidate_preservation.py
           packs/core/tests/skills/work-loop/test_supervisor_git.py
           packs/core/tests/skills/work-loop/test_supervisor_pinning.py
+          packs/core/tests/skills/work-loop/test_supervisor_migration.py
           packs/core/tests/skills/work-loop/test_supervisor_results.py
           packs/core/tests/skills/work-loop/test_supervisor_commit.py
           packs/core/tests/skills/work-loop/test_supervisor_effects.py

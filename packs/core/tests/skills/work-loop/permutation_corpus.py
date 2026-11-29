@@ -150,16 +150,17 @@ FLOOR_BETWEEN = Schedule(
     reprojects=lambda mode: False,
 )
 
-# 4. a conflict that reprojects: both tasks write shared.txt but declare disjoint writes
+# 4. an authorized result held across an earlier floor write must reproject.
 CONFLICT = Schedule(
     "conflict",
     lambda mode: (
-        Item("T1", "First side is written", ("README.md",), ("one.txt",),
-             {"shared.txt": "one\n", "one.txt": "1\n"}),
-        Item("T2", "Second side is written", ("README.md",), ("two.txt",),
-             {"shared.txt": "two\n", "two.txt": "2\n"}),
+        _calc(),
+        Item("T2", "First side is written", None, ("shared.txt",),
+             {"shared.txt": "one\n"}),
+        Item("T3", "Second side is written", ("README.md",), ("shared.txt",),
+             {"shared.txt": "two\n"}),
     ),
-    lambda mode: ("first-side-is-written", "second-side-is-written"),
+    lambda mode: ("calculator-answers", "second-side-is-written"),
     cap=2,
     reprojects=lambda mode: True,
 )

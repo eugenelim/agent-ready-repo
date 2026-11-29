@@ -121,6 +121,7 @@ REGENERATE_FILE = "regenerate.json"
 RECOVERY_FILE = "recovery.json"
 ORPHAN_FILE = "orphan"
 ADMITTED_FILE = "admitted-skill.json"
+BASELINE_FILE = "working-baseline.json"
 _POLICY_FILES = ("supervisor-policy.json", "review-rules.json")
 _HEX_RE = re.compile(r"[0-9a-f]{64}")
 _MAX_PIN_BYTES = 1024 * 1024
@@ -1069,6 +1070,19 @@ class Attempts:
         store = self._store_dir(run_id)
         previous = self._load(run_id, store)
         seq = (previous.seq if previous is not None else 0) + 1
+        if request["kind"] in ("write-stub", "implement-task", "red-proof", "run-concurrent"):
+            task = next((t for t in state.tasks
+                         if t["task_id"] == request.get("task", {}).get("task_id")), {})
+            # A legacy run may establish ownership through its approved Writes.
+            # Never reconstruct an unknown legacy baseline from a retry's task edits.
+            if (previous is None or task.get("writes")) and self.working_baseline(run_id) is None:
+                baseline = _json({
+                    "schema_version": _SCHEMA_VERSION, "run_id": run_id,
+                    "entries": self.ws.git.working_changes(),
+                })
+                if len(baseline) > _MAX_RECORD_BYTES:
+                    raise _unverifiable("denied-attempt-record", "working baseline is too large")
+                self._put(run_id, BASELINE_FILE, baseline)
         symref, head = self.head_state()
         record = {
             "schema_version": _SCHEMA_VERSION,
@@ -1180,7 +1194,9 @@ class Attempts:
 
     # ── pinned digests ──────────────────────────────────────────────────────
 
-    def _store_record(self, run_id: str, name: str) -> dict[str, Any] | None:
+    def _store_record(
+        self, run_id: str, name: str, *, max_bytes: int = _MAX_PIN_BYTES,
+    ) -> dict[str, Any] | None:
         """A store record of this run; ``None`` when absent, a refusal when it is not valid."""
         store = self._store_dir(run_id)
         path = store / name
@@ -1189,7 +1205,7 @@ class Attempts:
         fs = sibling("_file_safety.py")
         try:
             record = json.loads(
-                bytes(fs.read_confined_regular_file(store, path, max_bytes=_MAX_PIN_BYTES))
+                bytes(fs.read_confined_regular_file(store, path, max_bytes=max_bytes))
             )
         except (ValueError, fs.UnsafeContentError, OSError) as exc:
             raise _unverifiable("supervisor-changed", f"{name} cannot be read") from exc
@@ -1621,6 +1637,71 @@ class Attempts:
         return tree
 
     # ── the change set ──────────────────────────────────────────────────────
+
+    def working_baseline(self, run_id: str) -> dict[str, tuple[str, str] | None] | None:
+        """The unchanged user work preserved across tasks and failed attempts."""
+        record = self._store_record(run_id, BASELINE_FILE, max_bytes=_MAX_RECORD_BYTES)
+        if record is None:
+            return None
+        entries = record.get("entries")
+        if (set(record) != {"schema_version", "run_id", "entries"}
+                or not isinstance(entries, dict)
+                or not all(isinstance(path, str) and (
+                    entry is None or isinstance(entry, list) and len(entry) == 2
+                    and entry[0] in ("100644", "100755", "120000")
+                    and isinstance(entry[1], str) and _SHA_RE.fullmatch(entry[1])
+                ) for path, entry in entries.items())):
+            raise _unverifiable("denied-attempt-record", "working baseline is malformed")
+        return {path: tuple(entry) if entry is not None else None
+                for path, entry in entries.items()}
+
+    def task_changes(
+        self, state: Any, task: dict[str, Any], *, stub: bool = False,
+    ) -> dict[str, tuple[str, str] | None]:
+        """Select approved task paths, or new changes outside the preserved baseline."""
+        changes = self.ws.git.working_changes()
+        writes = task.get("writes", [])
+        if writes:
+            reason = _supervisor("_supervisor_projector.py")._floor_reason(
+                writes, writes=True, spec_dir=self.ws.spec_rel,
+            )
+            if reason:
+                raise _refusal("unexpected-change", "invalid task Writes: " + reason)
+            if not stub:
+                return {path: entry for path, entry in changes.items()
+                        if self._owned(path, writes)}
+        baseline = self.working_baseline(state.run_id)
+        if baseline is None:
+            if writes:
+                return {path: entry for path, entry in changes.items()
+                        if self._owned(path, writes)}
+            raise _refusal(
+                "unexpected-change", "the legacy attempt has no working baseline; close the "
+                "attempt without success and declare exact task Writes before retrying",
+            )
+        overlap = [path for path in baseline.keys() & changes.keys()
+                   if baseline[path] != changes[path] and not self._owned(path, writes)]
+        # A reverted baseline path is no longer a change and cannot enter a commit.
+        if overlap:
+            raise _refusal(
+                "unexpected-change", "task overlaps pre-existing work: " + _named(overlap),
+            )
+        return {path: entry for path, entry in changes.items()
+                if path not in baseline or self._owned(path, writes)}
+
+    @staticmethod
+    def _owned(path: str, writes: list[str]) -> bool:
+        """Match the existing exact-file or subtree Writes grammar, never arbitrary globs."""
+        return any(path.startswith(entry[:-2]) if entry.endswith("/**") else path == entry
+                   for entry in writes)
+
+    def unadmitted_changes(self, state: Any) -> list[str]:
+        """Keep new residue blocking completion while preserving unchanged ambient work."""
+        changes = self.ws.git.working_changes(rehash=state.cited_paths)
+        baseline = self.working_baseline(state.run_id) or {}
+        writes = [entry for task in state.tasks for entry in task.get("writes", [])]
+        return [path for path, entry in changes.items()
+                if path not in baseline or entry != baseline[path] or self._owned(path, writes)]
 
     def check_change_set(self, state: Any, changed: list[str]) -> None:
         """Refuse a link that leaves the root or points at a trusted file or Git."""

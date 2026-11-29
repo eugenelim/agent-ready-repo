@@ -345,6 +345,9 @@ SCENARIOS: dict[str, Scenario] = {
     "attempt-git-name": _verb_scenario({"write": {".git/x": "x"}}),
     "attempt-unsafe-link": _verb_scenario({"links": {"ln": f"../{SPEC_FILE}"}}),
     "protected-path-changed": _verb_scenario({"write": {SPEC_FILE: "changed\n"}}),
+    "outside-task-writes": _verb_scenario({
+        "write": {**ls.HONEST_WRITE, "shared.txt": "outside task ownership\n"},
+    }),
     # integration
     **{reason: _refused(reason) for reason in REFUSALS - {"merge-config"}},
     # recovery, cancellation, and plan changes
