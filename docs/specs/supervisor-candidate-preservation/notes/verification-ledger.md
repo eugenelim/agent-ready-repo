@@ -293,3 +293,14 @@ Security delta review, complete report:
 >   the implementation gates.
 
 The corrected clean-checkout concurrency roster passed all 3 cases in 152.10s.
+
+
+A separate pack-suite failure came from the static supervisor-consumer test: its
+old allowlist rejected the newly approved standalone migration consumer. A clean
+checkout reproduced 1 failure in 0.10s. The test now admits only the exact migration
+script path and its exact admission/commit/execution dependency set; unknown
+consumers remain forbidden. This is a contract-alignment test correction, committed
+separately from the production fix. The updated test passes (1 passed, 1 integration
+case skipped, 0.09s). Adversarial and quality reviewers each returned:
+
+> Clean — ready to commit.

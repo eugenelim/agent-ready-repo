@@ -94,8 +94,8 @@ def test_uninterrupted_run_completes_on_the_standard_library_alone(
     assert (tmp_path / "effects.log").read_text("utf-8").split() == [f"{started['run_id']}:push"]
 
 
-def test_nothing_in_the_skill_but_its_text_and_the_supervisor_names_it() -> None:
-    """After the cutover the skill text drives the supervisor; no other script does."""
+def test_only_declared_skill_consumers_name_the_supervisor() -> None:
+    """Only reviewed runtime consumers may reference supervisor internals."""
     own = {"work-supervisor.py", "supervisor-policy.json"} | {
         p.name for p in sup.SCRIPTS.glob("_supervisor_*.py")}
     text_homes = {"SKILL.md"}
@@ -119,6 +119,11 @@ def test_nothing_in_the_skill_but_its_text_and_the_supervisor_names_it() -> None
         if path.name == brief_runner:
             named = set(re.findall(r"_supervisor_\w+", text))
             if named != {"_supervisor_admission", "_supervisor_git"}:
+                offenders.append(str(relative))
+        elif relative.as_posix() == "scripts/migrate-supervisor.py":
+            # Explicit owner maintenance validates replacement code before loading it.
+            named = set(re.findall(r"_supervisor_\w+", text))
+            if named != {"_supervisor_admission", "_supervisor_commit", "_supervisor_execution"}:
                 offenders.append(str(relative))
         elif path.name in git_helper_users:
             named = set(re.findall(r"_supervisor_\w+", text))
