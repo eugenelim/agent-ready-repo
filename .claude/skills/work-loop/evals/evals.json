@@ -2007,6 +2007,28 @@
         "Distinguishes observed access from approved scope",
         "Preserves complete attestation and existing recovery"
       ]
+    },
+    {
+      "id": "publish-feature-history",
+      "prompt": "A supervised feature is terminal and its working branch contains approval, review and evidence checkpoint commits. How should an adopter publish a useful feature history?",
+      "expected_output": "Use the repository normal squash-merge and signing policy to publish a coherent feature commit with its delivered files and delivery records. Keep the original supervised branch and run store for recovery. A new completion log lets fresh and shallow clones validate committed content without checkpoint ancestry; it does not permit resume. Do not rewrite live or shared history automatically. Session work requires no per-step commits.",
+      "assertions": [
+        "Publishes coherent feature commits using ordinary Git policy",
+        "Preserves original supervised recovery state",
+        "Does not treat portable completion as execution authority",
+        "Does not create separate commits for session bookkeeping"
+      ]
+    },
+    {
+      "id": "published-completion-drift",
+      "prompt": "A fresh clone has an old supervised completion log. A later unrelated feature changes the tree. status --check exits zero, publication.status is stale, and terminal is false. Is the old completion current or may this run resume?",
+      "expected_output": "No. The check means sound or terminal, not current completion. Stale publication reports not ready and issues no execution request; it does not revive retry caps. Check terminal and readiness.ready for completion. A missing run store cannot be replaced by the published record. Malformed records refuse instead of falling back to terminal trailers.",
+      "assertions": [
+        "Distinguishes soundness from current completion",
+        "Does not restart work from stale publication",
+        "Requires original run store for supervised mutation",
+        "Refuses malformed portable evidence"
+      ]
     }
   ]
 }

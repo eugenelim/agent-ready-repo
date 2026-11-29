@@ -112,6 +112,52 @@ None. The entry uses `git`, `make`, and `python3`.
 
 A tool missing from the interpreter is a named skip, so that check stays uncovered.
 
+## Verify: supervised feature publication
+
+### Surface
+
+The installed `work-supervisor.py status <spec-dir> --json --check` command in a
+fresh publication checkout, after the original run has reached terminal.
+
+### Launch and isolation
+
+Use disposable Git repositories. The real-Git regression suite creates and
+completes a calculator fixture, publishes its final tree as one feature commit,
+and clones it without the original store or supervisor commit trailers:
+
+```bash
+WORK_SUPERVISOR_INTEGRATION=1 python3 -m pytest packs/core/tests/skills/work-loop/test_supervisor_publication.py -q
+```
+
+For installed-artifact verification, regenerate the adapters, drive the same
+fixture with `.agents/skills/work-loop/scripts/work-supervisor.py`, and invoke
+that installed CLI from the publication clone. The host must permit the
+supervisor to inspect its own process start time; never bypass that guard.
+
+### Drive and evidence
+
+1. Complete the fixture through gates and review. Retain the original branch and
+   local store.
+2. Publish its final tree as one ordinary feature commit; retain `delivery/`.
+3. Make a depth-one clone and run installed `status --json --check` there.
+4. Require exit 0, `terminal: true`, `readiness.ready: true`,
+   `verification: committed-records-only` and `publication.status: current`.
+5. Run `next` from that clone. Require exit 1 with `supervisor-changed` and no
+   new run store.
+
+The publication suite also exercises correction, file modes, drift, malformed
+records, terminal atomicity and no-write checks. Record exit codes and observed
+JSON in the feature verification ledger. The scratch repositories are the
+cleanup handles; remove only those created by the verification run.
+
+### Proof limits
+
+The binding checks committed evidence consistency, not signatures or original
+attempt attestation. Changed content is stale; `status --check` alone means
+sound or terminal, so its exit code is not a current-completion claim.
+Synthetic fixtures exercise real Git and the supervisor, not an adopter's own
+test commands or every host platform.
+
 ## Verify: supervisor snapshot transport
 
 ### Surface

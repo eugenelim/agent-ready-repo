@@ -96,7 +96,12 @@ Do not require publication as a prerequisite for the review that permits it.
 
 Commit coherent reviewed work only when authorized, using ordinary Git and the
 repository's signing policy. Ledger observations can accompany the same commit;
-they require no separate commit. Never disable signing, silently create unsigned
+they require no separate commit. Publish one commit per feature or independently
+useful change by default. Keep multiple commits when they improve review or
+rollback; a plan edit, check, review or status transition does not earn its own
+published commit. Follow the repository's merge policy, using a squash merge
+when working checkpoints would otherwise clutter feature history. Never rewrite
+shared history without authorization. Never disable signing, silently create unsigned
 history or claim a signature was verified when it was not. A signing failure
 leaves the reviewed changes available for the owner without weakening policy.
 

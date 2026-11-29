@@ -7,6 +7,20 @@ The supervisor keeps a run's result on a protected Git ref and moves it with
 History the supervisor did not make waits for the owner. A rebuilt install is a
 supervisor step only at a known skill home.
 
+## Published feature history
+
+The live checkpoint chain stays on the working branch. A normal squash merge
+publishes a coherent feature commit without that ancestry. Terminal checkpoints
+append a portable content binding with their evidence; fresh and shallow clones
+check it in read-only status without reconstructing tasks. The binding includes
+file modes and canonical spec/plan content. Changed content is stale; malformed
+records refuse. Neither grants resumption authority or triggers recovery writes.
+
+The original run store still owns live execution. Keep it and the working branch
+when recovery is needed. The portable record is consistency evidence, not a
+signature or replacement for attempt attestation. ADR-0188 owns this publication
+boundary; the installed supervisor reference owns commands and status fields.
+
 This page owns the ref transaction, the classification table, history adoption,
 and the `regenerate` step. [The supervisor page](work-loop-execution-supervisor.md#product-ref)
 owns the request order and the rest of the procedure.

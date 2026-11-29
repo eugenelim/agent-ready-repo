@@ -864,6 +864,7 @@ def start(
         "authority_ref": authority_ref,
         "review_authority_ref": review_authority_ref,
         "allow_primary_checkout": allow_primary_checkout,
+        "completion_protocol": 1,
         **({"review_budget": review_budget} if not approvals else {}),
         **({"launcher_sha256": launcher_sha256} if launcher_sha256 else {}),
         "envelope": envelope,

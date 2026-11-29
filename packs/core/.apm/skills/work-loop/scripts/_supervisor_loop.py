@@ -704,22 +704,23 @@ def commit_terminal(ws: Workspace, run_id: str) -> None:
     step = _terminal_step(ws, state)
     if step in state.steps:
         return
-    evidence = ws.evidence_append([
-        receipt(
-            state,
-            step,
-            criterion="run:terminal",
-            term="terminal",
-            observation="terminal",
-            outcome="terminal",
-            fingerprint=tree,
-        )
-    ])
+    terminal = receipt(
+        state,
+        step,
+        criterion="run:terminal",
+        term="terminal",
+        observation="terminal",
+        outcome="terminal",
+        fingerprint=tree,
+    )
+    evidence = ws.evidence_append([terminal])
+    publication = _supervisor("_supervisor_publication.py")
+    completion = publication.terminal_record(ws, state, terminal, evidence)
     ws.git.build_commit(
         run_id=run_id,
         step=step,
         operation="terminal",
-        appends={"evidence.jsonl": evidence},
+        appends={"evidence.jsonl": evidence, publication.NAME: completion},
         summary="reach terminal",
     )
 
@@ -1536,6 +1537,9 @@ def _report_decision(
 
 def status(ws: Workspace) -> dict[str, Any]:
     """Stage, readiness, projection, and retries; also reclaim orphan gate scratch."""
+    published = _supervisor("_supervisor_publication.py").status(ws)
+    if published is not None:
+        return published
     _supervisor("_supervisor_execution.py").recover(ws)
     state = derive(ws)
     if state.refusal is None:

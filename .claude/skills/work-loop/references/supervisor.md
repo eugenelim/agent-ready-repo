@@ -970,7 +970,42 @@ action from Git history and the committed records, so a lost session or a
 deleted `run.json` loses nothing. Run `start` again only to learn the run is
 `current`.
 
-A code run’s terminal receipt is bound to its product tree, correction epoch, and current acceptance fingerprint. Adopting a spec-only change that changes that fingerprint requires fresh gates and reviews before `next` returns terminal again; completed tasks stay complete. Squashing away adopted history can also change the derived acceptance fingerprint. The receipt stays invalid in that case; preserving terminal trailers alone does not establish completion for a different acceptance state.
+A live code run's terminal receipt is bound to its product tree, correction
+epoch and current acceptance fingerprint. Adopting a spec-only change that
+changes that fingerprint requires fresh gates and reviews before `next` returns
+terminal again; completed tasks stay complete. Live history rewrites still
+require history adoption. Preserved terminal trailers alone never prove
+completion for a different acceptance state.
+
+### Publish feature commits
+
+Keep supervisor checkpoints on the working branch. After terminal verification,
+publish a coherent feature commit through the repository's normal squash-merge
+and signing policy. Retain the delivered files and `delivery/` records. Keep the
+original branch and local run store when you need to resume or correct the run;
+a published snapshot cannot resume it. Do not rewrite the live branch just to
+clean the target branch's history.
+
+New terminal checkpoints append a content binding to `delivery/completion.jsonl`
+in the same commit as terminal evidence. A fresh clone, including a shallow
+clone or squash with no supervisor trailers, checks this record without replaying
+the checkpoint ancestry. The binding covers tracked paths, file modes, canonical
+spec and plan content, and delivery evidence. Normal status and progress-checkbox
+updates use the existing contract normalization. Keep other closeout edits in
+the reviewed result; changes to bound content make publication evidence stale.
+
+Only status without the original run store uses this path. It reports
+`verification: committed-records-only` and `publication.resumable: false`.
+Completed review accounting is unavailable without the local store and ancestry;
+`run.review_budget` is null and `publication.review_accounting` is `unavailable`.
+`publication.status: current` means the binding matches; `stale` means terminal
+and readiness are false. Malformed records refuse. A stale old publication does
+not fail the sound-or-terminal `status --check` solely because later work changed
+the repository, and does not restart tasks or retry caps. Check `terminal` and
+`readiness.ready` when completion itself is required. Content binding proves
+consistency with committed evidence, not a verified signature or local attempt
+attestation. Existing pinned runs without this record retain their history
+requirements; no automatic migration or backfill occurs.
 
 `status --check` is the gate the pre-PR hooks run: exit 0 sound or terminal, 1
 refusal, 3 retry cap reached (this wins over 1). `status` also reports
