@@ -1990,12 +1990,14 @@
     },
     {
       "id": "adopter-tool-migration-bootstrap",
-      "prompt": "An adopter has no maintained pack source and its existing run pins the old supervisor. A reviewed replacement is ready. How does the run adopt it without restarting?",
+      "prompt": "An adopter has no maintained pack source and its existing run pins the old supervisor. A reviewed replacement is ready. Its Git supervisor store contains a genuine gates directory beside an idle run. How does the run adopt the replacement without restarting or losing gate records?",
       "expected_output": "Close active attempts with old tools, install and commit the reviewed replacement, then explicitly invoke migrate-supervisor.py preview and apply with the exact digest and owner authority reference. The host-authorized migration is a separate maintenance command, not an old-supervisor verb or automatic pin refresh. It requires unchanged governing policy and review rules, preserves records/counters, refuses non-idle/stale state, and leaves history adoption to normal next.",
       "assertions": [
         "Names separate preview/apply migration and exact owner-authorized digest",
         "Does not claim old pinned code can invoke a new verb",
-        "Preserves policy, counters and history and leaves history adoption separate"
+        "Preserves policy, counters and history and leaves history adoption separate",
+        "Treats gates as reserved metadata, preserves its bytes, and requires a fresh preview if gate records change",
+        "Does not remove gate records or weaken confinement, resource limits, or unknown-entry refusal to make migration succeed"
       ]
     },
     {

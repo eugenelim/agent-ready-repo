@@ -1,6 +1,6 @@
 [pack]
 name = "core"
-version = "5.0.10"
+version = "5.0.11"
 
 description = "Plan, build, verify, and review in one session. The agent writes a spec, works it, runs your gates, and hands the diff to reviewers that argue with it before you ever look."
 readme = "README.md"
