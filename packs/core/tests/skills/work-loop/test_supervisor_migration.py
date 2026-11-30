@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -60,7 +60,9 @@ def _run(module: ModuleType, repo: Path, *args: str) -> tuple[int, dict[str, Any
     return code, json.loads(output.getvalue())
 
 
-def _adopter(tmp_path: Path, *, open_attempt: bool = False) -> tuple[Path, Path, ModuleType, str]:
+def _adopter(
+    tmp_path: Path, *, open_attempt: bool = False, gate_records: bool = False
+) -> tuple[Path, Path, ModuleType, str]:
     """Start with the old installed surface, then commit a replacement without pack source."""
     plan = h.sup.plan(h.sup.task("T1", "Release note", mode="goal-based", tests="no stub"))
     repo = h.make_repo(tmp_path, plan=plan)
@@ -71,6 +73,20 @@ def _adopter(tmp_path: Path, *, open_attempt: bool = False) -> tuple[Path, Path,
     h.git(repo, "commit", "-qm", "install original tools")
     old = _load(skill / "scripts" / "work-supervisor.py", "old")
     with patch.object(h, "cli", old):
+        if gate_records:
+            spec_path = repo / h.SPEC_DIR / "spec.md"
+            approved = spec_path.read_bytes()
+            spec_path.write_bytes(approved.replace(b"**Status:** Approved", b"**Status:** Draft"))
+            h.git(repo, "add", h.SPEC_DIR)
+            h.git(repo, "commit", "-qm", "draft for owner gate")
+            code, result = h.run_cli(
+                repo, "park", h.SPEC_DIR, "--gate", "spec-approved",
+                "--intent", "code", "--code-trust", "trusted",
+            )
+            assert code == 0 and result["status"] == "parked", result
+            spec_path.write_bytes(approved)
+            h.git(repo, "add", h.SPEC_DIR)
+            h.git(repo, "commit", "-qm", "approve parked spec")
         code, result = h.start(repo)
         assert code == 0, result
         request = h.run_cli(repo, "next", h.SPEC_DIR)[1]["request"]
@@ -122,6 +138,85 @@ def _apply(module: ModuleType, repo: Path, digest: str) -> tuple[int, dict[str, 
         "--authority-ref",
         "owner:0123456789ab",
     )
+
+
+def test_migration_preserves_genuine_gate_records(tmp_path: Path) -> None:
+    """A parked gate beside an idle run survives preview, apply, and exact retry."""
+    repo, _, module, run_id = _adopter(tmp_path, gate_records=True)
+    gates = _store(repo, run_id).parent / "gates"
+    before = _files(gates)
+    assert before
+    preview = _preview(module, repo)
+    assert _files(gates) == before
+    for name, data in before.items():
+        assert preview["preview"]["history"]["gates/" + name] == hashlib.sha256(data).hexdigest()
+    for _ in range(2):
+        code, result = _apply(module, repo, preview["digest"])
+        assert code == 0 and result["migrated"] == run_id, result
+        assert _files(gates) == before
+
+
+def test_changed_gate_record_invalidates_preview(tmp_path: Path) -> None:
+    """Gate metadata participates in approval even though it is not a run."""
+    repo, _, module, run_id = _adopter(tmp_path, gate_records=True)
+    preview = _preview(module, repo)
+    store = _store(repo, run_id)
+    before = _files(store)
+    record = next((store.parent / "gates").glob("*.json"))
+    record.write_bytes(record.read_bytes() + b"\n")
+    code, result = _apply(module, repo, preview["digest"])
+    assert code == 1 and "preview is stale" in result["refusal"]["detail"], result
+    assert _files(store) == before
+
+
+@pytest.mark.parametrize("fault", ["unknown", "gate-link", "run-link", "nested-link", "gate-file"])
+def test_store_metadata_refuses_unsafe_entries(tmp_path: Path, fault: str) -> None:
+    """Reserved metadata cannot hide unknown children or unsafe directory links."""
+    repo, _, module, run_id = _adopter(tmp_path)
+    store = _store(repo, run_id)
+    base = store.parent
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "sentinel").write_bytes(b"untouched\n")
+    if fault == "unknown":
+        (base / "unknown").mkdir()
+    elif fault == "gate-link":
+        (base / "gates").symlink_to(outside, target_is_directory=True)
+    elif fault == "run-link":
+        (base / "run-1234567890abcdef").symlink_to(store, target_is_directory=True)
+    elif fault == "nested-link":
+        (base / "gates").mkdir()
+        (base / "gates" / "linked").symlink_to(outside, target_is_directory=True)
+    else:
+        (base / "gates").write_bytes(b"not a directory")
+    before = _files(store)
+    code, result = _run(module, repo, "preview", h.SPEC_DIR)
+    assert code == 1 and result["refusal"]["code"] == "migration-refused", result
+    assert _files(store) == before
+    assert _files(outside) == {"sentinel": b"untouched\n"}
+
+
+def test_reserved_metadata_counts_toward_store_entry_limit(tmp_path: Path) -> None:
+    """The existing 1,000-child budget includes reserved metadata."""
+    module = _load(SCRIPTS / "migrate-supervisor.py", "bounds")
+    base = tmp_path / "agentbundle-supervisor"
+    (base / "gates").mkdir(parents=True)
+    expected = {}
+    for index in range(999):
+        name = f"run-{index:016x}"
+        (base / name).mkdir()
+        (base / name / "spec").write_text(h.SPEC_DIR)
+        expected[name] = h.SPEC_DIR
+    ws = SimpleNamespace(git=SimpleNamespace(hardened=SimpleNamespace(
+        pins=SimpleNamespace(git_dir=tmp_path),
+    )))
+    with patch.object(module, "_cli", return_value=h.cli):
+        assert module._runs(ws) == expected
+        extra = base / "run-ffffffffffffffff"
+        extra.mkdir()
+        (extra / "spec").write_text(h.SPEC_DIR)
+        with pytest.raises(module.MigrationRefused, match="oversized"):
+            module._runs(ws)
 
 
 def test_adopter_migrates_only_pins_and_keeps_history_adoption(tmp_path: Path) -> None:

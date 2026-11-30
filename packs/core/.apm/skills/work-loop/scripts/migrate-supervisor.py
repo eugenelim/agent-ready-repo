@@ -290,10 +290,12 @@ def _runs(ws: Any) -> dict[str, str]:
     safety.validate_confined_directory(ws.git.hardened.pins.git_dir, base)
     with os.scandir(base) as entries:
         for count, entry in enumerate(entries, 1):
-            if count > 1000 or not RUN.fullmatch(entry.name):
+            if count > 1000 or (entry.name != "gates" and not RUN.fullmatch(entry.name)):
                 raise MigrationRefused("unknown or oversized supervisor store directory set")
             directory = base / entry.name
             safety.validate_confined_directory(base, directory)
+            if entry.name == "gates":
+                continue  # Reserved metadata remains covered by the full-store snapshot.
             raw = _read(ws, directory, directory / "spec", 65536).decode("utf-8")
             if _cli()._clean_spec(raw) != raw:
                 raise MigrationRefused("run store has an invalid spec identity")
