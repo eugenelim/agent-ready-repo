@@ -47,7 +47,7 @@ invent a global registry. Record these fields per item:
 | --- | --- |
 | Identity and owner | Trusted repository, PR/branch, full host session ID, worktree owner |
 | Dependency edges | Code prerequisite, CI/tooling prerequisite, release-order constraint; evidence for each |
-| Revision and proof | Head/base commits, integration target, check/review status, run links and observation time |
+| Revision and proof | Head/base commits, integration target, tested merge revision, check/review/acceptance status, run links and observation time |
 | Ownership and next action | Acknowledged writer, active repair/run, blocker, next action and scope |
 | Delivery and progress | Message ID/receipt, acknowledgment, state and next check condition |
 
@@ -57,9 +57,10 @@ Keep the dependency graph separate from the landing queue. Delivery priority
 alone never creates branch ancestry. A CI prerequisite needs source-backed
 evidence. Four PRs can contain one two-PR stack and two independent main-based
 branches while all four retain a specified landing order.
-Order prerequisites before consumers. A cycle or unknown edge blocks the
-affected chain, while independent ready work continues. Separate preparatory
-work that can proceed from publication or landing that must wait.
+Order prerequisites before consumers. Validate unique item IDs and reject self,
+unknown or duplicate dependencies. A cycle or unknown edge blocks the affected
+chain, while independent ready work continues. Separate preparatory work that
+can proceed from publication or landing that must wait.
 
 Reconcile fresh GitHub checks with owner state before assigning repairs.
 Distinguish queued/running checks, fixes already in flight, branch regressions,
@@ -72,6 +73,40 @@ and tested synthetic merge commit when present. Distinguish source failures,
 infrastructure/upstream failures, inherited parent failures, cancellation, and
 aggregate failures. Keep red evidence; a timeout, skip, or waiver is no repair.
 
+### Unblock the shared target first
+
+When security or CI prevents updates to main (or the selected target), record
+which effective rule/check blocks which PRs, its current target/head/run and
+failure evidence. Code-scanning rules, secret-scanning rules and status checks
+are distinct; a security label or a failure confined to one feature is not proof
+of a shared block. Do not infer a universal freeze from a scanner's name.
+
+Give the smallest proven shared repair the first eligible landing slot, ahead
+of ordinary delivery priority. Keep its prerequisites and one acknowledged owner;
+let unrelated preparation continue. State which affected landings wait and what
+will release them. No severity grants merge authority, an admin bypass, alert
+dismissal, a weaker threshold or permission to disable a gate. If the repair
+itself cannot pass the rule, hold it for the authorized owner to resolve the
+policy or remediation path. After landing, verify target recovery and refresh
+and requalify each affected PR; do not turn the entire backlog green by inference.
+
+### Resolve CI dependency cycles
+
+For a cycle, name each edge's cause: source/API dependency, workflow/tooling
+prerequisite, generated artifact, or landing-order constraint. Trace the actual
+workflow/configuration and failed jobs; apparent cycles may be stale evidence or
+a priority mistaken for code ancestry. Correct an edge only with that proof.
+
+Choose the smallest coherent remedy with the owners: an independently testable
+CI prerequisite, a backward-compatible staged interface, or an explicitly
+approved canonical PR containing the inseparable changes. For consolidation,
+reconcile content, tests and provenance before any superseded PR is closed.
+Retargeting, closure and shared branch changes retain their separate authority.
+Record the new edges and verify the cycle is gone before release. An unchanged
+rerun, retry count, temporary skip, or arbitrary queue reorder is not a remedy.
+If no safe split or authorized consolidation exists, keep the cycle held with
+a named decision owner and continue independent eligible work.
+
 ## 3. Agree ownership and dispatch
 
 Use an existing coordinator if the user named one. Otherwise agree one before
@@ -81,7 +116,10 @@ does not confer permission to merge. Independent branch work can run in parallel
 Before a handoff, the old owner stops at a named boundary, reports pending
 operations and revisions, and acknowledges release; the new owner acknowledges
 the same scope. This is cooperative ownership, not a lock against other actors.
-Silence or elapsed time never authorizes takeover.
+Silence or elapsed time never authorizes takeover. When the host exposes a
+run lock or conditional transition, use its documented capability and reread
+state within it before resume/reassign/release. Do not invent such a facility
+or claim cooperative ownership excludes concurrent writers.
 Before dispatch, verify actual process/run/head evidence exposed by the host.
 A message saying “continuing” is not proof of execution. Attach to active work
 or resume the same idle executor; reuse existing planner/reviewer roles.
@@ -112,6 +150,30 @@ correction or urgent hold that changes active work; routine notes can queue.
 
 ## 4. Reconcile evidence and release the next item
 
+An open PR with earlier green runs is unfinished work when its target moved.
+Use this refresh cycle while the owner finishes it, not only at the merge gate:
+
+- Pin current remote head, actual target commit and the previously tested
+  integration revision. For a standalone main-based PR, determine whether it
+  contains current main; for a dependent branch, respect its verified parent.
+- If behind, have the acknowledged owner update through its already-authorized
+  delivery workflow under repository policy. Preserve WIP, verify a clean
+  checkpoint, and resolve conflicts without losing either side's intended change.
+  This skill adds no sync executor or force-push permission. Return to Gather
+  after the update; do not continue an old approved edit plan against new files.
+- Diagnose new failures as branch regression, inherited target failure, workflow
+  defect, infrastructure problem or cancellation; repair the cause through the
+  approved Iterate/delivery path. Preserve test coverage and security gates.
+- Re-run applicable checks on the resulting head and integration target; renew
+  affected reviews and acceptance evidence. Reconcile the full job inventory,
+  not a historical rollup. Pending, missing, cancelled or unverified evidence
+  cannot establish readiness, even if the PR was already raised and reviewed.
+- Honor repository merge-queue policy: a fresh tested merge group can establish
+  integration evidence without forcing a branch update solely to match main.
+  Record its source head, target and group revision; removal, regrouping or target
+  movement invalidates that evidence. Queued is not merged. The existing native
+  stack hold still applies; this does not grant queue admission or merge rights.
+
 On a relevant owner reply or GitHub state change:
 
 1. Refresh the item's head/base, prerequisite state and current required checks
@@ -138,6 +200,12 @@ On a relevant owner reply or GitHub state change:
 Do not let a delayed owner report overwrite newer verified state. Historical
 green does not qualify a refreshed head or WIP. Final integration requires
 current-target evidence and the selected mode's matching-head merge guard.
+Read run completion, publication and acceptance separately. When a host exposes
+an acceptance verdict, require it to cover this repository and current revision;
+a delivered run with failed, partial, missing or stale required acceptance stays
+held. A waived or skipped check is not a pass. Without a host acceptance API,
+use the repository's required checks/reviews and report that host acceptance was
+not measured; do not invent a verdict or make an optional API a dependency.
 
 Check once per relevant update; do not run an endless polling loop. For active
 monitoring, agree a time/round bound and stop condition with the user. A timeout,

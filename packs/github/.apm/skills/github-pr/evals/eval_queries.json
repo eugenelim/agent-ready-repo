@@ -78,5 +78,17 @@
   {
     "query": "Order these PRs and ask their owners what is in flight",
     "should_trigger": true
+  },
+  {
+    "query": "Coordinate the security fix that is blocking main and requalify our PR backlog.",
+    "should_trigger": true
+  },
+  {
+    "query": "Resolve the CI dependency cycle between these PRs.",
+    "should_trigger": true
+  },
+  {
+    "query": "Update the PR description with sanitized repro steps and actual verification.",
+    "should_trigger": true
   }
 ]

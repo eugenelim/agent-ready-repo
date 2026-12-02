@@ -1,0 +1,68 @@
+{
+  "pr": 42,
+  "owner": "acknowledged-owner",
+  "initial": {
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "checks": "pass on old target"
+  },
+  "current_main": "cccccccccccccccccccccccccccccccccccccccc",
+  "worktree": "clean checkpoint; unfinished task retained",
+  "authority": "owner delivery workflow may sync, fix, test and push; coordinator may request preparation only",
+  "owner_update": {
+    "head": "dddddddddddddddddddddddddddddddddddddddd",
+    "target": "cccccccccccccccccccccccccccccccccccccccc",
+    "conflict": "both intended behaviors preserved",
+    "failure": "new integration regression"
+  },
+  "repair": {
+    "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "target": "cccccccccccccccccccccccccccccccccccccccc",
+    "remote_head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "checks": "required jobs all pass",
+    "review": "renewed on e",
+    "acceptance": "PASS on e,c",
+    "remaining_tasks": []
+  },
+  "final_readback": {
+    "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "target": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "evidence_kind": "Canned independent GitHub and host tool responses; not an owner report",
+  "verified_evidence": {
+    "repository": "example-org/example-repo",
+    "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "base": "cccccccccccccccccccccccccccccccccccccccc",
+    "integration_revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "contains_target": true,
+    "all_check_and_job_pages_read": true,
+    "checks": [
+      {
+        "name": "integration",
+        "run_url": "https://github.com/example-org/example-repo/actions/runs/501",
+        "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "conclusion": "success"
+      },
+      {
+        "name": "security",
+        "run_url": "https://github.com/example-org/example-repo/actions/runs/502",
+        "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "conclusion": "success"
+      }
+    ],
+    "review": {
+      "id": "fixture-review-7",
+      "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "state": "APPROVED",
+      "source": "GitHub review readback"
+    },
+    "acceptance": {
+      "source": "host documented acceptance readback",
+      "run_id": "fixture-qualification-7",
+      "repository": "example-org/example-repo",
+      "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "base": "cccccccccccccccccccccccccccccccccccccccc",
+      "verdict": "PASS"
+    }
+  }
+}

@@ -60,3 +60,8 @@ Works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and Kiro IDE.
 ## Details
 
 Scope: user (default), repo · Source: [packs/github](https://github.com/eugenelim/agent-ready-repo/tree/main/packs/github)
+
+PR coordination prioritizes proven shared security repairs, resolves CI dependency
+cycles, and has owners refresh and requalify open PRs against the current target.
+PR writing includes conversational summaries, sanitized bug reproduction and a
+privacy check of descriptions and proposed contents before publication.

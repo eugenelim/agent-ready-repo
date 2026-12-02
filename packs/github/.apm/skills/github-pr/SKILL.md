@@ -28,7 +28,8 @@ Supports `github.com` only; never enables auto-merge or dismisses a review.
 
 Pick the mode from the request. If it is unclear, ask one question. Load only
 the reference for the chosen mode and follow it; the rules below apply to all
-five. When writing PR text, also load [writing](references/writing.md).
+five. Before any push, merge, queue admission or posted text, load [writing](references/writing.md) and
+apply its publication privacy check; also use it when drafting PR text.
 Before any existing PR mutation, load [stacks](references/stacks.md) and check
 membership. Native stack members and unknown membership stay read-only here.
 For work shared with other sessions, load Coordinate before assigning or

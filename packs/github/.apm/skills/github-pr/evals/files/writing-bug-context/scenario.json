@@ -1,0 +1,18 @@
+{
+  "diff": "Cache key now includes token generation; no backend change.",
+  "bug": "After rotating a synthetic token, a cached response used the old generation. Expected a fresh response.",
+  "repro": "In test fixture, request once, rotate token generation, request again.",
+  "issue": {
+    "number": 42,
+    "audience": "same repository audience",
+    "safe_context": true
+  },
+  "evidence": "regression test failed on parent, passed on proposed head; cache suite 3 passed",
+  "privacy_review": "complete proposed commits, fixture, text and attachments checked; synthetic data only",
+  "template": [
+    "what",
+    "why",
+    "verification",
+    "scope"
+  ]
+}

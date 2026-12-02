@@ -83,3 +83,23 @@ def test_new_behavior_cases_cover_the_delivery_contract() -> None:
         "acknowledged-single-writer",
         "verified-session-discovery",
     } <= covered
+
+
+def test_requalification_cases_cover_decision_boundaries() -> None:
+    """Require positive and adverse scenarios for the new workflow boundaries."""
+    cases = json.loads((ROOT / "evals/evals.json").read_text())["evals"]
+    ids = {case["id"] for case in cases}
+    assert {
+        "coordinate-security-unblock",
+        "coordinate-security-label",
+        "coordinate-ci-cycle-repair",
+        "coordinate-ci-cycle-held",
+        "coordinate-requalify",
+        "coordinate-target-moves",
+        "coordinate-merge-group",
+        "coordinate-delivered-not-accepted",
+        "writing-bug-context",
+        "writing-private-payload",
+        "writing-already-exposed",
+        "adopt-zero-fix-privacy",
+    } <= ids

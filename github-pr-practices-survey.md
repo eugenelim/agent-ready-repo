@@ -269,3 +269,62 @@ exposes `stack`, with explicit null for nonmembership; an absent field or failed
 query is unknown. The [stack API reference](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests-apis-and-webhooks)
 confirms read-only GraphQL inspection and asynchronous merge effects. These
 contracts support detection; they do not validate a native mutation executor.
+
+## Follow-up: blocked main, requalification and reviewer context
+
+[synthesis] A shared security blocker deserves the first eligible repair slot
+when current evidence connects it to blocked target updates. Severity or a label
+alone is insufficient. Keep one repair owner, preserve the failed evidence, and
+requalify affected PRs after the repair lands. This is the requested coordination
+policy, not a claim that all security findings block all repositories.
+
+[low — single vendor] GitHub code-scanning rules are separate from status checks
+and can block merges for qualifying alerts, pending analysis or a missing required
+tool. Their documented exceptions include merge groups and some Dependabot
+analysis; inspect the actual rule and failure rather than equate a red scanner
+with a universal main freeze. [GitHub merge protection](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection).
+
+[low — single vendor] GitHub recommends updating a PR against its base to catch
+conflicts and test failures. Merge queues instead test a group against the latest
+base and earlier queued work. [Base updates](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/keeping-your-pull-request-in-sync-with-the-base-branch),
+[merge queues](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue).
+[synthesis] Bind readiness to head, target and tested integration revision.
+Refresh already-raised work through its owner, repair failures, renew affected
+reviews, and repeat when the target moves. Honor a repository's merge queue
+without adding gratuitous branch rewrites.
+
+[low — two independent practitioner cohorts] GitHub asks authors to explain the
+problem, approach and result and to review their own diff. Google's engineering
+guide adds durable rationale, useful bug/design references and enough context
+when links expire. [GitHub reviewer context](https://docs.github.com/en/pull-requests/concepts/helping-others-review-your-changes),
+[Google descriptions](https://google.github.io/eng-practices/review/developer/cl-descriptions.html).
+[synthesis] Start with a short conversational summary of changed behavior.
+For a bug, supply sanitized reproduction or a permitted issue reference, expected
+versus actual behavior and the regression check. Keep the required local template,
+actual evidence and consequential limitations. This is positive writing guidance,
+not merely a banned-word list.
+
+[synthesis — explicit user privacy requirement] Inspect the whole publication
+surface, not just prose: commits, fixtures, logs, screenshots and attachments can
+carry personal data. Use invented fixtures and audience-safe references. Hold
+publication on findings and describe their location/category without repeating
+values. Already-published exposure needs owner-led remediation; editing the body
+cannot erase commit history. GitHub documents that removed sensitive data may
+remain in clones, cached views and PR references. [Exposure/removal limits](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
+
+[synthesis] For CI dependency cycles, validate the causal edges first. Break the
+cycle with an independently testable prerequisite or compatible staged interface;
+use a consolidated PR only with the owners' authority and reconciled content,
+coverage and provenance. Reordering or rerunning unchanged branches is not a fix.
+This policy derives from the requested workflow and graph constraints, not an
+unverified third-party feature.
+
+Known-unknown: live ADE locking, acceptance and cross-session identity support
+need per-host contract tests. Known-unknown:
+which effective security rules block a given target requires live repository
+rules and current check evidence. Unknowable here: future throughput improvement
+needs a pilot; no measured performance benefit is claimed.
+
+Moderator pass: repository-specific rule exceptions argue against a universal
+security-freeze assumption. The implementation keeps its no-bypass,
+no-force-push and fresh-evidence boundaries.

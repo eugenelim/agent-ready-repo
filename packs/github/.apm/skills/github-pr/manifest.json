@@ -1,7 +1,7 @@
 {
   "id": "github-pr",
   "name": "GitHub PR",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Create clear pull requests, review or iterate on existing work, adopt contributions, and coordinate dependent PR owners across available ADE sessions with a manual fallback.",
   "category": "workflows",
   "tags": [
