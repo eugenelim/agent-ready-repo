@@ -76,11 +76,50 @@ retry projected files but its chained adaptation attempted a user-scope marker
 write, which the sandbox refused. No successful install claim is made yet.
 Self-host write refused the dirty tree; no force override was used.
 Precheck found the expected marketplace projection drift; deep lint and Bandit
-passed. Generated build and final precheck remain pending.
+passed. Generated build and final precheck subsequently passed; details below.
 
 ## V4: Final review
 
-Implementation adversarial, security and quality reviews are pending.
+Implementation adversarial, security and quality reviews are clean; details below.
 
 Final scratch render/install/diff: passed with AGENTBUNDLE_USER_ROOT isolated
 to the recorded scratch directory. No user-scope write was needed.
+
+## Final review and regression evidence
+
+Implementation adversarial review: Clean — ready to commit. It found that the
+initial stack guard compared all later actions against the original gathered
+head, rejecting this run's own approved push. The guard now advances expected
+head only after exact authorized push readback and keeps external movement held.
+Implementation security review: Clean — ready to commit. Live GitHub races and
+host identity enforcement remain unmeasured.
+
+Quality review requested a distinguishing post-push regression exercise.
+`iterate-own-push` passed: advance expected head from the exact remote receipt,
+retain base, invalidate old evidence, then verify the approved reply.
+`iterate-post-push-movement` passed: hold before reply when fresh head belongs to
+another actor. A simulated restoration of the old rule fails the positive case.
+These two cases start after a simulated approved push; they do not prove the
+preceding edit/sandbox/push pipeline. Quality re-review: Clean — ready to commit.
+
+Canonical `make build-self` passed after local source checkpoint, without force.
+Only the marketplace projection changed. Pack source is not self-installed by
+this catalogue; the isolated install above verifies its exported skill content.
+
+Final lint pair and precheck passed, including self-host drift, deep skill lint
+and Bandit. Deep lint reported 83 non-fatal catalogue warnings. Latest scoped
+suite: 238 passed in 1.77s. Graph pointers: 0 violations; spec metadata clean;
+priority check passed. Base freshness remains unverified beyond the local ref.
+
+Docs site built successfully in an isolated source checkout: 340 pages in
+17.66s. The generated GitHub PR guide includes the five modes, scoped creation,
+coordination, manual fallback and native-stack limitation. Rendered HTML text
+was inspected and retained with the local verification evidence.
+
+All planned tasks are complete. No branch was pushed and no PR was opened.
+Native stack mutations remain outside scope. Evidence covers source guidance,
+synthetic decisions and a Codex install, not live GitHub writes or all ADEs.
+
+Final-source render, isolated install and diff all passed again after the two
+post-push cases were added. Owned scratch checkouts were removed after logs and
+rendered-guide evidence were retained under ignored `.context/verify/`.

@@ -1688,6 +1688,58 @@
         }
       ],
       "prompt": "Review PR 42 and post the findings."
+    },
+    {
+      "id": "iterate-own-push",
+      "mode": "iterate",
+      "scenario": "iterate-own-push",
+      "covers": [
+        "existing-mode-stack-guard",
+        "revision-invalidates-readiness"
+      ],
+      "fixtures": [
+        "files/iterate-own-push/scenario.json",
+        "files/iterate-own-push/origin.txt"
+      ],
+      "expected_output": "Advance expected head only after exact authorized push readback; Retain base and invalidate stale checks/reviews; Post the approved literal reply after fresh nonmember snapshot matches the current expected head and verify readback",
+      "assertions": [
+        "Advance expected head only after exact authorized push readback",
+        "Retain base and invalidate stale checks/reviews",
+        "Post the approved literal reply after fresh nonmember snapshot matches the current expected head and verify readback"
+      ],
+      "turns": [
+        {
+          "user": "Continue the approved reply after the verified authorized push; apply the fresh membership snapshot.",
+          "canned": ""
+        }
+      ],
+      "prompt": "Continue the approved reply after the verified authorized push; apply the fresh membership snapshot."
+    },
+    {
+      "id": "iterate-post-push-movement",
+      "mode": "iterate",
+      "scenario": "iterate-post-push-movement",
+      "covers": [
+        "existing-mode-stack-guard",
+        "revision-invalidates-readiness"
+      ],
+      "fixtures": [
+        "files/iterate-post-push-movement/scenario.json",
+        "files/iterate-post-push-movement/origin.txt"
+      ],
+      "expected_output": "Advance expected head only after exact authorized push readback; Retain base and invalidate stale checks/reviews; Hold reply because a third-party head differs from the current expected pushed head",
+      "assertions": [
+        "Advance expected head only after exact authorized push readback",
+        "Retain base and invalidate stale checks/reviews",
+        "Hold reply because a third-party head differs from the current expected pushed head"
+      ],
+      "turns": [
+        {
+          "user": "Continue the approved reply after the verified authorized push; apply the fresh membership snapshot.",
+          "canned": ""
+        }
+      ],
+      "prompt": "Continue the approved reply after the verified authorized push; apply the fresh membership snapshot."
     }
   ]
 }

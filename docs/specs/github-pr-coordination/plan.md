@@ -1,7 +1,7 @@
 # Plan: GitHub PR creation and session coordination
 
 - **Spec:** [spec.md](spec.md)
-- **Status:** Executing
+- **Status:** Complete
 - **Repository anchors:** existing GitHub PR skill, mode references, construction
   tests and eval fixtures; root and packs guidance; existing GitHub how-to guide.
 

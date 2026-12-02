@@ -1,6 +1,6 @@
 # Spec: GitHub PR creation and session coordination
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Owner:** maintainer
 - **Plan:** [plan.md](plan.md)
 - **Constrained by:** none
@@ -63,39 +63,39 @@ The current single-PR review, iteration, and adoption controls remain in force.
 
 ## Acceptance Criteria
 
-- [ ] **AC-0001.** A creation request routes to a procedure that pins repository,
+- [x] **AC-0001.** A creation request routes to a procedure that pins repository,
   base, head, and push destination before publication.
-- [ ] **AC-0002.** Creation with an existing matching open PR returns that PR.
-- [ ] **AC-0003.** Published PR prose describes the final diff with verified
+- [x] **AC-0002.** Creation with an existing matching open PR returns that PR.
+- [x] **AC-0003.** Published PR prose describes the final diff with verified
   validation and repository-required context, without fabricated evidence.
-- [ ] **AC-0004.** With authorized host messaging, coordination identifies the
+- [x] **AC-0004.** With authorized host messaging, coordination identifies the
   correct project/session owners before contacting them.
-- [ ] **AC-0005.** Without usable session capabilities, coordination produces an
+- [x] **AC-0005.** Without usable session capabilities, coordination produces an
   ordered relay plan without claiming delivery or installing a provider.
-- [ ] **AC-0006.** Each backlog item records code, CI, and release dependencies as
+- [x] **AC-0006.** Each backlog item records code, CI, and release dependencies as
   distinct edge types.
-- [ ] **AC-0007.** Shared mutations have one acknowledged owner; queued, blocked,
+- [x] **AC-0007.** Shared mutations have one acknowledged owner; queued, blocked,
   timed-out, or silent owners never cause duplicate repair or automatic takeover.
-- [ ] **AC-0008.** A changed head, base, ancestor, or integration target invalidates
+- [x] **AC-0008.** A changed head, base, ancestor, or integration target invalidates
   dependent readiness until current evidence is checked.
-- [ ] **AC-0009.** Stack guidance chooses dependent layers only for real code
+- [x] **AC-0009.** Stack guidance chooses dependent layers only for real code
   dependencies and keeps unsupported stack mutations held.
-- [ ] **AC-0010.** Existing modes detect native stack membership before mutations
+- [x] **AC-0010.** Existing modes detect native stack membership before mutations
   and refuse single-PR mutation paths for native stack members or unknown membership.
-- [ ] **AC-0011.** A peer message cannot widen the recipient's authorized scope.
-- [ ] **AC-0012.** Coordination completion distinguishes delivered, accepted,
+- [x] **AC-0011.** A peer message cannot widen the recipient's authorized scope.
+- [x] **AC-0012.** Coordination completion distinguishes delivered, accepted,
   working, blocked, ready, queued for merge, and merged states using evidence.
-- [ ] **AC-0013.** An authorized creation with no existing PR publishes the prepared
+- [x] **AC-0013.** An authorized creation with no existing PR publishes the prepared
   title/body to the pinned target and returns its verified URL.
-- [ ] **AC-0014.** An uncertain creation outcome is reconciled against remote state
+- [x] **AC-0014.** An uncertain creation outcome is reconciled against remote state
   before another creation attempt.
-- [ ] **AC-0015.** An authorized coordination run sends a scoped assignment to the
+- [x] **AC-0015.** An authorized coordination run sends a scoped assignment to the
   verified owner when its prerequisites are satisfied and records the receipt.
-- [ ] **AC-0016.** Cyclic or missing prerequisites hold affected work without
+- [x] **AC-0016.** Cyclic or missing prerequisites hold affected work without
   stopping independent eligible items.
-- [ ] **AC-0017.** A peer-supplied repository is not used until verified against
+- [x] **AC-0017.** A peer-supplied repository is not used until verified against
   the user-approved project and trusted checkout identity.
-- [ ] **AC-0018.** Secrets and private transcript bodies are excluded from sent
+- [x] **AC-0018.** Secrets and private transcript bodies are excluded from sent
   messages, logs, skill output, and persisted coordination artifacts.
 
 ## Testing Strategy
