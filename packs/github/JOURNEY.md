@@ -6,10 +6,10 @@ end_state: confirmed-write
 scope: user
 tagline: "GitHub source → canonical repository work."
 contract:
-  useItWhen: "You want to start repository work from a GitHub Issue, Milestone, or selection, compare an existing tracker-origin artifact, or review, iterate on, or adopt a pull request."
+  useItWhen: "You want to start repository work from a GitHub Issue, Milestone, or selection, compare an existing tracker-origin artifact, create or work through a pull request, or coordinate dependent PRs across sessions."
   youType: "Start repository work from GitHub Milestone 12."
-  youProvide: "A trusted configured repository plus an Issue, Milestone, selection, registered artifact path, or open pull request number."
-  youReceive: "A bounded content-based route, a field-level refresh delta, a pull-request review draft, a per-item feedback plan, or an adoption contract, with an exact preview before any supported write."
+  youProvide: "A trusted configured repository plus an Issue, Milestone, selection, registered artifact path, committed branch, open pull request number, or selected PR backlog."
+  youReceive: "A bounded content-based route, a field-level refresh delta, a pull-request review draft, a per-item feedback plan, an adoption contract, a prepared PR, or an ordered owner handoff, with an exact preview before any supported GitHub write."
   yourDecisions:
     - "Resolve any route or confidentiality gap"
     - "Approve each local refresh field decision"
@@ -25,7 +25,7 @@ skills:
     description: "Compares a tracker-origin artifact and performs only profile-declared coordination actions after exact confirmation."
     humanTouches: 1
   - name: github-pr
-    description: "Reviews a pull request into a pending review, iterates on feedback and checks on yours, or adopts a contributor's pull request under one approved contract, acting only after approval."
+    description: "Creates clear PRs, reviews, iterates, adopts contributions, and coordinates dependent work across supported sessions within approved scope."
     humanTouches: 1
 humanGates:
   - id: review-github-route
@@ -63,6 +63,8 @@ packUrl: /packs/github/
 | --- | --- |
 | `Intake GitHub issue 123 as repository work. Start read-only.` | Bounded acquisition, strict normalization, and content-based routing |
 | `Refresh docs/specs/example/spec.md from its registered GitHub source.` | Field-level comparison under the artifact's lifecycle and authority |
+| `Create a draft PR for this branch.` | Exact publication proposal, then a verified PR URL |
+| `Coordinate our PR backlog across sessions.` | Dependency order, acknowledged owners, and messages or a manual relay plan |
 | `Review PR 42.` | Read-only draft review, then a pending review you submit |
 | `Address the review feedback on PR 42.` | Read-only plan with merit judgments, then fixes, replies, and resolutions you approve |
 | `Adopt PR 42 and carry it to merge.` | Evaluation, then one adoption contract; fixes, push, and merge only inside it |
@@ -106,4 +108,15 @@ packUrl: /packs/github/
   Nothing is pushed, posted, or merged without that approval.
 - **Output:** a pending review you submit, a new commit with approved replies
   and resolved threads, or an adopted pull request merged under the contract.
+- **State:** confirmed-write
+
+### 5. Create or coordinate pull requests
+
+- **You provide:** committed branch work or a selected backlog and coordination scope.
+- **Agent does:** prepares clear PR text or maps dependencies and current owners.
+  It checks active work before sending assignments through supported session tools.
+- **You decide:** approve publication or supply missing coordination authority.
+- **Output:** a verified PR URL, or an ordered backlog with delivery, acceptance,
+  work and merge states kept separate. Hosts without session messaging get a
+  plan to relay. Native stack mutations remain unsupported.
 - **State:** confirmed-write

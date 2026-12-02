@@ -1,6 +1,6 @@
 ---
 name: github-pr
-description: Use for a GitHub pull request in one of three modes. Review someone else's PR ("review PR 42", "look over this pull request"), iterate on your own PR's feedback and failing checks ("iterate on PR 42", "address the feedback on my PR", "why is CI red on my PR"), or adopt a contributor's PR and carry it to merge ("adopt this contributor's PR", "take over PR 42 and merge it"). Changes nothing until you approve the exact action list or adoption contract. Not for opening a PR, auto-merge, or Azure DevOps.
+description: Use to create a GitHub PR ("create a PR", "open a pull request"), review someone else's ("review PR 42"), iterate on feedback and failing checks ("iterate on PR 42", "address the feedback on my PR"), adopt a contributor's ("adopt PR 42"), or coordinate dependent PRs across sessions ("coordinate our PR backlog", "order these PRs", "plan a stack"). Creates clear reviewer-facing text and uses available ADE session tools for scoped coordination, with a manual fallback. GitHub writes require an approved action list or adoption contract. Not for auto-merge, native stack mutation, or Azure DevOps.
 allowed-tools: Read Edit Write
 metadata:
   version: "1.0"
@@ -15,18 +15,24 @@ metadata:
 
 # Skill: github-pr
 
-Work one GitHub pull request (PR) in one of three modes. The skill supports
-`github.com` only and never opens a PR, enables auto-merge, or dismisses a review.
+Create or work through GitHub pull requests (PRs), or coordinate their owners.
+Supports `github.com` only; never enables auto-merge or dismisses a review.
 
 | Mode | Use it when | Reference |
 | --- | --- | --- |
+| Create | Publish committed branch work with a clear title and description. | [create](references/create.md) |
 | Review | Someone else's PR needs findings. You draft them, then post one pending review. | [review](references/review.md) |
 | Iterate | Your own PR has reviewer comments or failing checks to work through. | [iterate](references/iterate.md) |
 | Adopt | You like a contributor's PR and want it fixed and merged under one approved contract. | [adopt](references/adopt.md) |
+| Coordinate | Order a PR backlog, plan stacks, and coordinate owners across sessions. | [coordinate](references/coordinate.md) |
 
 Pick the mode from the request. If it is unclear, ask one question. Load only
 the reference for the chosen mode and follow it; the rules below apply to all
-three.
+five. When writing PR text, also load [writing](references/writing.md).
+Before any existing PR mutation, load [stacks](references/stacks.md) and check
+membership. Native stack members and unknown membership stay read-only here.
+For work shared with other sessions, load Coordinate before assigning or
+changing shared work. It does not replace the chosen mode's approval or gates.
 
 ## Output rendering
 

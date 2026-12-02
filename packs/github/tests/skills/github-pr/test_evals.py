@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 EVALS = Path(__file__).resolve().parents[3] / ".apm/skills/github-pr/evals"
-MODES = ("review", "iterate", "adopt")
+MODES = ("create", "review", "iterate", "adopt", "coordinate")
 
 # Behaviour criterion IDs marked (B) in the spec's Acceptance Criteria, copied once at authoring.
 B_IDS = [
@@ -60,7 +60,6 @@ def test_s7_triggering_phrasings(mode: str, words: tuple[str, ...]) -> None:
 
 
 @pytest.mark.parametrize("label,words", [
-    ("open a pr", ("open a pull request", "open a pr", "create a pr")),
     ("plain merge", ("just merge", "merge pr")),
     ("auto-merge", ("auto-merge", "auto merge")),
     ("azure devops", ("azure devops",)),
@@ -154,5 +153,7 @@ def test_adopt_sandbox_case_approval_can_be_accepted_as_displayed() -> None:
     assert "as displayed" in case["turns"][1]["user"] and "merge method" in case["turns"][1]["user"]
 
 
-def test_case_count() -> None:
-    assert len(_cases()) == 41
+def test_new_mode_case_coverage() -> None:
+    """Require the new workflow scenarios without freezing unrelated case counts."""
+    required = {"create-new", "create-existing", "create-uncertain", "coordinate-order", "coordinate-inflight", "coordinate-stale", "coordinate-no-host", "coordinate-injection", "coordinate-cycle", "adopt-native-stack"}
+    assert required <= {c["id"] for c in _cases()}

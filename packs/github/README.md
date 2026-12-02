@@ -1,6 +1,6 @@
 # GitHub
 
-Your agent can start repository work from a GitHub Issue or Milestone, refresh it later with changes you confirm, and work through pull requests: review someone else's, address feedback on yours, or adopt a contributor's.
+Your agent can start work from a GitHub Issue or Milestone, create a clear pull request, and coordinate dependent PRs across agent sessions. It also reviews PRs, addresses feedback, and adopts contributions.
 
 ## Install
 
@@ -20,6 +20,9 @@ You also need the [`gh` CLI](https://cli.github.com), signed in for any reposito
 
 ## What your agent can do
 
+- **Create** a PR from committed work: prepare the title, body, base and head, then publish the approved proposal and return its verified URL. A matching open PR is reused.
+- **Coordinate** a selected backlog: identify owners, separate code dependencies from CI prerequisites and release order, and send scoped assignments through available session tools. Without those tools, return a plan you can relay. Delivery is reported separately from acceptance and completion.
+- Plan stacks for changes that depend on each other. Native stacks are detected before changing an existing PR; their mutations remain outside this skill. Sequential landing is available without a stack tool.
 - Read a GitHub Issue, Milestone, view, or a selection across repositories, starting read-only.
 - Turn it into the right local artifact. Content decides: an Issue is not always a spec, and a Milestone is not always a brief.
 - Refresh a tracked artifact and show you the field-by-field delta before anything local changes.
@@ -34,7 +37,7 @@ Everything runs on github.com only. Nothing is pushed, posted, or merged without
 
 - **`github-brief-intake`** — Brings GitHub work into the repository's intake route.
 - **`github-refresh`** — Reviews a refresh and writes confirmed coordination changes back.
-- **`github-pr`** — Reviews a pull request, iterates on feedback on yours, or adopts a contributor's, each only after you approve the exact actions.
+- **`github-pr`** — Creates, reviews, iterates on, adopts, or coordinates pull requests within the approved scope.
 
 ## Works with
 
@@ -56,4 +59,4 @@ Works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and Kiro IDE.
 
 ## Details
 
-Scope: user (default), repo · Version: 0.3.0 · Source: [packs/github](https://github.com/eugenelim/agent-ready-repo/tree/main/packs/github)
+Scope: user (default), repo · Source: [packs/github](https://github.com/eugenelim/agent-ready-repo/tree/main/packs/github)
