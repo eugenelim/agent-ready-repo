@@ -42,10 +42,10 @@ def test_stack_query_is_read_only_and_variable_bound() -> None:
     assert "mutation" not in query
 
 
-@pytest.mark.parametrize("mode", ["review", "iterate", "adopt"])
-def test_existing_modes_route_through_stack_guard(mode: str) -> None:
+@pytest.mark.parametrize("reference", ["review.md", "iterate.md", "adopt.md"])
+def test_existing_modes_route_through_stack_guard(reference: str) -> None:
     """Old mutation procedures cannot skip the new common membership check."""
-    content = (ROOT / f"references/{mode}.md").read_text()
+    content = (ROOT / "references" / reference).read_text()
     before, _ = content.split("## Approved actions", 1)
     assert "[stack membership](stacks.md)" in before
     assert "before each remote mutation" in before

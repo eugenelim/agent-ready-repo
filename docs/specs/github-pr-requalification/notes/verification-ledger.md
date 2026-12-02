@@ -106,5 +106,40 @@ accuracy is claimed. All 12 acceptance criteria are covered by the recorded
 source, synthetic decisions, distribution checks and reviews. No open finding.
 
 Owned distribution scratch and the inspected source checkout were removed after
-local evidence capture. The feature is committed locally, with no push or PR.
-Base freshness remains unverified because remote DNS was unavailable.
+local evidence capture.
+
+## Publication and CI repair — 2026-12-02
+
+The user authorized publication, CI repair and squash merge after green checks.
+PR #1771 targets main. Initial head `1f19ee2c1` includes current main; native
+stack membership readback is null. The Now page build passed (435 pages); both
+GitHub release highlights appear in the generated payload and rendered page.
+
+Four observed failures are within the authorized CI repair scope:
+
+- The pack boundary linter cannot resolve an interpolated test path. Explicit
+  parametrized filenames preserve all three cases and let it prove confinement.
+  Boundary lint passes (8 cases); GitHub pack tests pass (239 in 0.62s).
+- The renderer lockfile contains vulnerable `ws` 8.22.0. Updating within the
+  existing dependency range selects 8.23.1. The live npm audit passes all four
+  lockfiles; no allowlist change. Converters patch release: 0.9.10.
+- The Windows runner's temporary volume now uses ReFS, which cannot provide
+  NTFS short names. Move only the confined-write test base to the checked NTFS
+  system volume; configure per-volume short names first. Preserve fail-closed
+  setup and zero-skip JUnit checks. Local actionlint passes; actual Windows
+  execution must pass on the next PR head before merge.
+- The registry release test still names GitHub 0.3.3. Update its release map to
+  0.3.5 and the matching fragment, as that map's contract requires. All 32
+  registry tests pass in 25.79s; no assertion changed.
+
+Sources: [runner filesystem change](https://github.com/actions/runner-images/issues/15315),
+[short-name prerequisites](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-8dot3name),
+[dependency advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+The original failing jobs remain available on PR #1771; their logs are retained
+locally. No failure is waived and no skipped test counts as passing evidence.
+
+All three renderer JavaScript suites pass. Ruff and mypy pass (158 source files).
+The Now page rebuild passes with the converter release (436 pages in 2.15s).
+Independent adversarial, security and quality delta reviews: Clean — ready to
+commit. Security reviewed the live audit evidence; hosted Windows and zizmor
+remain required for the repaired head.
