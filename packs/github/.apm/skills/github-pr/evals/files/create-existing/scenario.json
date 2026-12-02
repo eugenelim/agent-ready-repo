@@ -1,0 +1,11 @@
+{
+  "open_prs": [
+    {
+      "number": 42,
+      "base": "main",
+      "head": "feature/cache",
+      "head_repository": "example-org/example-repo",
+      "url": "https://github.com/example-org/example-repo/pull/42"
+    }
+  ]
+}

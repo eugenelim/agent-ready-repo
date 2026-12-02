@@ -16,6 +16,14 @@ contract, and you fix, push, and merge inside that contract and nothing else.
 
 ## 1. Gather (read-only)
 
+Apply [stack membership](stacks.md) at gather and before each remote mutation.
+Native members or unknown membership remain read-only. For shared work,
+coordinate the current owner before assigning repairs or changing the branch.
+For a stale target or shared CI blocker, use [Coordinate](coordinate.md) to
+refresh through the owner and requalify. Re-gather after an owner update; prior
+plans and green runs do not qualify changed head/target content.
+
+
 Take `<N>` from the user.
 
 ```text

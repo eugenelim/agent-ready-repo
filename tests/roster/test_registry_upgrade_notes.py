@@ -989,7 +989,7 @@ _RELEASED = {
     "desk-research": ("1.1.11", _FRAGMENT),
     "atlassian": ("0.10.7", "docs/product/changelog.d/c386eb89-cfda-49b8-b63f-3219c5ac6952.md"),
     "linear": ("0.3.7", "docs/product/changelog.d/5eea79b1-7795-49d2-a6e7-7d8bc5297a01.md"),
-    "github": ("0.3.3", "docs/product/changelog.d/2139ac5a-95b0-4e0b-9e54-b4dcf2c60aff.md"),
+    "github": ("0.3.5", "docs/product/changelog.d/d5a14d97-da99-458e-a53b-31318ba7a4d9.md"),
     "product-engineering": ("2.0.6", _FRAGMENT),
 }
 

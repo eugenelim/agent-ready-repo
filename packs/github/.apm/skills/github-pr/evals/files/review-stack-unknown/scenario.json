@@ -1,0 +1,12 @@
+{
+  "errors": [
+    {
+      "message": "Field stack is unavailable"
+    }
+  ],
+  "data": {
+    "repository": {
+      "pullRequest": null
+    }
+  }
+}

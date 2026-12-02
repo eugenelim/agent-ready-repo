@@ -1,8 +1,8 @@
 {
   "id": "github-pr",
   "name": "GitHub PR",
-  "version": "1.0.0",
-  "description": "Review another person's pull request, iterate on feedback and failing checks on your own, or adopt a contributor's pull request and carry it to merge, changing nothing until you approve the exact action or adoption contract.",
+  "version": "1.1.1",
+  "description": "Create clear pull requests, review or iterate on existing work, adopt contributions, and coordinate dependent PR owners across available ADE sessions with a manual fallback.",
   "category": "workflows",
   "tags": [
     "github",
@@ -10,7 +10,9 @@
     "code-review",
     "ci",
     "approval-gated",
-    "merge"
+    "merge",
+    "coordination",
+    "stack-planning"
   ],
   "license": "MIT",
   "deps": {
@@ -20,7 +22,7 @@
       {
         "name": "gh",
         "minimum_version": "2.40",
-        "purpose": "Signed-in GitHub CLI for reading the pull request and, after approval, creating reviews, replying, resolving threads, and merging in adopt mode."
+        "purpose": "Signed-in GitHub CLI for scoped PR reads and approved publication, reviews, replies and standalone adoption merges."
       },
       {
         "name": "git",
@@ -30,11 +32,12 @@
     ]
   },
   "input": {
-    "arguments": "A GitHub pull request number or URL in the repository whose origin remote is on github.com, and the mode: review, iterate, or adopt."
+    "arguments": "A committed branch, a GitHub PR number or URL, or a selected project PR backlog; create, review, iterate, adopt, or coordinate."
   },
   "output": {
     "artifacts": [
-      "Review: a drafted then pending review. Iterate: a per-item plan, then one commit, replies, and resolved threads. Adopt: an evaluation, an approved contract, then pushed fixes and a pinned merge."
+      "Review: a drafted then pending review. Iterate: a per-item plan, then one commit, replies, and resolved threads. Adopt: an evaluation, an approved contract, then pushed fixes and a pinned merge.",
+      "Create: verified PR URL and prepared reviewer-facing text. Coordinate: dependency order, acknowledged owners, evidence and scoped messages or a manual relay plan. Native stack mutations are unsupported."
     ]
   },
   "targets": {

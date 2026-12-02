@@ -193,8 +193,8 @@ def test_output_rendering_block_matches_sibling_skills() -> None:
 # --- S: structure and triggering ---------------------------------------------
 
 
-def test_s1_skill_is_at_most_150_lines() -> None:
-    assert len(SKILL.splitlines()) <= 150
+def test_s1_skill_is_at_most_170_lines() -> None:
+    assert len(SKILL.splitlines()) <= 170
 
 
 @pytest.mark.parametrize("mode", MODES)
