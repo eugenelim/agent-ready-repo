@@ -3,8 +3,8 @@
 - **Slug:** `intent-backed-working-view`
 - **Received:** 2026-09-23
 - **Owner:** eugenelim, Platform Core maintainer
-- **Status:** Ready
-- **Ready confirmed:** 2026-12-03 under delegated owner approval after independent delivery-brief review. The active Jira delivery comprises the three slices in the Spec map. The 2026-09-24 owner override remains in the brief’s revision history.
+- **Status:** Executing
+- **Ready confirmed:** 2026-12-03 under delegated owner approval after independent delivery-brief review. The Jira fulfillment scope is recorded below. The 2026-09-24 owner override remains in the brief’s revision history.
 - **Parent intent:** intent:intent-backed-working-view
 
 **How the specs from this brief cite.** A spec names a governing artifact by
@@ -278,13 +278,16 @@ decision and its provenance.
 
 ## Spec map
 
-These three slices fulfill the Jira Software delivery. Each spec owns its status.
+The profile table, bounded create action and Jira Software adapter fulfill FEAT-0011. Each spec owns its status. This programme also tracks the three deferred provider adapters listed below.
 
 | Spec | Status |
 | --- | --- |
 | `tracker-projection-profile-table` | <auto> |
 | `bounded-remote-create-action` | <auto> |
 | `tracker-working-view-jira-software` | <auto> |
+| `tracker-working-view-jira-align` | <auto> |
+| `tracker-working-view-github` | <auto> |
+| `tracker-working-view-linear` | <auto> |
 
 ### Deferred provider specs
 
