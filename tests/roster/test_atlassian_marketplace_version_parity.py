@@ -47,3 +47,10 @@ def test_delivery_report_ships_the_canonical_file_reader() -> None:
     )
     source = REPO_ROOT / "packages/agentbundle/agentbundle/_data/file_safety.py"
     assert reader.read_bytes() == source.read_bytes()
+
+
+def test_tracker_projection_checker_ships_the_canonical_file_reader() -> None:
+    """Projection conformance uses the catalogue's portable path checks."""
+    reader = REPO_ROOT / "packs/product-engineering/.apm/skills/intent/scripts/file_safety.py"
+    source = REPO_ROOT / "packages/agentbundle/agentbundle/_data/file_safety.py"
+    assert reader.read_bytes() == source.read_bytes()

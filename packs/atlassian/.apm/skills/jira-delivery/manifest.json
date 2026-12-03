@@ -2,7 +2,7 @@
   "id": "jira-delivery",
   "name": "Jira Ticket Delivery",
   "version": "1.0.0",
-  "description": "Publish researched design slices as Jira issues assigned by cluster, verify selected ticket edits, admit or recover an agent session, mirror approved delivery evidence and release eligible dependent work.",
+  "description": "Coordinate a repository-linked or ticket-authored Jira feature across its waves, project its working view, publish researched design slices as Jira issues assigned by cluster, verify selected ticket edits, admit or recover an agent session, mirror approved delivery evidence and release eligible dependent work.",
   "category": "workflows",
   "tags": ["jira", "delivery", "sessions", "dependency", "coordination"],
   "license": "MIT",

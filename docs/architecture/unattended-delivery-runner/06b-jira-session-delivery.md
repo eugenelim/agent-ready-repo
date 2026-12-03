@@ -39,6 +39,49 @@ The Jira profile supplies its own transition and write capabilities. Foreground 
 
 See the [cross-platform survey](../../../jira-agent-delivery-survey.md) and [delivery slices](../../product/intents/FEAT-0037-jira-ticket-session-delivery.md).
 
+## One coordinator per feature
+
+A Jira Software organization can deliver a feature entirely through its own tracker and repository. GitHub Issues belongs to a separate provider deployment.
+
+A change to the working view flows from admitted canonical requirements to the organization’s selected tracker. Jira retains its own assignment, scheduling and workflow fields.
+
+The feature ticket identifies either a repository revision with described intent and brief pointers, or equivalent inline requirements with prior architecture guidance. The coordinator reads the admitted Jira record. Repository policy fixes the allowed and protected paths.
+
+The normal intake, brief and spec loops shape the work into executable slices. Each slice names its inputs, outputs, targets, boundaries and observable acceptance examples. One coordinator advances dependency-ready waves and uses durable evidence to resume interrupted work.
+
+The default Jira Software profile uses an Epic at the managed floor. The feature carries its own repository’s work. A cross-repository brief gets a managed carrier in its receiving project.
+
+The Epic description retains canonical ancestors. Local specs, waves and retries supply evidence for the carrier. Each create binds one exact payload to the selected project and records a receipt before contacting Jira.
+
+A lost response leaves the reservation pending for readback. Updates to an existing issue use Jira’s reviewed edit flow.
+
+### Where each record lives
+
+The coordinator reads the admitted issue and pinned repository context. The progress record links completed slices to their specs, plans, implementation revisions, checks and reviews. Resume verifies those links before choosing the next slice.
+
+Jira projection keeps its reservation and issue mapping in the checkout’s common Git metadata. The separate core authority ledger records confirmation and dispatch. A successful dispatch receipt can coexist with a pending mapping when Jira returns an issue identity but content verification fails.
+
+Recovery reads Jira and checks the reserved identity and approved content before recording a verified mapping.
+
+| Entry point | Evidence and recovery contract |
+| --- | --- |
+| [Coordinator](../../../packs/atlassian/.apm/skills/jira-delivery/references/coordinator.md) | [Coordinator tests](../../../packs/atlassian/tests/skills/jira-delivery/test_coordinator.py) exercise both ticket formats and fresh-session recovery. |
+| [Projection](../../../packs/atlassian/.apm/skills/jira-delivery/references/working-view.md) | [Projection tests](../../../packs/atlassian/tests/skills/jira-delivery/test_projection.py) exercise mapping, readback and preserved edits. |
+| [Core dispatch](../../../packs/core/.apm/skills/work-intake/scripts/refresh.py) | [Receipt tests](../../../tests/roster/test_jira_refresh_processor.py) check the bound payload and single-use grant. |
+
+### Provider choices
+
+| Organization’s tracker | Managed work and ancestor carrier | Write and verification path |
+| --- | --- | --- |
+| Jira Software | Native project Epic for each feature or receiving repository’s brief. Its description carries the ancestor chain. | Confirm the exact create, reconcile the issue identity and read back the content. Existing issue edits use the Jira write plan. |
+| Jira Align | Portfolio Epic, Feature and receiving team Story with Theme and optional Capability tiers. | A separate adapter must verify site hierarchy, authorize the create and read back its own identities. |
+| GitHub Issues and Projects | Independent issue and project membership, with hierarchy subject to the selected repository’s capabilities. | The GitHub slice owns issue creation, project membership and their distinct readbacks. |
+| Linear | Initiative and Project with an Issue for a receiving team’s brief. Labels carry collapsed ancestors. | The Linear slice owns team-scoped creation, relationship checks and readback. |
+
+The [profile table](../../../packs/product-engineering/.apm/skills/intent/references/tracker-projection.md) defines the canonical carriers.
+
+The last three rows describe provider design choices. Only the Jira Software projection implements this feature’s remote write contract. With no tracker, the repository’s Markdown remains the working view.
+
 ## Delivery reporting from the same issues
 
 The read-only delivery mode groups stories by value team, delivery team and epic. The Jira skill exports the bounded story selection. Flow metrics supplies per-issue observations for the same site and window.

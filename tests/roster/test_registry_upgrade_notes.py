@@ -982,15 +982,15 @@ _FRAGMENT = "docs/product/changelog.d/fddd49ef-5bc1-4110-8652-21a38557e3a1.md"
 # A later release supersedes a pack's version in this map: its fragment names
 # the pack at the new version, and the map points that pack at its fragment.
 _RELEASED = {
-    "core": ("5.0.11", "docs/product/changelog.d/5c2a5ecf-1d67-4373-84e7-440acb305501.md"),
+    "core": ("5.0.12", "docs/product/changelog.d/81a5f80d-fc6c-4f70-80f8-cd4d95ee42ba.md"),
     "repo-governance": ("2.5.4", "docs/product/changelog.d/74b4e29e-e0eb-400a-8b23-2cc40bb08d58.md"),
     "product-strategy": ("0.2.11", _FRAGMENT),
     "experience-design": ("4.2.3", "docs/product/changelog.d/0e318311-3683-47df-bdaa-3f6216c1a004.md"),
     "desk-research": ("1.1.11", _FRAGMENT),
-    "atlassian": ("0.11.1", "docs/product/changelog.d/536b0f67-2d13-4e6f-a308-a1d4753bda6e.md"),
+    "atlassian": ("0.11.2", "docs/product/changelog.d/81a5f80d-fc6c-4f70-80f8-cd4d95ee42ba.md"),
     "linear": ("0.3.7", "docs/product/changelog.d/5eea79b1-7795-49d2-a6e7-7d8bc5297a01.md"),
     "github": ("0.3.5", "docs/product/changelog.d/d5a14d97-da99-458e-a53b-31318ba7a4d9.md"),
-    "product-engineering": ("2.0.6", _FRAGMENT),
+    "product-engineering": ("2.0.7", "docs/product/changelog.d/81a5f80d-fc6c-4f70-80f8-cd4d95ee42ba.md"),
 }
 
 

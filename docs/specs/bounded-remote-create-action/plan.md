@@ -1,7 +1,8 @@
 # Plan: bounded remote create action
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:** `packs/core/.apm/skills/work-intake/scripts/refresh.py`
   — `_REMOTE_ACTIONS` at line 482, the membership checks at 716 and 1133,
   `ProcessorRegistry.resolve` and its `required_capability` parameter at 343,
@@ -32,10 +33,6 @@
 
 <!-- Existing plans without this field remain valid. Treat its absence as a
 named assurance gap during structural review, not a universal lint failure. -->
-
-<!-- **Durable-plan fill.** This template is the implementation and verification
-strategy for a durable delivery slice. Fill Approach, Constraints, Risks,
-Design, Tasks, and Changelog to the depth the durable work requires. Its sibling
 
 ## Approach
 
@@ -73,7 +70,7 @@ tests and ships broken.
 
 - A three-site fixture exercising the action against payload validation, item
   validation and the confirmation binding in one assertion.
-- A dispatch with no required capability, asserted to refuse.
+- A dispatch without a caller capability argument, checked against the registered provider.
 - Four provider fixtures with no declared capability, each asserted to refuse
   before confirmation and before transport.
 - A positive fixture against a handler double: one fresh confirmation, exactly
@@ -183,8 +180,7 @@ is unchanged.
 **Depends on:** T1
 
 **Tests:**
-- A dispatch supplying no required capability refuses. Verifies *a dispatch
-  that supplies no required capability is refused*.
+- A dispatch without a caller capability argument enforces the capability derived from its action.
 - The requirement is derived from the action, not from a caller argument.
   Verifies *derived from the action, so a resolve call cannot reach a provider
   without one*.
@@ -215,10 +211,10 @@ capability check, and all four providers refuse.
 - No credential, token or cookie appears in a confirmation, receipt, log or
   serialized error. Verifies *no credential, token or cookie appears*.
 
-**Done when:** the boundary is recorded and `packs/core/CHANGELOG.md` leads an
+**Done when:** the boundary is recorded and `docs/product/changelog.d/<fragment>.md` leads an
 entry.
 
-**Touches:** docs/architecture/security.md, packs/core/CHANGELOG.md
+**Touches:** docs/architecture/security.md, docs/product/changelog.d/<fragment>.md
 
 ## Rollout
 

@@ -505,3 +505,16 @@ must not spread to unrelated manifests. The retained
 [declined batching investigation](../specs/pip-audit-batching/spec.md)
 owns the measured cost/fidelity trade, eight discovered weaknesses and versioned
 re-probe point; its unexecuted task plan adds no contract.
+
+
+## Creating a projected tracker item
+
+The configured provider registers a create capability and a handler as a pair. The core dispatch resolves both before showing the approved field payload. It binds the digest, destination, target, source revision and tracker profile to a fresh single-use human confirmation.
+
+An exact pending receipt must reach disk before the provider sends the request. A missing handler response leaves dispatch pending. Later content verification belongs to the separate projection mapping.
+
+A new confirmation alone cannot establish that the earlier create failed.
+
+Repository-backed projections use a dedicated repository-owned receipt ledger. Its source identity and revision describe the approved projection. Its empty ownership map grants no tracker authority over the repository.
+
+Ordinary intake and requirement refresh continue to parse only their tracker-origin contract. Jira additionally checks its service account and destination, restricts the fields on creates, and uses the existing field-plan approval for edits.

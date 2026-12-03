@@ -34,6 +34,14 @@
   projection that doubles the board is a failure even if every item on it is
   correct.**
 
+## Coordinator handoff
+
+A delivery lead can hand one feature to a fresh coordinator session from the organization's own tracker. The coordinator takes the intent and brief through their applicable slices and waves, using the repository's spec, planning and verification loops. Restarting the session requires no transcript or oral handoff. A Jira organization can complete the journey with Jira alone. A GitHub organization can complete its own journey independently, with its own repository, identities, hierarchy and policies.
+
+The ticket is the coordinator's starting prompt. A repository-backed ticket states the behavioral outcome and describes the work, with resolvable references to the exact feature intent, brief and prior architecture guidance. A ticket authored in Jira can instead carry the equivalent intent, slice boundaries and architectural decisions inline, including the target repository. A link without a description, or a description such as “see previous discussion,” leaves the handoff incomplete.
+
+At pickup, success means the coordinator can identify the outcome, scope, constraints, applicable decisions and first eligible slice. For each implementation slice the loop derives explicit input and output schemas, target files, strict Non-Goals and testable GIVEN/WHEN/THEN criteria before work on that slice begins. The feature ticket remains the unit of coordination. Specs, plans, waves and retries stay in the repository or session records. The [delivery brief](../briefs/intent-backed-working-view.md#coordinating-one-feature) defines how to verify both authoring routes.
+
 ## Opportunity
 
 - **Functional job:** Run my day over work whose meaning is defined somewhere
@@ -582,7 +590,7 @@ them decides membership.
 
 ## Readiness
 
-- **Route:** the Ready brief `intent-backed-working-view` and its six Draft specs. None is approved. First wave, in order: `tracker-projection-profile-table`, `bounded-remote-create-action`, `tracker-working-view-jira-software`, then `tracker-working-view-github`.
+- **Route:** The [brief spec map](../briefs/intent-backed-working-view.md#spec-map) owns the per-slice state. The classified profile and bounded create action enable Jira Software. GitHub Issues serves an independent organization in a later adapter release.
 - **Deferred by owner:** `tracker-working-view-linear` and `tracker-working-view-jira-align` become named later work. They add no new rule, and no adopter has asked.
 - **Verified 2026-11-05:** every spec checks against recorded fixtures or handler doubles ("no test reaches a live tracker"). The write-path "manual QA" transcript in each is evidence of a run no test makes. Accept a fixture-derived confirmation transcript as the criterion's evidence and keep the live run as a non-blocking follow-up.
 - **Fixed 2026-11-05:** six specs named `packs/<pack>/CHANGELOG.md`, which no longer exists. The release-history row now names a fragment in `docs/product/changelog.d/`.

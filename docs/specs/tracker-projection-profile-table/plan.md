@@ -1,7 +1,8 @@
 # Plan: tracker projection profile table
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:**
   `packs/product-engineering/.apm/skills/intent/references/tracker-projection.md`
   (the table, its four columns and its `What v1 ships` statement);
@@ -31,10 +32,6 @@
 
 <!-- Existing plans without this field remain valid. Treat its absence as a
 named assurance gap during structural review, not a universal lint failure. -->
-
-<!-- **Durable-plan fill.** This template is the implementation and verification
-strategy for a durable delivery slice. Fill Approach, Constraints, Risks,
-Design, Tasks, and Changelog to the depth the durable work requires. Its sibling
 
 ## Approach
 
@@ -160,9 +157,9 @@ No new dependency.
 
 **Done when:** the runner exits clean over the table and non-zero over a
 fixture table carrying a below-floor `managed`, and
-`packs/product-engineering/CHANGELOG.md` leads an entry.
+`docs/product/changelog.d/<fragment>.md` leads an entry.
 
-**Touches:** packs/product-engineering/**, packs/product-engineering/CHANGELOG.md
+**Touches:** packs/product-engineering/**, docs/product/changelog.d/<fragment>.md
 
 ## Rollout
 

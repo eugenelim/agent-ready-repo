@@ -50,7 +50,7 @@ def _apm_files() -> dict[Path, str]:
     return {
         path: path.read_text("utf-8")
         for path in sorted(APM.rglob("*"))
-        if path.is_file()
+        if path.is_file() and "__pycache__" not in path.parts
     }
 
 
