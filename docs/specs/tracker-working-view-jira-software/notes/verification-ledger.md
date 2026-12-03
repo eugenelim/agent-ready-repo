@@ -27,7 +27,7 @@ The two-wave fixture returned only `export` on first pickup. After recorded test
 
 ## Confirmed edit
 
-A recording Jira transport served an existing Epic, `EX-8`. The installed projection command linked it and issued an `update-preview`. The synthetic approval returned its exact write digest, `3c393df5197c7caf3d212b11818387258e73d98cca0fad641c1ef390191d4acf`.
+A recording Jira transport served an existing Epic, `EX-8`. The installed projection command linked it and issued an `update-preview`. The [saved preview](verified-edit-plan.json) contains the complete prior and proposed Jira documents, including text marks, target, method and disposition. The synthetic approval returned its exact write digest, `9c0b7a7f85be48858a178b4df540bcc27a4b45326b2d6ae2164c29bc730ba2bf`.
 
 | Observed effect | Result |
 | --- | --- |

@@ -1,7 +1,8 @@
 # Intent: a team runs its day on a board it never had to build
 
 - **Slug:** `intent-backed-working-view`
-- **Status:** Accepted
+- **Status:** Fulfilled
+- **Fulfilled:** 2026-12-03 — Jira Software and its two prerequisites are implemented. The [verification ledger](../../specs/tracker-working-view-jira-software/notes/verification-ledger.md) records both feature-entry paths, wave recovery and the confirmed Jira edit.
 - **Accepted:** 2026-09-24 by eugenelim, lifecycle owner. The basis: framed and reviewed clean in intent mode at revision `ce13cf8603d54841`; de-risked over two probes, killed on this repository's corpus and surviving on the enterprise population the owner set as governing; reframed to the projected range ADR-0127 then decided; and decomposed into a delivery brief. The reframe carries a `to-validate` hook — no adopter has run it.
 - **Nonmaterial correction 2026-11-04 by eugenelim, lifecycle owner.** Cross-references to the sibling tracker-projection intents named them by their pre-renumbering ordinals (FEAT-0010, FEAT-0011, FEAT-0012) and linked files that no longer exist; they now name the current files and ordinals. Identity binds to each intent's `Slug:`, so no reference changed meaning. The text decides nothing new. The `tracker-projection.md` citation now names the `intent` skill's reference, which replaced `decompose-intent` (ADR-0140); forward-looking mentions of `de-risk-intent` and `decompose-intent` name `intent de-risk` and `intent decompose`. Dated run records keep the names in force on the day.
 - **Level:** feature

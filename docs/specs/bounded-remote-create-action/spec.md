@@ -1,6 +1,6 @@
 # Spec: bounded remote create action
 
-- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped
 - **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
@@ -116,30 +116,34 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] One fresh confirmation carrying approver evidence invokes the
+- [x] One fresh confirmation carrying approver evidence invokes the
       capability-declared handler exactly once, with the confirmed payload.
-- [ ] Re-presenting that same confirmation invokes no handler and fails.
-- [ ] Whether a remote item actually appears is the provider slice's
+- [x] Re-presenting that same confirmation invokes no handler and fails.
+- [x] Whether a remote item actually appears is the provider slice's
       criterion, not this one. This spec is satisfied by the dispatch, and is
       verified against a handler double rather than a live tracker.
-- [ ] The confirmation displays the exact payload the create will send.
-- [ ] The refresh processor refuses the action without a single-use,
+- [x] The confirmation displays the exact payload the create will send.
+- [x] The refresh processor refuses the action without a single-use,
       session-fresh confirmation carrying approver evidence.
-- [ ] Invalid payload, mismatched target binding and invalid confirmation each
+- [x] Invalid payload, mismatched target binding and invalid confirmation each
       refuse create before transport. A valid request passes all three checks
       and invokes its handler once.
-- [ ] The action determines the required capability internally. A caller can
+- [x] The action determines the required capability internally. A caller can
       omit a capability argument and dispatch with a registered capability
       and handler. An unknown action, undeclared capability or missing handler
       refuses dispatch.
-- [ ] With the action present in the set and no provider profile declaring it,
+- [x] With the action present in the set and no provider profile declaring it,
       Jira Software, Jira Align, GitHub and Linear each refuse it before
       confirmation and before transport.
-- [ ] A provider gains the action only by its own profile declaring the
+- [x] A provider gains the action only by its own profile declaring the
       capability and supplying a handler.
-- [ ] No existing action's behaviour changes.
-- [ ] No credential, token or cookie appears in a confirmation, a receipt, a
+- [x] No existing action's behaviour changes.
+- [x] No credential, token or cookie appears in a confirmation, a receipt, a
       log line or a serialized error.
+
+## Verification
+
+[Core dispatch and receipt tests](../../../tests/roster/test_jira_refresh_processor.py) cover capability checks, expiry, lost responses and replay.
 
 ## Follow-ons
 

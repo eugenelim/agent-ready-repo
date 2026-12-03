@@ -636,6 +636,9 @@ def export_tree(
             content = _git(checkout, "show", f"{source_revision}:{path}")
             if len(content.encode()) > 1024 * 1024:
                 raise ValueError("source artifact exceeds 1 MiB")
+            if re.search(r"^[-*] \*\*Tombstone:", content, re.M):
+                # Retired names record provenance and do not own a live identity.
+                continue
             if not re.search(r"^[-*] \*\*Slug:", content, re.M):
                 continue
             match = re.search(r"^[-*] \*\*Slug:\*\*\s*`?([^`\n]+)", content, re.M)

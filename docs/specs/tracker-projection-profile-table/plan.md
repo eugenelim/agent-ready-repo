@@ -1,7 +1,7 @@
 # Plan: tracker projection profile table
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done
 - **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:**
   `packs/product-engineering/.apm/skills/intent/references/tracker-projection.md`

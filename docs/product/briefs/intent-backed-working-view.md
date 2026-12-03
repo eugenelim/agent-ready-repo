@@ -4,7 +4,7 @@
 - **Received:** 2026-09-23
 - **Owner:** eugenelim, Platform Core maintainer
 - **Status:** Ready
-- **Ready confirmed:** 2026-09-24 by eugenelim, lifecycle owner, **on owner authority over an open review**. Bound to revision `8787933d9d4a6bf2`, which returned `Findings` — five independent review rounds, the last returning 11 findings, eleven of them recorded and unresolved at this transition. `author-delivery-brief` requires a revision-bound `Clean`; the owner took the gate instead, and this line is the record of that. Slice membership and status are the Spec map's; this line does not restate them.
+- **Ready confirmed:** 2026-12-03 under delegated owner approval after independent delivery-brief review. The active Jira delivery comprises the three slices in the Spec map. The 2026-09-24 owner override remains in the brief’s revision history.
 - **Parent intent:** intent:intent-backed-working-view
 
 **How the specs from this brief cite.** A spec names a governing artifact by
@@ -72,7 +72,7 @@ without the product model absorbing a provider's shape.
 - **Any new daemon, control plane, database or scheduler.** Owned by
   [`CAP-0004`](../intents/CAP-0004-external-tracker-projection.md)'s guardrail.
   A projection runs when invoked.
-- **Reading requirement changes back off the tracker.** Owned by ADR-0077 D6.
+- **Automatic overwrite of accepted requirements from a tracker edit.** Ticket-authored proposals enter intake. A later edit needs reviewed reconciliation under ADR-0077 D6–D12.
   Survey F5 corroborates it: bidirectional sync fails by named mechanisms —
   races on overwrite where arrival order decides the value, echo loops,
   cross-field constraint breakage, mapping drift mid-flight and duplicate side
@@ -269,51 +269,34 @@ none of them can read a tracker field.
 - **Provenance survives.** A repository artifact carries its source, its
   revision and its supersession; a tracker item carries its last editor.
 
-**What this costs, and why the cost is temporary rather than principled.** A
-team whose only touchpoint is the tracker cannot change product meaning from
-there. Today that restriction bites harder than the authority model requires,
-for a reason worth separating out: **the tracker is simply the more usable
-surface right now**, because it has an interface and the canonical tree does
-not. Authorship in the repository currently means a text editor and a skill,
-which is a fine fit for a maintainer and a poor one for a product owner between
-meetings.
-
-That is an interface gap, not an authority argument, and conflating the two
-would bake a temporary limitation into a durable decision. An interface over the
-canonical tree closes it without moving authority anywhere, and none of the
-reasoning above changes when one exists.
-
-Two things bound the cost meanwhile. The return leg exists precisely so a
-tracker-only reader sees current meaning without leaving the tracker — usability
-where the user is, authority where the machinery is. And a projected section
-edited locally is detectable by comparison against its source, because every
-projected item carries a back-reference.
+**Authoring from Jira.** A product owner can propose a change in the ticket.
+The coordinator records its revision, identifies the fields it changes and
+routes the proposal through intake and review. The repository retains the
+decision and its provenance.
 
 **Handling local edits.** A changed issue revision invalidates the preview. Reconcile changes to authored requirements against the admitted revision. A later approved projection may replace only an identified projected region. Unknown boundaries preserve the issue and stop the update.
 
 ## Spec map
 
-Slices confirmed 2026-09-24 by the lifecycle owner. The Status column is
-derived from each spec and is not hand-edited; it is the only home for a
-slice's state.
+These three slices fulfill the Jira Software delivery. Each spec owns its status.
 
 | Spec | Status |
 | --- | --- |
 | `tracker-projection-profile-table` | <auto> |
 | `bounded-remote-create-action` | <auto> |
 | `tracker-working-view-jira-software` | <auto> |
-| `tracker-working-view-jira-align` | <auto> |
-| `tracker-working-view-github` | <auto> |
-| `tracker-working-view-linear` | <auto> |
+
+### Deferred provider specs
+
+The [GitHub Issues adapter](../../specs/tracker-working-view-github/spec.md) serves a separate organization in a later release. The [Jira Align](../../specs/tracker-working-view-jira-align/spec.md) and [Linear](../../specs/tracker-working-view-linear/spec.md) adapters remain deferred. Each has its own delivery and verification scope.
+
 ## The cut, and why it goes this way
 
 **Two shared slices, then one spec per delivery system with Jira Software
 first.** The cut was confirmed on 2026-09-24 and revised the same day when
-spec authoring separated the shared work. The Spec map above owns membership
-and status.
+spec authoring separated the shared work. The Spec map above identifies the active delivery and its deferred follow-ons.
 
-- `tracker-projection-profile-table` — the shared table, and the only slice
-  that touches `product-engineering`
+- `tracker-projection-profile-table` — the shared classification contract and initial profile table in `product-engineering`
 - `bounded-remote-create-action` — the shared write contract, and the only
   slice that touches `core`
 - `tracker-working-view-jira-software` — **the pattern**
@@ -348,8 +331,7 @@ profile row is part of the shared table work the Jira Software slice carries,
 and FEAT-0011 treats a mapping-only rendering as a deliverable outcome rather
 than documentation, so nothing about it is excluded — only unsliced.
 
-**What each slice owns.** Its own delivery system's rows in the shared profile
-table, its own projection, its own return leg, and its own completion condition
+**What each slice owns.** Each provider owns its mappings within the shared classification contract, its projection, its own return leg, and its own completion condition
 — that system works end to end. FEAT-0011 requires the outcome to be real for at
 least one delivery system before this feature ships, and the Jira Software slice
 alone satisfies that.

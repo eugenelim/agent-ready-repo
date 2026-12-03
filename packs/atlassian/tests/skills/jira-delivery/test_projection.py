@@ -661,3 +661,63 @@ def test_missing_live_grant_does_not_strand_local_reservation(
     board.create = Board.create.__get__(board)
     assert invoke(module, tmp_path, plan, board)["action"] == "verified"
     assert board.creates == 1
+
+
+@pytest.mark.parametrize("retired", [True, False])
+def test_reissued_identity_ignores_tombstone_and_refuses_live_duplicate(
+    module: Any, tmp_path: Path, retired: bool
+) -> None:
+    """A retired filename cannot compete with its reissue, while two live owners refuse."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(tmp_path),
+            "remote",
+            "add",
+            "origin",
+            "https://code.example.test/team/product",
+        ],
+        check=True,
+    )
+    folder = tmp_path / "docs/product/intents"
+    folder.mkdir(parents=True)
+    canonical = "# Export blockers\n\n- **Slug:** export-blockers\n- **Level:** feature\n\n## Outcome\n\nA lead exports blockers."
+    (folder / "FEAT-0001-export-blockers.md").write_text(canonical)
+    old = (
+        "- **Slug:** export-blockers\n- **Tombstone:** 2026-01-01\n- **Reissued as:** docs/product/intents/FEAT-0001-export-blockers.md\n"
+        if retired
+        else canonical
+    )
+    (folder / "export-blockers.md").write_text(old)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(tmp_path),
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.test",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+    )
+    selection = {
+        "site": "https://tracker.example.test",
+        "project": "EX",
+        "issue_type": "5",
+        "actor": "service-1",
+    }
+    sources = ["docs/product/intents/FEAT-0001-export-blockers.md"]
+    if retired:
+        result = module.export_tree(tmp_path, sources, **selection)
+        assert len(result["nodes"]) == 1
+        assert result["nodes"][0]["path"] == sources[0]
+    else:
+        with pytest.raises(ValueError, match="ambiguous"):
+            module.export_tree(tmp_path, sources, **selection)

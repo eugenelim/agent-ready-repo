@@ -1,7 +1,7 @@
 # Plan: bounded remote create action
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done
 - **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:** `packs/core/.apm/skills/work-intake/scripts/refresh.py`
   — `_REMOTE_ACTIONS` at line 482, the membership checks at 716 and 1133,

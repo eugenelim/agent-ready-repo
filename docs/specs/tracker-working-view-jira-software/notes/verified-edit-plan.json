@@ -1,0 +1,63 @@
+{
+  "contract_version": 1,
+  "target": "EX-8",
+  "flavor": "cloud",
+  "base_url": "https://tracker.example.test",
+  "method": "PUT",
+  "notify": true,
+  "fields": {
+    "description": {
+      "current": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Authored source",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "proposed": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Authored source",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "<!-- agent-projection:projection-0a38cf2e819424396c4244f47dc8eada -->\n## Outcome\nA lead exports blockers.\nOrigin https://code.example.test/team/product docs/product/intents/feature.md @ ef81eee836f6436d8a87ea5a273d02290203595a\nRollup intent:vision > intent:feature\nTrace \n<!-- /agent-projection -->"
+              }
+            ]
+          }
+        ]
+      },
+      "disposition": "replace"
+    }
+  },
+  "digest": "9c0b7a7f85be48858a178b4df540bcc27a4b45326b2d6ae2164c29bc730ba2bf"
+}

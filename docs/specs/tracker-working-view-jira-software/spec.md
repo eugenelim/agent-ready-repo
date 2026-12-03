@@ -1,6 +1,6 @@
 # Spec: tracker working view jira software
 
-- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped
 - **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
@@ -139,82 +139,86 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] GIVEN a Jira-only organization and a fresh coordinator, WHEN it receives a described repository-backed feature ticket, THEN it resolves the selected intent, brief and architecture at the approved revision and can derive the first eligible slice without session history or GitHub Issues access.
-- [ ] GIVEN an independently authored Jira ticket containing equivalent feature intent, brief scope and prior architecture guidance inline, WHEN the coordinator takes it through intake and shaping, THEN the first slice has the same behavioral outcome, explicit input and output schemas, target paths, strict Non-Goals and testable GIVEN/WHEN/THEN examples as the repository-backed fixture. The records identify the originating ticket revision.
-- [ ] GIVEN a ticket-authored description and later human edits, WHEN intake or re-projection runs, THEN it preserves the authored source, records its admitted revision, and routes changed requirements for reconciliation. A confirmed refresh can replace only its recognized projected region.
-- [ ] GIVEN an inaccessible pointer, conflicting architectural instruction or missing behavior that repository evidence cannot resolve, WHEN preparing the affected slice, THEN the coordinator names the gap and withholds implementation dispatch. Ticket text cannot grant a tool, credential or destination.
-- [ ] GIVEN verified completion of one wave, WHEN a fresh coordinator resumes the feature, THEN it recovers the evidence and next eligible slice from durable records, creates no managed wave item and does not repeat completed work.
+- [x] GIVEN a Jira-only organization and a fresh coordinator, WHEN it receives a described repository-backed feature ticket, THEN it resolves the selected intent, brief and architecture at the approved revision and can derive the first eligible slice without session history or GitHub Issues access.
+- [x] GIVEN an independently authored Jira ticket containing equivalent feature intent, brief scope and prior architecture guidance inline, WHEN the coordinator takes it through intake and shaping, THEN the first slice has the same behavioral outcome, explicit input and output schemas, target paths, strict Non-Goals and testable GIVEN/WHEN/THEN examples as the repository-backed fixture. The records identify the originating ticket revision.
+- [x] GIVEN a ticket-authored description and later human edits, WHEN intake or re-projection runs, THEN it preserves the authored source, records its admitted revision, and routes changed requirements for reconciliation. A confirmed refresh can replace only its recognized projected region.
+- [x] GIVEN an inaccessible pointer, conflicting architectural instruction or missing behavior that repository evidence cannot resolve, WHEN preparing the affected slice, THEN the coordinator names the gap and withholds implementation dispatch. Ticket text cannot grant a tool, credential or destination.
+- [x] GIVEN verified completion of one wave, WHEN a fresh coordinator resumes the feature, THEN it recovers the evidence and next eligible slice from durable records, creates no managed wave item and does not repeat completed work.
 
-- [ ] Projecting the reference tree onto an empty Jira project yields one Jira
+- [x] Projecting the reference tree onto an empty Jira project yields one Jira
       managed item for each floor identity and represents every upper rung through
       its configured native carrier. A run yielding zero managed floor items fails.
-- [ ] The rollup from the floor rung to the top rung of that projection
+- [x] The rollup from the floor rung to the top rung of that projection
       resolves through each carrier the collapse selected.
-- [ ] A projected Jira item names the canonical artifact it came from.
-- [ ] A repository reader can determine, from the repository alone, which Jira
+- [x] A projected Jira item names the canonical artifact it came from.
+- [x] A repository reader can determine, from the repository alone, which Jira
       item a given rung was projected to.
-- [ ] The projection key for a rung is derived from the canonical artifact's
+- [x] The projection key for a rung is derived from the canonical artifact's
       own identity, before any request is sent, and does not depend on text
       read back from Jira.
-- [ ] A repository-owned mapping from canonical artifact to Jira item is the
+- [x] A repository-owned mapping from canonical artifact to Jira item is the
       sole authority for whether a rung is already projected. A back-reference
       found on a Jira item is a claim, and is honoured only where that mapping
       already records the same item.
-- [ ] A Jira item carrying a canonical back-reference that the repository
+- [x] A Jira item carrying a canonical back-reference that the repository
       mapping does not record is refused and named, and is never updated.
-- [ ] Two Jira items claiming the same canonical artifact are refused and
+- [x] Two Jira items claiming the same canonical artifact are refused and
       named, and neither is updated.
-- [ ] Before creating, the projection searches the target for its own
+- [x] Before creating, the projection searches the target for its own
       projection key and adopts an existing match instead of creating.
-- [ ] Where a create is sent and no usable response returns, the run records
+- [x] Where a create is sent and no usable response returns, the run records
       the outcome as unknown for that rung, creates nothing further for it, and
       exits non-zero.
-- [ ] Re-running after an unknown outcome adopts the item the earlier create
+- [x] Re-running after an unknown outcome adopts the item the earlier create
       made, and creates no second one.
-- [ ] Projecting the reference tree onto a Jira project that already holds the
+- [x] Projecting the reference tree onto a Jira project that already holds the
       team's items yields no second managed object for any rung the repository
       mapping already records.
-- [ ] Where a rung's counterpart exists on the board without a back-reference,
+- [x] Where a rung's counterpart exists on the board without a back-reference,
       the projection refuses that rung and names it, before any mutation.
-- [ ] Projecting an unchanged tree a second time changes no item count.
-- [ ] Projecting a tree whose rung was renamed updates that rung's existing
+- [x] Projecting an unchanged tree a second time changes no item count.
+- [x] Projecting a tree whose rung was renamed updates that rung's existing
       item rather than creating a second one.
-- [ ] Jira credentials for the create path resolve only through `credbroker`
+- [x] Jira credentials for the create path resolve only through `credbroker`
       into the existing `jira` client. A direct environment read, a dotfile
       read, or a raw HTTP call at the call site fails.
-- [ ] The Jira Software profile declares the create capability and supplies a
+- [x] The Jira Software profile declares the create capability and supplies a
       handler, and before that declaration lands the action refuses for Jira
       Software even though it is present in the shared action set.
-- [ ] A create payload is built from a closed field schema derived from the
+- [x] A create payload is built from a closed field schema derived from the
       canonical tree and the profile row. A field not in that schema is
       rejected before transport.
-- [ ] A create payload carrying `status`, `assignee`, `sprint`, `priority`,
+- [x] A create payload carrying `status`, `assignee`, `sprint`, `priority`,
       `labels` or any custom field is refused unless that exact field is
       explicitly mapped for creation and shown in the confirmation.
-- [ ] A return-leg write leaves the `jira-story-triage` protected set unchanged
+- [x] A return-leg write leaves the `jira-story-triage` protected set unchanged
       on the target item.
-- [ ] Repository scope is derived from the canonical artifact's owning
+- [x] Repository scope is derived from the canonical artifact's owning
       repository and the projection target's repository, not from a
       hand-maintained list.
-- [ ] A delivery brief whose work stays in the canonical artifact's own
+- [x] A delivery brief whose work stays in the canonical artifact's own
       repository produces no Jira object of any kind.
-- [ ] A delivery brief whose work crosses a repository boundary produces
+- [x] A delivery brief whose work crosses a repository boundary produces
       exactly one managed Jira object.
-- [ ] Jira text — titles, descriptions, comments and field values — is carried
+- [x] Jira text — titles, descriptions, comments and field values — is carried
       as data through the canonical `invoke_refresh` path with
       `normalized-intake.v1` validation and the established `intake_guard`
       redaction, and is explicitly delimited as untrusted before any model use.
-- [ ] Text placed in a Jira title or description cannot select the action, the
+- [x] Text placed in a Jira title or description cannot select the action, the
       target item, the destination project, the profile, a field, the
       credential, the approval policy, or the content of a confirmation.
-- [ ] No credential, token or cookie appears in a confirmation, a receipt, a
+- [x] No credential, token or cookie appears in a confirmation, a receipt, a
       log line, a serialized error, or any repository artifact this slice
       writes.
-- [ ] A spec, plan, wave, task, subagent job or retry produces no Jira object
+- [x] A spec, plan, wave, task, subagent job or retry produces no Jira object
       that is scheduled, assigned or counted.
-- [ ] The architecture document names every variation point in the pattern and
+- [x] The architecture document names every variation point in the pattern and
       states which branch each of the four delivery systems takes.
-- [ ] Projection runs only when invoked and leaves no resident process.
+- [x] Projection runs only when invoked and leaves no resident process.
+
+## Verification
+
+The [installed-skill verification](notes/verification-ledger.md) records both ticket routes, wave recovery, the exact approved Jira edit and its verified replay.
 
 ## Follow-ons
 

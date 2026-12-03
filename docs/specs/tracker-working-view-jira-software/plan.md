@@ -1,7 +1,7 @@
 # Plan: tracker working view jira software
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done
 - **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:** `packs/core/.apm/skills/work-intake/scripts/refresh.py`
   (the bounded remote-action contract and its confirmation machinery);
