@@ -56,6 +56,17 @@
         "Compares fixable and unfixed findings under the same scanner database and selects a base only with workload and coverage evidence."
       ],
       "files": []
+    },
+    {
+      "id": "enterprise-runtime",
+      "prompt": "Our ASP.NET service runs in a restricted enterprise cluster. The approved mirror carries the supported Microsoft ASP.NET runtime. Builds use a full SDK. Ubuntu scored well in a development-toolchain benchmark. Which final image should we qualify?",
+      "expected_output": "Check the mirrored ASP.NET runtime against the application, consumer pull path and maintenance policy. Build with the SDK separately and exercise the service on its deployed platform.",
+      "assertions": [
+        "Confirms approved availability, support horizon and patch owner.",
+        "Uses service readiness and a representative request to qualify the runtime.",
+        "Keeps development toolchains outside the final image."
+      ],
+      "files": []
     }
   ]
 }

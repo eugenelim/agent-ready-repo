@@ -26,7 +26,7 @@ Give the agent the module and a small example of work it should perform.
 
 > Use container-image-pipeline in establish mode for the worker module. Build its image locally and run one sample job. Report the image ID, platform, exit status and result.
 
-Tell the agent whether the image serves a fixed workload or provides a general-purpose environment. For a development worker, ask it to compare supported Ubuntu LTS and Debian bases using the package installs and native modules your jobs require. The agent uses the existing recipe or writes one if needed. It checks the build context for shared inputs, builds the image and tests it locally. You can use the local tag for another run. Registry publication needs a separately authorized workflow.
+Name the target platform and your approved registry. A web service may use a language runtime image, a scheduled job may use a small standalone executable, and a managed service may supply its own supported base. For a development environment, include any package installs the user must perform. Ask the agent to confirm mirror access, patch ownership and the support window for its choice. The agent uses the existing recipe or writes one if needed. It checks the build context for shared inputs, builds the image and tests it locally. You can use the local tag for another run. Registry publication needs a separately authorized workflow.
 
 ## Check what ships
 
