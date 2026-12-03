@@ -3,7 +3,7 @@
 - **Slug:** jira-ticket-session-delivery
 - **Level:** feature
 - **Status:** Fulfilled
-- **Fulfillment evidence:** The [implementation contract](../../specs/jira-ticket-session-delivery/spec.md) records the shipped criteria and verification.
+- **Fulfilled:** 2026-12-03 — the [implementation contract](../../specs/jira-ticket-session-delivery/spec.md) records the shipped criteria and verification.
 - **Accepted:** 2026-12-03 by the repository owner, following synthetic fixture validation.
 - **Owner:** Atlassian pack maintainers
 - **Parent intent:** capability:external-tracker-projection
