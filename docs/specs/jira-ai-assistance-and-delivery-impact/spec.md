@@ -10,7 +10,7 @@
 
 A delivery lead can trace value-team, team and epic progress to individual Jira stories. The report identifies the evidence for assistance, delivery and any recorded business outcome.
 
-## Acceptance criteria
+## Acceptance Criteria
 
 - [x] **AC-0001.** A session can propose an assistance indication on one story. Its approved write adds a tag while preserving a concurrent human label change. A repeated stale approval sends no second write. Readback verifies the indication.
 - [x] **AC-0002.** An offline report joins scoped issue and flow exports. A dated membership map determines the value-team view. Combined totals count one story identity per site and immutable ID. Missing or stale mapping discloses the affected scope and withholds its comparison.
