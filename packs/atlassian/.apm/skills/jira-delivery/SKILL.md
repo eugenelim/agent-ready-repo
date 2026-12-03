@@ -7,6 +7,11 @@ metadata:
     - network_fetch
     - filesystem_read_untrusted
     - filesystem_write
+  credentialed: true
+  primitive-class: credentialed-cli
+  auth: creds
+  namespace: jira
+  keys: ["API_TOKEN"]
 ---
 
 # Jira ticket delivery
@@ -42,11 +47,11 @@ Start from the completed desk-research findings and architecture design. Derive 
 
 Use the plan schema in `scripts/cluster.py`. Preview the issue fields and all cluster owners before creating any tickets. The batch UUID and stable slice IDs identify this publication on retry. Preserve the handoff timestamp from completion of research and design. One grant covers only the exact previewed digest, selected destination and actor.
 
-From the installed delivery skill, preview the plan on standard input. From the installed Jira skill, run one item at a time with the same plan and approved digest:
+From the installed delivery skill, preview the plan on standard input. In the same delivery skill, publish one item at a time with the same plan and approved digest:
 
 ```text
 python3 scripts/cluster.py preview < plan.json
-python3 scripts/jira.py cluster-ticket --repository ROOT --approved-digest DIGEST --item ITEM < plan.json
+python3 scripts/publish.py --repository ROOT --approved-digest DIGEST --item ITEM < plan.json
 ```
 
 To reconcile, search the approved project for the exact correlation label. Require exactly one credible candidate. Zero or multiple matches keep the reservation pending. Repeat the second command with `--reconcile-key KEY` for a read-only identity and assignment check. A verified readback returns the Jira identity for that slice. Preserve partial results and reconcile an uncertain create using the original reservation and a verified issue. Never replay a create based on a missing search result. Start a delivery session or publish progress only for a verified issue. Read the verified keys and batch timings with `python3 scripts/cluster.py status --repository ROOT < plan.json`.

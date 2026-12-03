@@ -1008,6 +1008,7 @@ def test_cluster_delivery_benchmark(
     monkeypatch.setitem(sys.modules, package.__name__, package)
     jira = _load(scripts / "jira.py", f"{package.__name__}.jira")
     clients = sys.modules[f"{package.__name__}._client"]
+    publish = _load(skills / "jira-delivery/scripts/publish.py", "roster_cluster_publish")
     cluster = _load(skills / "jira-delivery/scripts/cluster.py", "roster_cluster_workflow")
     launch = _load(skills / "jira-delivery/scripts/launch.py", "roster_cluster_launch")
     store = _receipt_store(refresh, tmp_path)
@@ -1069,7 +1070,7 @@ def test_cluster_delivery_benchmark(
                 args = SimpleNamespace(
                     repository=repo, approved_digest=digest, item=ticket["id"], reconcile_key=None
                 )
-                assert await jira._cmd_cluster_ticket(
+                assert await publish.run_cluster_ticket(
                     client, args, writer, plan=plan, clock=now
                 ) == jira.EXIT_OK
 

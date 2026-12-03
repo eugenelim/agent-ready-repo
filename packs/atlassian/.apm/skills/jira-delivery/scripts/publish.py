@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import contextlib
 import importlib.util
 import json
 import re
@@ -13,15 +15,34 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from ._client import JiraClient, JiraError
+
+def _jira_cli() -> Any:
+    """Load the fixed sibling Jira CLI with its relative imports isolated."""
+    path = Path(__file__).resolve().parents[2] / "jira" / "scripts" / "jira.py"
+    if path.resolve(strict=True) != path:
+        raise ValueError("expected installed Jira skill")
+    name = "atlassian_delivery_jira_cli"
+    spec = importlib.util.spec_from_file_location(
+        name, path, submodule_search_locations=[str(path.parent)]
+    )
+    if spec is None or spec.loader is None:
+        raise ValueError("Jira client unavailable")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+jira = _jira_cli()
+JiraClient = jira.JiraClient
+JiraError = jira.JiraError
 
 _MAX_PLAN_BYTES = 1024 * 1024
 
 
 def _admission() -> Callable[..., dict]:
     """Load only the fixed companion helper bundled beside this installed skill."""
-    skills = Path(__file__).resolve().parents[2]
-    path = skills / "jira-delivery" / "scripts" / "cluster.py"
+    path = Path(__file__).resolve().with_name("cluster.py")
     if path.resolve(strict=True) != path:
         raise ValueError("cluster admission must use the installed skill directory")
     spec = importlib.util.spec_from_file_location("atlassian_jira_delivery_cluster", path)
@@ -126,3 +147,39 @@ async def run_cluster_ticket(
         return 2
     writer.emit_single(receipt)
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Publish one approved ticket using the installed Jira token connection."""
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(encoding="utf-8")
+    args = list(sys.argv[1:] if argv is None else argv)
+    jira._reject_token_on_cli(args)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repository", type=Path, required=True)
+    parser.add_argument("--approved-digest", required=True)
+    parser.add_argument("--item", required=True)
+    parser.add_argument("--reconcile-key")
+    selection = parser.parse_args(args)
+
+    async def publish() -> int:
+        """Use the broker and TLS defaults shared with the Jira CLI."""
+        if jira._select_auth_path()[0] != "token":
+            print("cluster publication requires token authentication", file=sys.stderr)
+            return 2
+        async with jira.JiraClient(jira.load_credentials(), verify_tls=True) as client:
+            return await run_cluster_ticket(client, selection, jira.OutputWriter("json", None))
+
+    try:
+        return asyncio.run(publish())
+    except Exception:
+        print("check the Jira credentials and configuration", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    floor = Path("~/.agentbundle/lib").expanduser()
+    if floor.is_dir():
+        sys.path.append(str(floor))
+    raise SystemExit(main())

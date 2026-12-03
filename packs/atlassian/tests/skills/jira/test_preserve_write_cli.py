@@ -1169,13 +1169,20 @@ def test_cluster_ticket_uncertain_create_cannot_post_again(
         "tickets": [{"id": "one", "cluster": "a", "summary": "Story", "description": "Outcome"}],
     }
     digest = hashlib.sha256(json.dumps(plan, sort_keys=True, separators=(",", ":")).encode())
+    import importlib.util
+
+    path = _SKILL_ROOT.parent / "jira-delivery/scripts/publish.py"
+    spec = importlib.util.spec_from_file_location("jira_delivery_publication_test", path)
+    assert spec and spec.loader
+    publish = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publish)
     commands = [
-        "cluster-ticket", "--repository", str(tmp_path), "--item", "one",
+        "--repository", str(tmp_path), "--item", "one",
         "--approved-digest", digest.hexdigest(),
     ]
     credentials = _client.Credentials(BASE, "fixture", "cloud", "service@example.invalid")
-    monkeypatch.setattr(jira, "load_credentials", lambda: credentials)
-    monkeypatch.setattr(jira, "_select_auth_path", lambda: ("token", None))
+    monkeypatch.setattr(publish.jira, "load_credentials", lambda: credentials)
+    monkeypatch.setattr(publish.jira, "_select_auth_path", lambda: ("token", None))
     requests = []
     fields = {}
     acting_account = "different-account"
@@ -1208,7 +1215,7 @@ def test_cluster_ticket_uncertain_create_cannot_post_again(
         """Drive argument parsing and broker configuration selection on each retry."""
         stdin = io.TextIOWrapper(io.BytesIO(json.dumps(plan).encode()), encoding="utf-8")
         monkeypatch.setattr(sys, "stdin", stdin)
-        result = jira.main([*commands, *extra])
+        result = publish.main([*commands, *extra])
         output = capsys.readouterr()
         assert result in (0, 2), output.err
         return result, output.out or output.err
