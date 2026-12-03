@@ -93,6 +93,10 @@ class FakeJira:
                 )
             if rec.method == "PUT":
                 self.issues[key].update((rec.body or {}).get("fields", {}))
+                for operation in (rec.body or {}).get("update", {}).get("labels", []):
+                    label = operation["add"]
+                    if label not in self.issues[key]["labels"]:
+                        self.issues[key]["labels"].append(label)
                 return httpx.Response(204)
             if rec.method == "DELETE":
                 return httpx.Response(204)

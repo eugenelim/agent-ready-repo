@@ -41,10 +41,14 @@ See the [cross-platform survey](../../../jira-agent-delivery-survey.md) and [del
 
 ## Delivery reporting from the same issues
 
-The proposed read-only delivery mode groups stories by value team, delivery team and Epic. Acquisition owns the bounded Jira snapshot and its scope mappings. The report consumes that snapshot offline.
+The read-only delivery mode groups stories by value team, delivery team and epic. The Jira skill exports the bounded story selection. Flow metrics supplies per-issue observations for the same site and window.
 
-A story row carries the site and issue identity, Epic, team membership basis, observation time, delivery status, recorded assistance and evidence available to the reporting audience. Deduplicate across scopes and mark an incomplete acquisition or unknown membership before aggregating. An explicitly approved label edit belongs to the write path above.
+The report joins those files by issue key, reconciles stories by site and immutable issue ID, and renders Markdown and JSON offline. It also accepts a saved story snapshot for replay.
+
+A story row carries the site and issue identity, Epic, team membership basis, observation time, delivery status, recorded assistance and evidence available to the reporting audience. Reject incomplete search pages. Disclose missing or stale membership mappings and withhold comparisons for affected scopes.
+
+Keep shared stories visible under each member team while counting each once in the combined total. An explicitly approved label edit belongs to the write path above.
 
 A launch or successful PR supplies delivery evidence. Only the configured assistance marker or an explicit classification establishes recorded assistance. Show unknowns and sample sizes beside cohort measures.
 
-Keep observed differences separate from independently measured impact. The [reporting intent](../../product/intents/FEAT-0038-jira-ai-assistance-and-delivery-impact.md) defines the fixture and rollout slices.
+Keep observed differences separate from independently measured impact. The [reporting contract](../../specs/jira-ai-assistance-and-delivery-impact/spec.md) binds the expected counts, sample floors and write verification to executable checks.

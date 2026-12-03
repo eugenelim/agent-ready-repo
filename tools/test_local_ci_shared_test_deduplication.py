@@ -1188,11 +1188,12 @@ CONSTRUCTION_TEST_PATH = "tools/test_local_ci_shared_test_deduplication.py"
 # Root/tool batch membership, ordering and composed exclusions are unchanged.
 # The Jira delivery suite adds one command to each recipe. HEAD reproduced both
 # prior digests before adding that command beside the Epic outcome tests.
+# The delivery report adds one pack test invocation to both recipes.
 APPROVED_STANDALONE_PLAN_DIGEST = (
-    "3bd8f706436ee498674af5a9cd38533f283a19d5ea1e9c2096f30af56fb92d73"
+    "c255c8709ea4931a809d21ba618ef5baef7e9f71f109cce0a3e5cacc7c5a30f4"
 )
 APPROVED_COMPOSED_PLAN_DIGEST = (
-    "004722cfb5b08beb66acf09e07e5be1d2e036f7af9f70ecb2ea967eb16b4c180"
+    "32499571cf89318d3b6fb9dce38ff3f0caaaba083b23a235a803fb6f3bbacbcb"
 )
 
 # Approved bytes of every surface this change must leave alone, taken from the

@@ -1,7 +1,8 @@
 # See which Jira stories used AI and what changed in delivery
 
 - **Slug:** `jira-ai-assistance-and-delivery-impact`
-- **Status:** Accepted
+- **Status:** Fulfilled
+- **Fulfilled:** 2026-12-03 — the [implementation contract](../../specs/jira-ai-assistance-and-delivery-impact/spec.md) records the shipped criteria and verification.
 - **Accepted:** 2026-12-03 by the repository owner, following synthetic fixture validation. Live pilot measurements are a separate follow-up.
 - **Level:** feature
 - **Owner:** Atlassian pack maintainer
@@ -10,6 +11,10 @@
 ## Outcome
 
 A delivery lead can select an epic, a team or a value team and see which stories had recorded AI help, what each story delivered, and how observed delivery measures varied. Every total traces to its included stories. A team can tell how much of its work has usable evidence before acting on the comparison.
+
+## Non-goals
+
+Individual productivity scoring, causal attribution and automated ticket closure are outside this feature.
 
 ## Existing capability
 

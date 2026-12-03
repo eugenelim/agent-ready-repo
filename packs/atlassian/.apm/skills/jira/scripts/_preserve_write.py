@@ -529,7 +529,18 @@ def build_write_body(plan: Plan) -> dict[str, Any]:
         for name, f in plan.fields.items()
         if f.disposition != "keep"
     }
-    return values if plan.flavor == FLAVOR_ALIGN else {"fields": values}
+    if plan.flavor == FLAVOR_ALIGN:
+        return values
+    labels = plan.fields.get("labels")
+    if labels and isinstance(labels.current, list) and isinstance(values.get("labels"), list):
+        proposed = values["labels"]
+        if all(isinstance(label, str) for label in [*labels.current, *proposed]):
+            additions = sorted(set(proposed) - set(labels.current))
+            if additions and set(labels.current).issubset(proposed):
+                # Jira applies individual additions on the server, preserving concurrent edits.
+                del values["labels"]
+                return {"fields": values, "update": {"labels": [{"add": x} for x in additions]}}
+    return {"fields": values}
 
 
 @dataclass(frozen=True)
