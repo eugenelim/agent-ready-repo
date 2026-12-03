@@ -1,18 +1,13 @@
 ---
 name: ai-adoption-report
-description: Use this skill to compare flow-metrics JSON outputs and produce a Markdown comparison report -- "how do our flow metrics now compare to pre-AI?", "within Q4 did AI-tagged tickets behave differently from untagged?", "what does Q4 look like across all teams in the program?". Three modes -- baseline (two windows, one scope), cohort (within-window AI vs control), program (roll up many scopes for one window). Read-only -- consumes flow-metrics JSON files, makes no upstream calls, never invokes flow-metrics / jira / jira-align. Writes only the Markdown report and an optional JSON sidecar.
+description: Use to report AI assistance and delivery progress by story, epic, team and value team, compare flow metrics across windows or cohorts, or roll up multiple scopes. Reads local Jira and flow exports and writes Markdown and JSON.
 metadata:
   version: "1.0"
 ---
 
 # Skill: ai-adoption-report
 
-A read-only workflow skill that consumes one or more `flow-metrics`
-JSON outputs and renders a comparison report. It has three modes —
-`baseline`, `cohort`, `program` — all sharing one pairing-and-delta
-engine. The skill is deliberately boring: pair files, subtract numbers,
-render a table. It encodes no judgment about what the deltas mean and
-emits no flags; interpretation belongs to the reader.
+Read local exports to trace delivery by story, compare flow metrics across windows or cohorts, or roll up teams. The report writes Markdown and JSON.
 
 ## Output rendering
 
@@ -41,6 +36,7 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to use
 
+- **`delivery`** — reconcile story progress by epic, team and value team. Show the literal assistance tag, classification source, measured delivery and separately recorded impact. Report both the share of all eligible stories and the share of classified stories.
 - **`baseline`** — compare a single scope across two windows (pre-AI
   vs current). Two `flow-metrics` JSONs in, deltas out.
 - **`cohort`** — surface the within-window AI-cohort vs control split
@@ -75,6 +71,12 @@ Every example below uses the bare `ai-adoption-report` form; substitute
 `python -m ai_adoption_report` if you're invoking from source.
 
 ## Inputs
+
+### delivery mode
+
+Run `ai-adoption-report delivery --input snapshot.json --value-team V --output report.md` for a saved snapshot. For issue acquisition, run a bounded story search through the Jira skill without a result limit. Request the immutable ID, key, status, labels and configured epic, team, assistance, blocker and impact fields. Export per-issue JSONL from flow-metrics for the same site, scope and dates. Supply `--jira-input issues.json --config scope.json --flow-input flow.jsonl` in place of `--input`. Keep all paths inside the working directory.
+
+Record the capture time and the mapping of value teams to teams. Name missing mappings and show shared memberships. Group the result by team and epic. Show open work and blockers outside completed throughput. Field or label conflicts and absent assistance evidence stay unknown. Compare cohorts only where membership is current and denominators are explicit. Report observed associations and cite the source of each business measure.
 
 ### baseline mode
 

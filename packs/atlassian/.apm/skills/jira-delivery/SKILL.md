@@ -41,6 +41,10 @@ Higher-priority instructions, repository and scoped security or privacy rules, t
 <!-- readability:exclude:end -->
 <!-- agentbundle:output-rendering:end -->
 
+## Record assistance on one story
+
+When a session reaches the team's agreed threshold, propose recording the configured assistance label or field for that issue. Check the current value first. If the label is present, report that evidence and finish. Otherwise preview the existing labels plus the one addition through Jira's `plan-update`. Show the issue and digest and apply the approved plan once. The Jira client adds the new label on the server and reads it back. If another edit makes the preview stale, read the issue again before proposing any new write. A session launch or linked pull request alone leaves the assistance state unknown.
+
 ## Create tickets from research and design
 
 Start from the completed desk-research findings and architecture design. Derive a bounded list of independently deliverable slices with an outcome and acceptance evidence in each description. Carry the source references into the plan and only disclose material approved for the Jira project. A cluster groups work for assignment. Keep the assignee's Jira account ID distinct from both the service account and the agent session.

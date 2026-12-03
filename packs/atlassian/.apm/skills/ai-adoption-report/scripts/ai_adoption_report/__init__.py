@@ -118,7 +118,7 @@ FORMAT_CHOICES = ("markdown", "json", "both")
 def _common_parent() -> argparse.ArgumentParser:
     """Parent parser holding the common flags shared by every mode.
 
-    Held as a single parser and re-used across all three subparsers via
+    Held as a single parser and re-used across the subparsers via
     ``parents=[common]`` so each subcommand's ``--help`` lists the common
     flags alongside its mode-specific ones.
     """
@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="ai-adoption-report",
         description=(
             "Consume flow-metrics JSON outputs and produce a comparison "
-            "report in one of three modes: baseline, cohort, program."
+            "report in baseline, cohort, program or delivery mode."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -246,6 +246,19 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    delivery = sub.add_parser(
+        "delivery", parents=[common],
+        help="Report progress and explicit AI assistance by value team, team, and epic.",
+    )
+    source = delivery.add_mutually_exclusive_group(required=True)
+    source.add_argument("--input", help="Issue-backed delivery snapshot JSON.")
+    source.add_argument("--jira-input", help="Complete bounded Jira search JSON export.")
+    delivery.add_argument("--config", help="Scope mapping and configured Jira field JSON.")
+    delivery.add_argument("--flow-input", help="flow-metrics per-issue JSONL for the same window.")
+    delivery.add_argument("--value-team", help="Value team to select from the explicit mapping.")
+    delivery.add_argument("--team", help="Team within the selected value team.")
+    delivery.add_argument("--epic", help="Epic identifier within the selected scope.")
+
     return parser
 
 
@@ -261,6 +274,11 @@ def _path_roles_for_mode(args: argparse.Namespace) -> Iterator[tuple[str, str]]:
         yield ("input", args.input)
     elif args.mode == "program":
         yield ("inputs", args.inputs)
+    elif args.mode == "delivery":
+        for name in ("input", "jira_input", "config", "flow_input"):
+            value = getattr(args, name)
+            if value:
+                yield (name.replace("_", "-"), value)
     else:
         # Defensive: build_parser() restricts args.mode to one of the
         # three above. Any other value means a subparser was added without
@@ -387,10 +405,18 @@ def _run_program(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _run_delivery(args: argparse.Namespace) -> int:
+    """Dispatch issue-backed delivery reporting."""
+    from .delivery import run_delivery
+
+    return run_delivery(args)
+
+
 _DISPATCH = {
     "baseline": _run_baseline,
     "cohort": _run_cohort,
     "program": _run_program,
+    "delivery": _run_delivery,
 }
 
 

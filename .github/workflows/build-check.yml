@@ -1829,6 +1829,7 @@ jobs:
               python -m pytest packs/atlassian/tests/skills/flow-metrics/ -q
               python -m pytest packs/atlassian/tests/skills/jira-epic-outcome-view/ -q
               python -m pytest packs/atlassian/tests/skills/jira-delivery/ -q
+              python -m pytest packs/atlassian/tests/skills/ai-adoption-report/ -q
               # The write-back guard suites: the preserve-first write, its client and CLI
               # refusals, the Jira Align parity, and the skill text. Wire them explicitly or
               # the client-side write-back contract never gates. The cookie-path refusal

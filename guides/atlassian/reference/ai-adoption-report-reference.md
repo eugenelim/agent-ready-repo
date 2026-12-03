@@ -66,6 +66,35 @@ Do not retroactively label stories en masse — that introduces noise. Let unlab
 
 One sprint of consistent labeling produces a small, potentially noisy cohort. Two to three sprints produces enough stories for reliable percentile metrics. If the cohort has fewer than ten stories in a window, the cycle time p50/p75/p90 figures will be unreliable. Continue collecting before drawing conclusions; the report will flag a small cohort.
 
+## Delivery mode inputs
+
+Run the report from the directory holding the exports. Use the same Jira site, bounded story selection and dates for both exports. The Jira skill's JSON search must finish all pages. The flow-metrics skill's `--per-issue --output flow.jsonl` writes one measurement row per issue. The delivery command joins those rows by issue key and counts stories by site and immutable issue ID.
+
+The following synthetic configuration uses team identifiers A and B. Substitute the site's field identifiers and the values its teams record. Set `jira_export_complete` only after the untruncated search succeeds. Set `flow_window` from the measurement run. Record the time the issue fields were captured and the basis for team membership.
+
+```json
+{
+  "site": "tracker.example.test",
+  "window": ["2026-01-01", "2026-01-31"],
+  "flow_window": ["2026-01-01", "2026-01-31"],
+  "snapshot_at": "2026-01-31T23:59:59Z",
+  "value_team": "V",
+  "value_teams": {"V": ["A", "B"]},
+  "teams_with_current_mapping": ["A", "B"],
+  "membership_basis": "January team roster",
+  "fields": {"team": "customfield_1", "epic": "parent", "assistance": "customfield_2"},
+  "assistance_label": "ai-assisted",
+  "explicit_unassisted_field": "reviewed-none",
+  "jira_export_complete": true
+}
+```
+
+```bash
+ai-adoption-report delivery --jira-input jira.json --config config.json --flow-input flow.jsonl --value-team V --output report.md
+```
+
+Select a team with `--team A` or an epic with `--epic TEST-10`. To replay a saved story snapshot, use `--input snapshot.json` in place of the export and config flags. A missing flow measurement leaves delivery in the window unknown. Optional blocker and impact field mappings expose recorded evidence. A business impact observation needs a measure, baseline, later reading, unit and source.
+
 ## Measure at team level
 
 ### Option A — Within-window cohort split (recommended for ongoing tracking)

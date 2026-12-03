@@ -1682,6 +1682,11 @@ SUITE_DISPOSITION: dict[str, tuple[str, ...]] = {
             "build-check.yml / gate-catalogue-tests / dispatch catalogue-test "
             "shard"
         ),
+    'packs/atlassian/tests/skills/ai-adoption-report/':
+        PR_GATED(
+            "build-check.yml / gate-catalogue-tests / dispatch catalogue-test "
+            "shard"
+        ),
     'packs/atlassian/tests/skills/jira-brief-intake/':
         NO_PR_GATE(
             "Pack skill suite. `make test` runs it in the atlassian batch; no workflow names it, "

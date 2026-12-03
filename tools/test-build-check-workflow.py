@@ -537,6 +537,7 @@ PINNED_DISPATCH_BODY = (
     "python -m pytest packs/atlassian/tests/skills/flow-metrics/ -q",
     "python -m pytest packs/atlassian/tests/skills/jira-epic-outcome-view/ -q",
     "python -m pytest packs/atlassian/tests/skills/jira-delivery/ -q",
+    "python -m pytest packs/atlassian/tests/skills/ai-adoption-report/ -q",
     "python -c \"import credbroker, httpx\"",
     "python -m pytest packs/atlassian/tests/skills/jira/test_preserve_write.py packs/atlassian/tests/skills/jira/test_preserve_write_client.py packs/atlassian/tests/skills/jira/test_preserve_write_cli.py -q",
     "python -m pytest packs/atlassian/tests/skills/jira-align/test_align_preserve_client.py packs/atlassian/tests/skills/jira-align/test_align_preserve_cli.py packs/atlassian/tests/skills/jira-align/test_preserve_write_parity.py -q",

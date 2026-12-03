@@ -1247,3 +1247,19 @@ def test_cluster_ticket_uncertain_create_cannot_post_again(
     assert code == 0
     assert json.loads(out)["issue_id"] == "12345"
     assert requests.count(("POST", "/rest/api/3/issue")) == 1
+
+
+def test_assistance_label_survives_concurrent_edit_and_replay(server: Cli) -> None:
+    """A human adds another label between the guarded reread and Jira's PUT."""
+    path, digest = server.plan("--field", 'labels=["a","ai-assisted"]',
+                               "--disposition", "labels=replace")
+    server.fake.on_write = lambda _: server.fake.issues[KEY]["labels"].append("human")
+    command = ("update-issue", KEY, "--plan", str(path), "--approved-digest", digest)
+    rc, _, err = server(*command)
+    assert rc == 0, err
+    assert server.fake.issues[KEY]["labels"] == ["a", "human", "ai-assisted"]
+    assert server.fake.writes[0].body == {
+        "fields": {}, "update": {"labels": [{"add": "ai-assisted"}]}
+    }
+    assert server(*command)[0] == 10
+    assert len(server.fake.writes) == 1

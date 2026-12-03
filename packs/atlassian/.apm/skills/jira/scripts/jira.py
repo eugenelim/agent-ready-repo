@@ -945,7 +945,10 @@ async def _cmd_update_issue(
     names = list(plan.fields)
     current = await _read_fields(client, args.issue_key, names)
     write = pw.prepare_write(verified, current, allow_lossy=args.allow_lossy)
-    written = write.body["fields"]
+    written = dict(write.body["fields"])
+    label_additions = [op["add"] for op in write.body.get("update", {}).get("labels", [])]
+    if label_additions:
+        written["labels"] = plan.fields["labels"].proposed
     record = pw.build_prior_record(
         identifier=plan.target,
         plan_digest=plan.digest,
@@ -976,7 +979,12 @@ async def _cmd_update_issue(
         observed = await _read_fields(client, args.issue_key, list(written))
     except JiraError as exc:
         raise JiraError("readback unavailable after write. Inspect Jira before retrying") from exc
-    if any(not _matches_written_field(n, v, observed[n]) for n, v in written.items()):
+    verified_fields = all(
+        (isinstance(observed[n], list) and all(label in observed[n] for label in label_additions))
+        if n == "labels" and label_additions else _matches_written_field(n, v, observed[n])
+        for n, v in written.items()
+    )
+    if not verified_fields:
         raise JiraError("fields differ on readback after write. Inspect Jira before retrying")
     print(f"ok: updated {args.issue_key} (verified by readback)", file=sys.stderr)
     return EXIT_OK

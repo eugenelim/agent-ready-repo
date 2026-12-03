@@ -11,6 +11,10 @@
 
 A delivery lead can select an epic, a team or a value team and see which stories had recorded AI help, what each story delivered, and how observed delivery measures varied. Every total traces to its included stories. A team can tell how much of its work has usable evidence before acting on the comparison.
 
+## Non-goals
+
+Individual productivity scoring, causal attribution and automated ticket closure are outside this feature.
+
 ## Existing capability
 
 [Flow metrics](../../../packs/atlassian/.apm/skills/flow-metrics/SKILL.md) reads Jira history, supports project and team filters, extra JQL, Jira Align program and portfolio scope, and per-issue cohort flags. [AI adoption report](../../../packs/atlassian/.apm/skills/ai-adoption-report/SKILL.md) compares two windows, compares a cohort with its complement in one window, or rolls up scope snapshots. Its existing [labeling convention](../../../guides/atlassian/reference/ai-adoption-report-reference.md) uses the unlabeled population for comparison. That population can include unrecorded assistance.
