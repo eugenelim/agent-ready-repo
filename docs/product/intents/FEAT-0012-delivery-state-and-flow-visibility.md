@@ -437,32 +437,10 @@ From the parent's de-risk and its second round, 2026-09-23 —
 
 ## Decomposition
 
-Decomposed 2026-09-23 into a **delivery brief** —
-[where work stands means the same thing whatever tracker you run](../briefs/delivery-state-and-flow-visibility.md).
-It carries a candidate cut of two slices; nothing is confirmed and no spec
-exists. The brief owns slice membership.
+The [delivery-state and flow brief](../briefs/delivery-state-and-flow-visibility.md) owns the two slices. Current state and blockers are useful with zero completions. The distribution slice follows once the counting unit, window and minimum sample are known. Both slices compare provider fixtures against the same definitions.
 
-### Why the cut goes this way
-
-- **The spike moved the line.** Dispositioning the thin-sample question
-  exposed that this feature has two halves with different sample requirements:
-  reads of current state need none, and distributional claims need a determined
-  minimum. That is a shippability boundary, so the cut follows it.
-- **Not one spec per delivery system, unlike the sibling.** FEAT-0011 can cut
-  that way safely because each of its slices renders the same canonical tree.
-  This feature's outcome is that an observation *means* the same thing
-  everywhere, so a per-system cut would invite each spec to define its own
-  meaning — the failure the feature exists to prevent. Systems are variants
-  inside both slices, with the first implemented setting the vocabulary.
-- **Observation ships before distribution** because it is useful at zero
-  completed items and produces the vocabulary the second slice needs.
-- **One question deliberately left open:** whether the cross-system vocabulary
-  binds beyond this feature and therefore belongs in a decision record. It has
-  the shape of the floor question that became ADR-0127. The brief records it.
+For Jira, reuse the issue timelines and per-issue rows in [flow-metrics](../../../packs/atlassian/.apm/skills/flow-metrics/SKILL.md). The [AI-assistance reporting intent](FEAT-0038-jira-ai-assistance-and-delivery-impact.md) owns selection and grouping for epic, team and value team. A story used in two views must have the same cycle time in each.
 
 ## Readiness
 
-- **Route:** the Ready brief `delivery-state-and-flow-visibility`. Run `delivery-state-observation` then `flow-distribution-sample-honest`, both Draft, neither approved. It does not depend on the working-view specs, so the two chains can run in parallel.
-- **Verified 2026-11-05:** both specs use recorded provider fixtures only. No path they cite is missing.
-- **Open check before approval:** the atlassian skills `flow-metrics` and `jira-team-status` already compute part of this. The specs must name what they reuse.
-- **Decision to take after slice 1:** whether the cross-system vocabulary becomes an ADR. Default: yes, because `FEAT-0013` reads it.
+Start with the brief's current-state slice. Prove a blocker remains visible on an empty completion window. Then check the distribution slice against the same sample thresholds across providers.

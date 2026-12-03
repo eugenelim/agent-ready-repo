@@ -10,7 +10,7 @@ A tracker can feed and signal `ferryman` without ever deciding for it. It rests 
 
 **Author(s):** Repository owner (draft)
 **Status:** Draft
-**Last updated:** 2026-11-07
+**Last updated:** 2026-12-03
 **Reviewers:** Repository owner, security reviewer
 
 **Baseline — current architecture:** `work-intake` § 7 refresh and write-back (`packs/core/.apm/skills/work-intake/SKILL.md`), [ADR-0077](../../adr/0077-feature-projection-and-tracker-authority.md), the `tracker-refresh-writeback` spec, and the tracker packs `packs/github`, `packs/linear`, `packs/atlassian`.
@@ -105,6 +105,8 @@ A human `status/*` label changes nothing: `ferryman` reports `mirror-drift` and 
 The ticket lifecycle follows the label table: Candidate, Shaping, BriefDraft, SpecReview, AwaitingApproval, InDelivery, Shipped. `changes-requested` returns AwaitingApproval to SpecReview, and `hold` or abandon returns Shaping to Candidate.
 
 Milestones map to briefs. The `github-brief-intake` skill reads a milestone and its issues, so a milestone is a brief's source and its issues are candidate slices.[^4] `ferryman` edits no milestone in v1.
+
+The [Jira Software adapter design](06b-jira-session-delivery.md) applies this seam to selected ticket edits, foreground session admission, progress updates and delivery reporting.
 
 ### Backlog bring-over and direction
 

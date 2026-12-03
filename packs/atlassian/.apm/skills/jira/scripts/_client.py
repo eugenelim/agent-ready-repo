@@ -27,6 +27,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import shlex
 import socket
@@ -1164,6 +1165,26 @@ class JiraClient:
             guarded_write=guarded_write,
         )
         return self._json(resp) if resp.content else {}
+
+    async def add_verified_comment(
+        self, issue_key: str, body_text: str, *, guarded_write: RemoteActionReceipt
+    ) -> None:
+        """Send a guarded milestone once and verify the exact issue comment by ID."""
+
+        created = await self.add_comment(issue_key, body_text, guarded_write=guarded_write)
+        comment_id = created.get("id") if isinstance(created, dict) else None
+        if not isinstance(comment_id, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", comment_id):
+            raise JiraError("comment ID unavailable for readback")
+        path = f"{self._api}/issue/{issue_key}/comment/{comment_id}"
+        response = await self._request("GET", path)
+        observed = self._json(response)
+        expected = _adf_paragraph(body_text) if self._flavor == FLAVOR_CLOUD else body_text
+        if (
+            not isinstance(observed, dict)
+            or observed.get("id") != comment_id
+            or observed.get("body") != expected
+        ):
+            raise JiraError("comment readback did not match")
 
     async def add_attachment(self, issue_key: str, file_path: Path) -> list[dict]:
         """POST /issue/{key}/attachments. Requires the

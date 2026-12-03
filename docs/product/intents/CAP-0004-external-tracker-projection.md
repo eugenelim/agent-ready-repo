@@ -553,10 +553,13 @@ later reader does not infer the gate was met when it was not.
   dependencies already order the three, which is `intent decompose`'s own reason
   to skip the optional ranking step.
 
-## Readiness
+## Jira delivery ownership
 
-- Open children on 2026-11-05: `FEAT-0011`, `FEAT-0012`, `FEAT-0013` (each Ready brief, specs Draft). `FEAT-0014` is Fulfilled. PR 1689 (`workspace.toml` deleted) changes none of them: their specs never cited the registry.
-- Two parentless Draft intents, `tracker-refresh-trusted-authority-inputs` and `tracker-writeback-result-contracts`, are about tracker write-back. Moving them under this capability is listed for the cluster that owns them.
+The [working view](FEAT-0011-intent-backed-working-view.md) owns creating or linking Jira work to canonical intent. [Ticket-to-session delivery](FEAT-0037-jira-ticket-session-delivery.md) owns the operator handoff on an existing ticket. [Delivery flow](FEAT-0012-delivery-state-and-flow-visibility.md) and [strategic review](FEAT-0013-timeline-and-strategic-progress-review.md) consume observations. The [tracker-native Epic view](FEAT-0014-tracker-native-value-before-adoption.md) remains the read-only entry point.
+
+The [story-level AI delivery report](FEAT-0038-jira-ai-assistance-and-delivery-impact.md) groups stories by Epic and team within a value team.
+
+Two children supply write guarantees across these jobs. [Trusted authority inputs](tracker-refresh-trusted-authority-inputs.md) governs which effects may proceed. [Write-back results](tracker-writeback-result-contracts.md) governs how an attempted effect is identified and reported.
 
 ## Source
 

@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 _SKILL_ROOT = Path(__file__).resolve().parents[3] / ".apm/skills/jira"
@@ -254,7 +255,7 @@ def _write_flow(cli: Cli, capsys: Any, *extra: str) -> tuple[Path, str, tuple[in
 def test_update_issue_sends_one_put_after_saving_the_prior_values(either, capsys):
     _, digest, (rc, out, err) = _write_flow(either, capsys)
     assert rc == 0, err
-    assert [r.method for r in either.fake.requests] == ["GET", "PUT"]
+    assert [r.method for r in either.fake.requests] == ["GET", "PUT", "GET"]
     put = either.fake.writes[0]
     assert put.body == {"fields": {"summary": "new summary"}}                   # AC9, AC10
     assert put.url == f"{BASE}{either.fake.api}/issue/{KEY}"
@@ -432,6 +433,50 @@ def test_a_state_root_open_to_group_or_other_refuses_plan_update(server, tracker
     root.chmod(0o750)
     rc, _, _ = server("plan-update", KEY, "--field", "summary=x", "--disposition", "summary=replace")
     assert rc == 10 and list(root.rglob("*.json")) == []                         # AC18
+
+
+@pytest.mark.parametrize(("name", "selector", "value"), [
+    ("assignee", "accountId", "user-id"),
+    ("priority", "id", "3"),
+])
+def test_reference_field_readback_matches_the_approved_identity(
+    server: Cli, name: str, selector: str, value: str
+) -> None:
+    """Jira adds display metadata to selected users and priorities in GET responses."""
+
+    path, digest = server.plan("--field", f"{name}=" + json.dumps({selector: value}))
+
+    def readback(rec: Any) -> httpx.Response | None:
+        if rec.method == "GET" and server.fake.writes:
+            fields = {name: {selector: value, "displayName": "Expanded reference"}}
+            return httpx.Response(200, json={"key": KEY, "fields": fields})
+        return None
+
+    server.fake.override = readback
+    rc, _, err = server("update-issue", KEY, "--plan", str(path), "--approved-digest", digest)
+    assert rc == 0, err
+    assert not jira._matches_written_field(name, {selector: value}, {selector: "other"})
+
+
+def test_set_field_readback_accepts_only_the_same_members() -> None:
+    """Jira may reorder labels and enrich version records returned from a GET."""
+
+    assert jira._matches_written_field("labels", ["b", "a"], ["a", "b"])
+    expected = [{"id": "2"}, {"id": "1"}]
+    observed = [{"id": "1", "name": "One"}, {"id": "2", "name": "Two"}]
+    assert jira._matches_written_field("fixVersions", expected, observed)
+    assert not jira._matches_written_field("fixVersions", expected, observed[:1])
+
+
+def test_acknowledged_edit_requires_matching_readback(server: Cli) -> None:
+    """A successful HTTP write without the intended change never reports completion."""
+
+    path, digest = _approve(server)
+    server.fake.override = lambda rec: httpx.Response(204) if rec.method == "PUT" else None
+    rc, _, err = server("update-issue", KEY, "--plan", str(path), "--approved-digest", digest)
+    assert rc == jira.EXIT_ERROR
+    assert "fields differ on readback" in err
+    assert len(server.fake.writes) == 1
 
 
 def test_a_failed_remote_write_keeps_the_record_and_points_to_it(server):

@@ -211,6 +211,7 @@ Read in order. Pages link forward where an owner sits later, and each concern ha
 | 5 | [05 supervisors and gates](05-supervisors-and-gates.md) | procedure | architecture change | durable run state |
 | 5b | [05b approval integrity](05b-approval-integrity-and-trusted-configuration.md) | authority | architecture change | security, durable run state |
 | 6 | [06 tracker integration](06-tracker-integration-and-authority.md) | external authority | architecture change | tool authorization, security, cost |
+| 6b | [Jira ticket sessions and reporting](06b-jira-session-delivery.md) | foreground Jira workflow | architecture change | launch ownership, recovery, reporting scope |
 | 7 | [07 host and UI seam](07-host-and-ui-seam.md) | observation | subsystem | operability, maintainability |
 | 8 | [08 worktree and concurrency](08-worktree-and-concurrency.md) | concurrency | architecture change | reliability, data integrity |
 | 9 | [09 ticket-to-spec flow](09-flow-ticket-to-merged-spec.md) | end to end | architecture change, runtime only | reliability |

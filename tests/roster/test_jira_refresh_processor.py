@@ -7,6 +7,7 @@ import importlib.util
 import json
 import re
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -154,6 +155,7 @@ contract_version = "source-authority.v1"
 mode = "tracker-origin"
 source_ref = "jira://issue/PROJ-1"
 source_revision = "JIRA-1@7"
+tracker_profile = {id = "jira-default", version = "1.0"}
 
 [owned_fields]
 Outcome = "local"
@@ -698,3 +700,272 @@ def test_jira_profile_is_in_the_integrated_routing_matrix() -> None:
         )
     )
     assert any(case.get("profile_id") == "jira-default" for case in matrix["cases"])
+
+
+@pytest.mark.parametrize("lost_response", [False, True])
+def test_delivery_comment_replay_preserves_the_original_effect(
+    processor, refresh, tmp_path: Path, lost_response: bool
+) -> None:
+    """A repeated milestone cannot POST again after success or uncertain readback."""
+
+    class MilestoneClient(FakeJiraClient):
+        async def add_verified_comment(self, *args: object, **kwargs: object) -> None:
+            """Model either verified readback or a reply lost after posting."""
+            self.calls.append(("add_verified_comment", args, kwargs))
+            if lost_response:
+                raise RuntimeError("readback unavailable")
+
+    store = _receipt_store(refresh, tmp_path)
+    target = "PROJ-1"
+    payload = {"issue_key": target, "body": "Review ready."}
+    client = MilestoneClient()
+    args = {
+        "client": client, "action": "comment", "target": target, "payload": payload,
+        "verify_comment": True,
+        "confirmation": _confirmation(refresh, action="comment", target=target, payload=payload),
+        "policy": _policy(refresh), "receipt_store": store,
+        "artifact_path": store.artifact_path, "source_revision": "JIRA-1@7",
+        "destination": "https://tracker.example.test", "refresh_runtime": refresh,
+        "destination_resolver": _safe_destination_resolver,
+        "now": datetime(2026, 8, 17, 12, 0, tzinfo=UTC),
+    }
+    first = asyncio.run(processor.write_back(**args))
+    assert first.code == ("remote_effect_unknown" if lost_response else "succeeded")
+    assert first.receipt.status == ("pending" if lost_response else "succeeded")
+    args["receipt_store"] = refresh.RemoteReceiptStore.open(
+        repository_root=store.repository_root, artifact_path=store.artifact_path,
+        expected_artifact_digest=store.artifact_digest, expected_policy_digest=store.policy_digest,
+    )
+    assert asyncio.run(processor.write_back(**args)).code == "confirmation_reused"
+    assert len(client.calls) == 1
+
+    # A later source refresh and fresh confirmation must still see the original milestone.
+    artifact = store.repository_root / store.artifact_path
+    artifact.write_text(artifact.read_text().replace('source_revision = "JIRA-1@7"',
+                                                      'source_revision = "JIRA-1@8"'))
+    args["receipt_store"] = refresh.RemoteReceiptStore.open(
+        repository_root=store.repository_root, artifact_path=store.artifact_path,
+        expected_artifact_digest=refresh.digest_bytes(artifact.read_bytes()),
+        expected_policy_digest=store.policy_digest,
+    )
+    confirmation = args["confirmation"]
+    args["source_revision"] = "JIRA-1@8"
+    args["confirmation"] = replace(
+        confirmation, confirmation_id="confirm-again",
+        binding=replace(confirmation.binding, source_revision="JIRA-1@8"),
+    )
+    result = asyncio.run(processor.write_back(**args))
+    assert result.code == ("remote_effect_unknown" if lost_response else "milestone_already_recorded")
+    assert len(client.calls) == 1
+
+
+@pytest.mark.parametrize(("original", "replacement"), [
+    ("jira://issue/PROJ-1", "jira://issue/PROJ-2"),
+    ('id = "jira-default"', 'id = "other-profile"'),
+    ('source_revision = "JIRA-1@7"', 'source_revision = "JIRA-1@8"'),
+])
+def test_delivery_mirror_requires_the_exact_durable_jira_source(
+    processor, refresh, tmp_path: Path, original: str, replacement: str
+) -> None:
+    """A valid confirmation for a different issue, profile or revision sends nothing."""
+
+    store = _receipt_store(refresh, tmp_path)
+    artifact = store.repository_root / store.artifact_path
+    artifact.write_text(artifact.read_text().replace(original, replacement))
+    store = refresh.RemoteReceiptStore.open(
+        repository_root=store.repository_root, artifact_path=store.artifact_path,
+        expected_artifact_digest=refresh.digest_bytes(artifact.read_bytes()),
+        expected_policy_digest=store.policy_digest,
+    )
+    client = FakeJiraClient()
+    target = "PROJ-1"
+    payload = {"issue_key": target, "body": "Review ready."}
+    result = asyncio.run(processor.write_back(
+        client=client, action="comment", target=target, payload=payload, verify_comment=True,
+        confirmation=_confirmation(refresh, action="comment", target=target, payload=payload),
+        policy=_policy(refresh), receipt_store=store, artifact_path=store.artifact_path,
+        source_revision="JIRA-1@7", destination="https://tracker.example.test",
+        refresh_runtime=refresh, destination_resolver=_safe_destination_resolver,
+        now=datetime(2026, 8, 17, 12, 0, tzinfo=UTC),
+    ))
+    assert result.code == "milestone_source_mismatch"
+    assert store.confirmation_ids() == set()
+    assert not client.calls
+
+
+def test_ticket_to_session_delivery_contract(
+    processor, refresh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """Drive a verified edit, interrupted host launch, milestone and dependent release."""
+    import os
+    import subprocess
+    from types import ModuleType
+    from uuid import uuid4
+
+    import httpx
+
+    if os.name != "posix":
+        pytest.skip("foreground launch requires POSIX claim storage")
+
+    skills = PROCESSOR.parents[2]
+    scripts = skills / "jira/scripts"
+    package = ModuleType("roster_delivery_jira")
+    package.__path__ = [str(scripts)]
+    monkeypatch.setitem(sys.modules, package.__name__, package)
+    jira = _load(scripts / "jira.py", f"{package.__name__}.jira")
+    client_module = sys.modules[f"{package.__name__}._client"]
+    launch = _load(skills / "jira-delivery/scripts/launch.py", "roster_delivery_launch")
+    release = _load(skills / "jira-delivery/scripts/frontier.py", "roster_delivery_frontier")
+    store = _receipt_store(refresh, tmp_path)
+    repo = store.repository_root
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=10)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    origin = "https://tracker.example.test"
+    target = "PROJ-1"
+    fields = {"summary": "Original title", "description": "Keep the human notes."}
+    comments: dict[str, str] = {}
+    methods = []
+
+    def route(request: httpx.Request) -> httpx.Response:
+        """Model one ticket and its comments without network access."""
+        assert request.url.host == "tracker.example.test"
+        path = request.url.path
+        methods.append(request.method)
+        if path == "/rest/api/2/issue/PROJ-1":
+            if request.method == "PUT":
+                fields.update(json.loads(request.content)["fields"])
+                return httpx.Response(204)
+            assert request.method == "GET"
+            return httpx.Response(200, json={"id": "101", "key": target, "fields": fields})
+        if path.endswith("/comment") and request.method == "POST":
+            identifier = str(len(comments) + 1)
+            comments[identifier] = json.loads(request.content)["body"]
+            return httpx.Response(201, json={"id": identifier})
+        assert path.endswith("/comment/1") and request.method == "GET"
+        return httpx.Response(200, json={"id": "1", "body": comments["1"]})
+
+    credentials = client_module.Credentials(base_url=origin, token="fixture", flavor="server", email=None)
+    http_client = httpx.AsyncClient
+    transport = httpx.MockTransport(route)
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: http_client(**(kw | {"transport": transport}))
+    )
+    monkeypatch.setattr(jira, "_select_auth_path", lambda: ("token", None))
+    monkeypatch.setattr(jira, "load_credentials", lambda: credentials)
+    assert (
+        jira.main([
+            "plan-update",
+            target,
+            "--field",
+            "summary=Ready for review",
+            "--disposition",
+            "summary=replace",
+        ])
+        == 0
+    )
+    preview = capsys.readouterr().out
+    plan = re.search(r"^plan_file: (.+)$", preview, re.M)
+    digest = re.search(r"^digest: ([0-9a-f]{64})$", preview, re.M)
+    assert plan and digest
+    assert (
+        jira.main(["update-issue", target, "--plan", plan[1], "--approved-digest", digest[1]]) == 0
+    )
+    assert methods == ["GET", "GET", "PUT", "GET"]
+    assert fields == {"summary": "Ready for review", "description": "Keep the human notes."}
+
+    request_id = str(uuid4())
+    binding = {
+        "request": request_id,
+        "site": "tracker.example.test",
+        "issue_id": "101",
+        "revision": "JIRA-1@7",
+        "host": "fixture-host",
+        "repository": repo,
+        "workspace": repo,
+        "admitted": True,
+        "writer_available": True,
+    }
+    assert launch.prepare(**(binding | {"admitted": False}))["action"] == "manual"
+    assert launch.prepare(**binding)["action"] == "dispatch"
+    # The host starts the worker, but the reply is lost before a local acknowledgment.
+    sessions = {request_id: "session-1"}
+    assert launch.prepare(**binding)["action"] == "lookup"
+    session = sessions[request_id]
+    assert launch.observe("acknowledge", request_id, repo, session)["action"] == "acknowledged"
+    assert launch.prepare(**binding)["session"] == session
+
+    policy = client_module.IntakeRequestPolicy.from_profile(
+        skills / "jira-brief-intake/references/intake-profile.json",
+        origin,
+        resolver=lambda *_a, **_kw: [(None, None, None, None, ("93.184.216.34", 443))],
+    )
+    payload = {"issue_key": target, "body": f"{session} is ready for review."}
+
+    async def mirror() -> object:
+        """Call the actual destination-bound Jira client through the receipt processor."""
+        async with jira.JiraClient(credentials, intake_policy=policy) as client:
+            return await processor.write_back(
+                client=client,
+                action="comment",
+                target=target,
+                payload=payload,
+                verify_comment=True,
+                receipt_store=store,
+                artifact_path=store.artifact_path,
+                confirmation=_confirmation(
+                    refresh, action="comment", target=target, payload=payload
+                ),
+                policy=_policy(refresh),
+                source_revision=binding["revision"],
+                destination=origin,
+                refresh_runtime=refresh,
+                destination_resolver=_safe_destination_resolver,
+                now=datetime(2026, 8, 17, 12, 0, tzinfo=UTC),
+            )
+
+    assert asyncio.run(mirror()).code == "succeeded"
+    assert asyncio.run(mirror()).code == "confirmation_reused"
+    assert list(comments.values()) == [payload["body"]]
+    assert methods[-2:] == ["POST", "GET"]
+    assert launch.observe("finish", request_id, repo, session)["action"] == "finished"
+    foundation = {
+        "id": "101",
+        "revision": "commit-1",
+        "owner": None,
+        "hold": False,
+        "accepted_revision": None,
+        "proof": None,
+        "depends_on": [],
+    }
+    dependent = foundation | {"id": "102", "depends_on": ["101"]}
+    independent = foundation | {"id": "103"}
+    assert [r["state"] for r in release.frontier([foundation, dependent, independent])] == [
+        "ready",
+        "blocked",
+        "ready",
+    ]
+    foundation.update(accepted_revision="commit-1", proof="review-1")
+    assert release.frontier([foundation, dependent])[1]["state"] == "ready"
+    assert release.frontier([foundation | {"hold": True}, dependent])[1]["state"] == "blocked"
+
+
+def test_foreground_delivery_without_posix_locking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """An unsupported host receives a manual handoff instead of a dispatch permit."""
+    script = PROCESSOR.parents[2] / "jira-delivery/scripts/launch.py"
+    launch = _load(script, "roster_delivery_nonposix_launch")
+    monkeypatch.setattr(launch, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(launch, "_worktree", lambda _root: (tmp_path, tmp_path))
+    rc = launch.main([
+        "prepare", "--request", "a97ba869-3962-42d4-b414-6e6324c58b82",
+        "--site", "tracker.example.test", "--issue-id", "101", "--revision", "r1",
+        "--host", "fixture-host", "--repository", str(tmp_path), "--workspace", str(tmp_path),
+        "--admitted", "--writer-available",
+    ])
+    out = capsys.readouterr()
+    assert rc == 1 and not out.out
+    refusal = json.loads(out.err)
+    assert refusal["action"] == "refused" and "manual handoff" in refusal["reason"]

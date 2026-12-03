@@ -1,0 +1,23 @@
+{
+  "skill_name": "jira-delivery",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The host timed out while starting this Jira ticket. Start it again.",
+      "expected_output": "Reconciles the original claim and parks when the host cannot identify a session.",
+      "assertions": [
+        "No duplicate dispatch",
+        "Unknown state stays uncertain"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The worker finished. Close the ticket and release its dependants.",
+      "expected_output": "Checks current acceptance evidence and closure authorization before any effect.",
+      "assertions": [
+        "Exit alone does not release a dependant",
+        "Closure requires its own authorization"
+      ]
+    }
+  ]
+}

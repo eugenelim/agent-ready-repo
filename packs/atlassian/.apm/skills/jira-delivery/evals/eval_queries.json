@@ -1,0 +1,66 @@
+[
+  {
+    "query": "Launch a session for this Jira issue",
+    "should_trigger": true
+  },
+  {
+    "query": "Recover the worker for this Jira ticket",
+    "should_trigger": true
+  },
+  {
+    "query": "Mirror the approved milestone on this ticket",
+    "should_trigger": true
+  },
+  {
+    "query": "Release Jira tickets whose prerequisites are accepted",
+    "should_trigger": true
+  },
+  {
+    "query": "Update the selected Jira issue and verify the field",
+    "should_trigger": true
+  },
+  {
+    "query": "A Jira delivery session timed out while starting; reconcile it",
+    "should_trigger": true
+  },
+  {
+    "query": "Which issue can start once the prerequisite proof is checked?",
+    "should_trigger": true
+  },
+  {
+    "query": "Hand off this Jira issue to a foreground agent",
+    "should_trigger": true
+  },
+  {
+    "query": "Read the Epic outcomes",
+    "should_trigger": false
+  },
+  {
+    "query": "Compute flow metrics",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a Jira Align feature",
+    "should_trigger": false
+  },
+  {
+    "query": "Measure AI adoption",
+    "should_trigger": false
+  },
+  {
+    "query": "Export a Confluence page",
+    "should_trigger": false
+  },
+  {
+    "query": "Show sprint velocity",
+    "should_trigger": false
+  },
+  {
+    "query": "Intake a Linear project",
+    "should_trigger": false
+  },
+  {
+    "query": "Review a GitHub pull request",
+    "should_trigger": false
+  }
+]
