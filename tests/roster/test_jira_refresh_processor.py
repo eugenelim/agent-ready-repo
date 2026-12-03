@@ -8,7 +8,7 @@ import json
 import re
 import sys
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1183,3 +1183,36 @@ def test_bounded_create_requires_capability_and_consumes_one_grant(refresh, tmp_
     with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
         dispatch()
     assert seen == [("PROJ", payload)]
+
+
+def test_create_unknown_effect_retains_reservation(refresh, tmp_path):
+    """A fresh approval cannot repeat a dispatch whose reply was lost."""
+    store = _receipt_store(refresh, tmp_path)
+    calls = []
+
+    async def lose_reply(target, payload, receipt):
+        calls.append(target)
+        raise TimeoutError("synthetic transport timeout")
+
+    registry = refresh.RefreshProcessorRegistry()
+    registry.register(refresh.ProcessorRegistration(
+        "test", "jira-default", "1.0", frozenset({"create"}), create=lose_reply,
+    ))
+    payload = {"fields": {"summary": "Verify receipt recovery"}}
+    approval = _confirmation(refresh, action="create", target="PROJ", payload=payload)
+
+    def dispatch(grant, now):
+        return asyncio.run(refresh.dispatch_remote_create(
+            registry, grant.binding, payload, grant, _policy(refresh), store, now,
+        ))
+
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_stale"):
+        dispatch(approval, approval.confirmed_at + timedelta(minutes=6))
+    assert calls == []
+    with pytest.raises(refresh.RefreshRefusal, match="remote_effect_unknown"):
+        dispatch(approval, approval.confirmed_at)
+    assert approval.confirmation_id in store.confirmation_ids()
+    second = replace(approval, confirmation_id="second-create")
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
+        dispatch(second, second.confirmed_at)
+    assert calls == ["PROJ"]

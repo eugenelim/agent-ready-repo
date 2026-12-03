@@ -16,6 +16,6 @@
     "system": ["git", "python3"]
   },
   "input": {"arguments": "A completed research and design handoff with cluster owners, one selected Jira Software issue or bounded backlog, the trusted site, and an explicitly selected repository and session host when launching."},
-  "output": {"artifacts": ["Verified edit result, local launch receipt or manual handoff, authorized milestone result, or per-issue dependency readiness."]},
+  "output": {"artifacts": ["Feature coordinator handoff, projection preview or verified issue mapping, verified edit result, local launch receipt or manual handoff, authorized milestone result, or per-issue dependency readiness."]},
   "targets": {"default": {"file": "SKILL.md"}}
 }

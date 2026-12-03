@@ -163,7 +163,10 @@ def test_unreserved_remote_claim_and_collision_refused(
     board = Board()
     row = module.preview(plan)["items"][0]
     board.issues["EX-9"] = {"id": "9", "key": "EX-9", "fields": copy.deepcopy(row["fields"])}
-    assert invoke(module, tmp_path, plan, board)["code"] == 2
+    result = invoke(module, tmp_path, plan, board)
+    assert result["code"] == 2
+    assert result["reason"] == "unreserved_projection_claim"
+    assert result["issues"] == ["EX-9"]
     assert board.creates == 0
 
 
@@ -253,7 +256,15 @@ def test_adf_notes_survive_projection_update(module: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "content", ["token=fixture-secret", "Bearer abcdefghijk", "person@example.test"]
+    "content",
+    [
+        "token=fixture-secret",
+        "Bearer abcdefghijk",
+        "person@example.test",
+        "client_secret=fixture-private",
+        "-----BEGIN PRIVATE KEY-----",
+        "Cookie: session=fixture",
+    ],
 )
 def test_preview_rejects_restricted_content(module: Any, plan: dict, content: str) -> None:
     """Rejected data never appears in a preview or persisted projection payload."""
@@ -262,8 +273,14 @@ def test_preview_rejects_restricted_content(module: Any, plan: dict, content: st
         module.preview(plan)
 
 
+@pytest.mark.parametrize("race", [False, True])
 def test_live_cli_link_guarded_update_and_replay(
-    module: Any, tmp_path: Path, plan: dict, monkeypatch: pytest.MonkeyPatch, capsys: Any
+    module: Any,
+    tmp_path: Path,
+    plan: dict,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: Any,
+    race: bool,
 ) -> None:
     """The public command reaches the existing Jira write guard and preserves ADF notes."""
     import httpx
@@ -277,6 +294,11 @@ def test_live_cli_link_guarded_update_and_replay(
         "docs/product/intents/feature.md": "# Export blockers\n\n- **Slug:** feature\n- **Level:** feature\n- **Parent intent:** intent:vision\n\n## Outcome\n\nA lead exports blockers.",
         "docs/product/briefs/feature.md": "# Feature brief\n\n- **Slug:** feature\n- **Parent intent:** intent:feature\n\n## Outcome\n\nDeliver the CSV slice.",
     }
+    unrelated = tmp_path / "docs/product/briefs/unrelated.md"
+    unrelated.parent.mkdir(parents=True)
+    unrelated.write_text(
+        "# Legacy\n\n- **Slug:** unrelated\n- **Parent intent:** invalid legacy parent\n"
+    )
     for path, content in sources.items():
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -336,8 +358,10 @@ def test_live_cli_link_guarded_update_and_replay(
         "status": {"name": "Doing"},
     }
     writes = []
+    issue_reads = 0
 
     def handle(request: Any) -> Any:
+        nonlocal issue_reads
         if request.url.path.endswith("/myself"):
             return httpx.Response(200, json={"accountId": plan["actor"]})
         if request.url.path.endswith("/search/jql"):
@@ -353,6 +377,12 @@ def test_live_cli_link_guarded_update_and_replay(
             writes.append(payload)
             fields.update(payload["fields"])
             return httpx.Response(204)
+        issue_reads += 1
+        if race and issue_reads == 2:
+            fields["description"]["content"].append({
+                "type": "paragraph",
+                "content": [{"type": "text", "text": "Concurrent human note"}],
+            })
         return httpx.Response(
             200, json={"id": "8", "key": "EX-8", "fields": copy.deepcopy(fields)}
         )
@@ -380,8 +410,13 @@ def test_live_cli_link_guarded_update_and_replay(
         "--approved-digest",
         module.preview(plan)["digest"],
     ]
-    assert module.main([*args, "--link-key", "EX-8"], plan=plan) == 0
+    code = module.main([*args, "--link-key", "EX-8"], plan=plan)
     result = json.loads(capsys.readouterr().out)
+    if race:
+        assert code == 2 and writes == []
+        assert module._plain(fields["description"]).endswith("Concurrent human note")
+        return
+    assert code == 0
     assert result["action"] == "update-preview"
     assert (
         module.main(
@@ -528,9 +563,12 @@ def test_canonical_export_derives_cross_repository_floor(module: Any, tmp_path: 
         )
         roots.append(root)
     solution, component = roots
-    selection = dict(
-        site="https://tracker.example.test", project="EX", issue_type="5", actor="service-1"
-    )
+    selection = {
+        "site": "https://tracker.example.test",
+        "project": "EX",
+        "issue_type": "5",
+        "actor": "service-1",
+    }
     tree = module.export_tree(
         component,
         ["docs/product/briefs/component.md"],
@@ -542,3 +580,84 @@ def test_canonical_export_derives_cross_repository_floor(module: Any, tmp_path: 
     tree["nodes"][0]["description"] = "An invented outcome"
     with pytest.raises(ValueError, match="canonical"):
         module._ground_repository(tree, component, [solution])
+
+
+def test_duplicate_remote_claim_names_safe_keys(module: Any, tmp_path: Path, plan: dict) -> None:
+    """Two matching claims are named for reconciliation without returning their content."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    board = Board()
+    row = module.preview(plan)["items"][0]
+    for number in (8, 9):
+        board.issues[f"EX-{number}"] = {
+            "id": str(number),
+            "key": f"EX-{number}",
+            "fields": copy.deepcopy(row["fields"]),
+        }
+    result = invoke(module, tmp_path, plan, board)
+    assert result == {
+        "action": "refused",
+        "code": 2,
+        "reason": "duplicate_projection_claim",
+        "issues": ["EX-8", "EX-9"],
+    }
+    assert board.creates == 0
+
+
+def test_checkout_cannot_supply_core_runtime(
+    module: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An arbitrary target repository cannot provide code for the trusted dispatcher."""
+    import importlib.metadata
+
+    candidate = tmp_path / ".agents/skills/work-intake/scripts/refresh.py"
+    candidate.parent.mkdir(parents=True)
+    candidate.write_text('raise RuntimeError("untrusted checkout executed")')
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+
+    def unavailable(name: str) -> Any:
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(module.safety.importlib.metadata, "distribution", unavailable)
+    with pytest.raises(ValueError, match="trusted core"):
+        module.safety.trusted_core_runtime(tmp_path)
+
+
+def test_null_descriptions_do_not_block_projection_or_link(
+    module: Any, tmp_path: Path, plan: dict
+) -> None:
+    """Jira's nullable description supports unrelated issues and an explicitly linked issue."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    board = Board()
+    board.issues["EX-8"] = {
+        "id": "8",
+        "key": "EX-8",
+        "fields": {"project": {"key": "EX"}, "summary": "Other feature", "description": None},
+    }
+    result = invoke(module, tmp_path, plan, board, "--link-key", "EX-8")
+    assert result["action"] == "update-preview"
+    assert result["prior_fields"] == {"description": None}
+    assert result["fields"]["description"].startswith("<!-- agent-projection:")
+    board.issues["EX-8"]["fields"].update(result["fields"])
+    assert invoke(module, tmp_path, plan, board)["action"] == "verified"
+    assert board.creates == 0
+
+
+def test_missing_live_grant_does_not_strand_local_reservation(
+    module: Any, tmp_path: Path, plan: dict
+) -> None:
+    """Missing operator flags fail before dispatch and a later valid grant can create once."""
+    import argparse
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    board = Board()
+    transport = module.JiraProjection(
+        None, None, argparse.Namespace(authority=None, confirmation=None), plan
+    )
+    board.create = transport.create
+    first = invoke(module, tmp_path, plan, board)
+    assert first["action"] == "approval-required"
+    board.create = Board.create.__get__(board)
+    assert invoke(module, tmp_path, plan, board)["action"] == "verified"
+    assert board.creates == 1

@@ -39,6 +39,7 @@ SAFETY = _load(
 INTAKE = _load(
     "atlassian_coordinator_jira_intake", SKILLS / "jira-brief-intake/scripts/intake_adapter.py"
 )
+CONTENT = _load("atlassian_projection_safety", SCRIPTS / "projection_safety.py")
 LAUNCH = _load("atlassian_coordinator_launch", SCRIPTS / "launch.py")
 MAX_BYTES = 2 * 1024 * 1024
 HASH = re.compile(r"[a-f0-9]{64}")
@@ -140,7 +141,7 @@ def _policy(root: Path, revision: str, path: str) -> dict:
 def _context(root: Path, revision: str, path: str, role: str, policy: dict) -> dict:
     """Resolve declared context only within the organization's approved documentation roots."""
     _relative(path)
-    if not _inside(path, policy["context_roots"]):
+    if not _inside(path, policy["context_roots"]) or _inside(path, policy["protected_paths"]):
         raise ValueError("context pointer is outside approved roots")
     raw = _pinned(root, revision, path)
     return {"role": role, "path": path, "sha256": _hash(raw), "content": raw.decode("utf-8")}
@@ -307,6 +308,7 @@ def pickup(
     policy = _policy(root, revision, policy_path)
     raw = _read(root, input_path)
     record = INTAKE.normalize_record(_json(raw), INTAKE.load_profile())
+    CONTENT.reject_sensitive(record)
     source = record["source"]
     if source["mode"] != "tracker-origin" or record["action"] != "start":
         raise ValueError("expected an admitted Jira start record")
@@ -316,6 +318,7 @@ def pickup(
     origin = urlsplit(source["locator"])
     if (
         origin.scheme != "https" or origin.username or origin.password or origin.port
+        or origin.query or origin.fragment
         or origin.hostname not in profile["destination"]["allowed_hosts"]
         or not re.fullmatch(r"/browse/[A-Z][A-Z0-9_]*-[1-9][0-9]*", origin.path)
     ):
@@ -350,7 +353,7 @@ def pickup(
         next_skill = "new-spec" if ready[0]["stage"] == "shaping" else "work-loop"
     else:
         next_skill = "close-work"
-    return {
+    result = {
         "contract_version": "jira-coordinator-handoff.v1", "source": source,
         "source_sha256": _hash(raw), "repository_revision": revision,
         "requirements": record["content"], "context": context,
@@ -358,6 +361,8 @@ def pickup(
         "scope": policy, "ready": ready, "completed": completed,
         "blocked": gaps, "next_skill": next_skill, "dispatch_authorized": False,
     }
+    CONTENT.reject_sensitive(result)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

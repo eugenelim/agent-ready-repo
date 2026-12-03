@@ -284,3 +284,14 @@ def test_unshaped_slice_routes_to_new_spec(checkout: tuple) -> None:
     handoff = json.loads(result.stdout)
     assert handoff["next_skill"] == "new-spec"
     assert handoff["ready"][0]["id"] == "export"
+
+
+@pytest.mark.parametrize("text", ["Cookie: session=synthetic", "-----BEGIN PRIVATE KEY-----"])
+def test_pickup_withholds_sensitive_content(checkout: tuple, text: str) -> None:
+    """Refuse the whole handoff before echoing a credential into the session."""
+    root, record, revision = checkout
+    record["content"]["outcomes"].append(text)
+    (root / "admitted.json").write_text(json.dumps(record))
+    result = cli(root, revision)
+    assert result.returncode == 2
+    assert text not in result.stdout + result.stderr

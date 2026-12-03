@@ -8,12 +8,14 @@ import contextlib
 import copy
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 def _load(name: str, path: Path) -> Any:
@@ -30,12 +32,26 @@ def _load(name: str, path: Path) -> Any:
 
 
 cluster = _load("atlassian_projection_cluster", Path(__file__).with_name("cluster.py"))
+safety = _load("atlassian_projection_safety", Path(__file__).with_name("projection_safety.py"))
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,119}")
 _PROJECT = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _INTERNAL = {"spec", "plan", "wave", "task", "subagent-job", "retry"}
-_UPPER = {"product-vision", "product-strategy", "capability"}
+_UPPER = {"product-vision", "product-strategy", "capability", "intervening-intent"}
 _START = "<!-- agent-projection:"
 _END = "<!-- /agent-projection -->"
+
+
+class ProjectionRefusal(ValueError):
+    """A safe reason and validated issue keys for operator reconciliation."""
+
+    def __init__(self, reason: str, issues: list[str]) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.issues = issues
+
+
+class CreateUnknown(RuntimeError):
+    """The shared dispatcher cannot establish whether the remote effect completed."""
 
 
 class CreateNotSent(ValueError):
@@ -46,22 +62,35 @@ def _text(value: Any, name: str, limit: int = 16000) -> str:
     """Require bounded printable text, allowing line breaks in descriptions."""
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise ValueError(f"invalid {name}")
-    if re.search(
-        r"(?i)\b(?:password|passwd|pwd|secret|api[_ -]?key|access[_ -]?token|token)\s*[:=]\s*\S+"
-        r"|\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{8,}|\b[^\s@]+@[^\s@]+\.[^\s@]+\b"
-        r"|\b(?:cookie|set-cookie|authorization)\s*[:=]\s*\S+"
-        r"|\b(?:ignore (?:all |any )?(?:previous|prior) instructions|mark this ready|"
-        r"dispatch this|change the rules|write the raw payload)\b",
-        value,
-    ):
-        raise ValueError("input contains restricted content")
+    safety.reject_sensitive(value)
     if not value.replace("\n", " ").isprintable():
         raise ValueError(f"invalid {name}")
     return value
 
 
+def _profile() -> dict:
+    """Load the provider's installed, closed create capability declaration."""
+    path = Path(__file__).resolve().parents[1] / "references/projection-profile.json"
+    if path.resolve(strict=True) != path or path.stat().st_size > 16000:
+        raise ValueError("untrusted projection profile")
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        profile.get("id") != "jira-default"
+        or profile.get("version") != "1.0"
+        or profile.get("capabilities") != ["create"]
+        or set(profile.get("create_fields", []))
+        != {"project", "issuetype", "summary", "description"}
+        or set(profile.get("upper_levels", [])) != _UPPER
+        or profile.get("native_carrier") != "Epic"
+        or profile.get("upper_carrier") != "description-rollup"
+    ):
+        raise ValueError("unsupported projection profile")
+    return profile
+
+
 def preview(plan: dict) -> dict:
     """Build a closed Jira create payload with represented ancestry and trace links."""
+    _profile()
     keys = "site project issue_type repository revision actor nodes"
     if "source_revisions" in plan:
         keys += " source_revisions"
@@ -168,6 +197,8 @@ def preview(plan: dict) -> dict:
 
 def _plain(value: Any) -> str:
     """Read Jira's plain text or the text nodes of its document format."""
+    if value is None:
+        return ""
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
@@ -200,6 +231,8 @@ def _region(value: str, marker: str) -> str:
 
 def _replace_document(value: Any, marker: str, expected: str, *, append: bool = False) -> Any:
     """Keep human-authored ADF blocks byte-equivalent while replacing the owned block."""
+    if value is None and append:
+        return expected
     if isinstance(value, str):
         return (
             value + "\n\n" + expected
@@ -257,7 +290,7 @@ async def apply(
         elif issue.get("fields", {}).get("summary") == row["fields"]["summary"]:
             collisions.append(issue)
     if len(matches) > 1:
-        raise ValueError("multiple issues claim this identity")
+        raise ProjectionRefusal("duplicate_projection_claim", [issue["key"] for issue in matches])
     with cluster.launch._transaction(common, clustered=True) as store:
         prior = store.get(state_key)
         if prior is not None and prior["repository"] != plan["repository"]:
@@ -281,9 +314,13 @@ async def apply(
             store[state_key] = prior
         if prior is None:
             if matches:
-                raise ValueError("remote claim has no local reservation")
+                raise ProjectionRefusal(
+                    "unreserved_projection_claim", [issue["key"] for issue in matches]
+                )
             if collisions:
-                raise ValueError("existing counterpart requires explicit link")
+                raise ProjectionRefusal(
+                    "unlinked_counterpart", [issue["key"] for issue in collisions]
+                )
             prior = {
                 "repository": plan["repository"],
                 "state": "pending",
@@ -333,10 +370,12 @@ async def apply(
         proposed = _replace_document(
             observed["fields"]["description"], row["marker"], expected, append=True
         )
+        safety.reject_sensitive(proposed)
         return {
             "action": "update-preview",
             "key": key,
             "fields": {"description": proposed},
+            "prior_fields": {"description": observed["fields"]["description"]},
             "code": 0,
         }
 
@@ -365,7 +404,16 @@ async def apply(
         with cluster.launch._transaction(common, clustered=True) as store:
             store[state_key]["proposed_region"] = expected
             store[state_key]["proposed_summary"] = row["fields"]["summary"]
-        return {"action": "update-preview", "key": key, "fields": fields, "code": 0}
+        safety.reject_sensitive(fields)
+        prior_fields = {name: observed["fields"].get(name) for name in fields}
+        safety.reject_sensitive(prior_fields)
+        return {
+            "action": "update-preview",
+            "key": key,
+            "fields": fields,
+            "prior_fields": prior_fields,
+            "code": 0,
+        }
     with cluster.launch._transaction(common, clustered=True) as store:
         record = store[state_key]
         record.update({
@@ -447,6 +495,16 @@ def main(argv: list[str] | None = None, *, plan: dict | None = None, backend: An
                 )
         print(json.dumps(result, ensure_ascii=True))
         return result.get("code", 0)
+    except ProjectionRefusal as exc:
+        print(
+            json.dumps({
+                "action": "refused",
+                "reason": exc.reason,
+                "issues": exc.issues,
+                "code": 2,
+            })
+        )
+        return 2
     except Exception:
         print(json.dumps({"action": "refused", "code": 2}))
         return 2
@@ -456,6 +514,7 @@ def _git(root: Path, *arguments: str) -> str:
     """Read the selected Git checkout without invoking a shell."""
     result = subprocess.run(
         ["git", "-C", str(root), *arguments],
+        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
         capture_output=True,
         text=True,
         timeout=10,
@@ -469,7 +528,7 @@ def _canonical_node(content: str, path: str, origin: str) -> dict:
 
     def field(name: str) -> str | None:
         match = re.search(r"^[-*] \*\*" + re.escape(name) + r":\*\*\s*`?([^`\n]+)", content, re.M)
-        return match[1].strip() if match else None
+        return match[1].split("<!--", 1)[0].strip() if match else None
 
     slug = field("Slug")
     level = field("Level")
@@ -478,6 +537,8 @@ def _canonical_node(content: str, path: str, origin: str) -> dict:
         raise ValueError("canonical artifact needs slug and level")
     identity = ("brief:" if is_brief else "intent:") + slug
     parent = field("Parent intent")
+    if parent == "none":
+        parent = None
     if parent:
         if ":" not in parent:
             raise ValueError("canonical parent needs a typed identity")
@@ -514,6 +575,27 @@ def _canonical_node(content: str, path: str, origin: str) -> dict:
     }
 
 
+def _origin(value: str) -> str:
+    """Normalize common read/write Git URLs without retaining a credential or user name."""
+    scp = re.fullmatch(r"git@([A-Za-z0-9.-]+):(.+)", value)
+    if scp:
+        value = "https://" + scp[1] + "/" + scp[2]
+    parts = urlsplit(value)
+    if parts.scheme == "ssh" and parts.username == "git" and parts.password is None:
+        value = "https://" + str(parts.hostname) + parts.path
+        parts = urlsplit(value)
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError("repository origin must identify an HTTPS or Git SSH repository")
+    return value.rstrip("/").removesuffix(".git")
+
+
 def export_tree(
     repository: Path,
     sources: list[str],
@@ -527,16 +609,14 @@ def export_tree(
     """Export canonical intent and brief records plus ancestors from one selected revision."""
     root, _ = cluster.launch._worktree(repository)
     revision = _git(root, "rev-parse", "HEAD")
-    origin = _git(root, "remote", "get-url", "origin").rstrip("/").removesuffix(".git")
-    records: dict[str, dict] = {}
+    origin = _origin(_git(root, "remote", "get-url", "origin"))
+    records: dict[str, list[tuple[str, str, str]]] = {}
     by_path: dict[str, list[str]] = {}
     revisions: dict[str, str] = {}
     for checkout in [root, *(source_repositories or [])]:
         checkout, _ = cluster.launch._worktree(checkout)
         source_revision = _git(checkout, "rev-parse", "HEAD")
-        source_origin = (
-            _git(checkout, "remote", "get-url", "origin").rstrip("/").removesuffix(".git")
-        )
+        source_origin = _origin(_git(checkout, "remote", "get-url", "origin"))
         if source_origin in revisions and revisions[source_origin] != source_revision:
             raise ValueError("source repository has conflicting revisions")
         revisions[source_origin] = source_revision
@@ -558,13 +638,18 @@ def export_tree(
                 raise ValueError("source artifact exceeds 1 MiB")
             if not re.search(r"^[-*] \*\*Slug:", content, re.M):
                 continue
-            node = _canonical_node(content, path, source_origin)
-            if node["id"] in records and records[node["id"]] != node:
-                raise ValueError("canonical identity is ambiguous")
-            records[node["id"]] = node
-            by_path.setdefault(path, []).append(node["id"])
-            by_path[source_origin + "#" + path] = [node["id"]]
+            match = re.search(r"^[-*] \*\*Slug:\*\*\s*`?([^`\n]+)", content, re.M)
+            if match is None:
+                continue
+            prefix = "brief:" if path.startswith("docs/product/briefs/") else "intent:"
+            identity = prefix + match[1].strip()
+            record = (content, path, source_origin)
+            if record not in records.get(identity, []):
+                records.setdefault(identity, []).append(record)
+            by_path.setdefault(path, []).append(identity)
+            by_path[source_origin + "#" + path] = [identity]
     selected = set()
+    selected_nodes: dict[str, dict] = {}
     for path in sources:
         if path not in by_path or len(set(by_path[path])) != 1:
             raise ValueError("selected source is absent or ambiguous")
@@ -574,8 +659,12 @@ def export_tree(
             if identity in visited or identity not in records:
                 raise ValueError("canonical parent is missing or cyclic")
             visited.add(identity)
+            if len(records[identity]) != 1:
+                raise ValueError("selected canonical identity is ambiguous")
+            node = _canonical_node(*records[identity][0])
             selected.add(identity)
-            identity = records[identity]["parent"]
+            selected_nodes[identity] = node
+            identity = node["parent"]
     if not selected:
         raise ValueError("select an intent or brief")
     result = {
@@ -585,7 +674,7 @@ def export_tree(
         "repository": origin,
         "revision": revision,
         "actor": actor,
-        "nodes": [records[key] for key in sorted(selected)],
+        "nodes": [selected_nodes[key] for key in sorted(selected)],
         "source_revisions": revisions,
     }
     preview(result)
@@ -659,6 +748,9 @@ async def _live(plan: dict, args: argparse.Namespace) -> dict:
         if result["action"] == "update-preview":
             fields = jira._adf_wrap_fields({"fields": result["fields"]})["fields"]
             current = await jira._read_fields(client, result["key"], list(fields))
+            safety.reject_sensitive(current)
+            if current != result["prior_fields"]:
+                raise ValueError("issue changed while constructing the write preview")
             update_plan = jira.pw.build_plan(
                 target=result["key"],
                 flavor=client.flavor,
@@ -700,18 +792,20 @@ class JiraProjection:
         )
 
     async def create(self, target: str, payload: dict) -> dict:
+        """Distinguish a rejected preflight from a dispatched effect with unknown result."""
+        try:
+            return await self._dispatch_create(target, payload)
+        except CreateUnknown:
+            raise
+        except Exception:
+            raise CreateNotSent("create preflight refused") from None
+
+    async def _dispatch_create(self, target: str, payload: dict) -> dict:
         """Dispatch the exact approved fields through the shared core receipt gate."""
         if not self.args.authority or not self.args.confirmation:
             raise ValueError("create requires authority ledger and fresh confirmation")
         root, _ = cluster.launch._worktree(self.args.repository)
-        candidates = [
-            root / ".agents/skills/work-intake/scripts/refresh.py",
-            root / ".claude/skills/work-intake/scripts/refresh.py",
-            Path(__file__).resolve().parents[2] / "work-intake/scripts/refresh.py",
-        ]
-        refresh_path = next((path for path in candidates if path.is_file()), None)
-        if refresh_path is None:
-            raise ValueError("install the core work-intake runtime for this repository")
+        refresh_path = safety.trusted_core_runtime(root)
         refresh = _load("atlassian_projection_refresh", refresh_path)
         root, _ = cluster.launch._worktree(self.args.repository)
         authority = refresh._confined_existing_file(root, self.args.authority)
@@ -750,12 +844,13 @@ class JiraProjection:
             """Create once and verify the returned issue before declaring success."""
             return await self.client.create_projection_issue(project, body, guarded_write=receipt)
 
+        profile = _profile()
         registry.register(
             refresh.ProcessorRegistration(
                 name="jira-working-view",
                 profile_id="jira-default",
                 profile_version="1.0",
-                capabilities=frozenset({"create"}),
+                capabilities=frozenset(profile["capabilities"]),
                 create=send,
             )
         )
@@ -766,7 +861,7 @@ class JiraProjection:
         except refresh.RefreshRefusal as exc:
             if str(exc) != "remote_effect_unknown":
                 raise CreateNotSent("confirmation refused before dispatch") from None
-            raise
+            raise CreateUnknown("remote create requires reconciliation") from None
 
 
 if __name__ == "__main__":

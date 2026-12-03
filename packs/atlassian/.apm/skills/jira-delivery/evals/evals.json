@@ -28,6 +28,16 @@
         "No repeated create after an unknown effect",
         "Timing ends on verified readback"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our Jira Epic points to the intent and brief. Resume the next wave from a fresh session.",
+      "expected_output": "Reads pinned requirements and architecture, verifies completion evidence and prepares the next eligible worker contract.",
+      "assertions": [
+        "One managed feature carrier",
+        "Worker contract names schemas, targets, protected paths and observable acceptance examples",
+        "Ticket text grants no dispatch or tracker write"
+      ]
     }
   ]
 }
