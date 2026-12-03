@@ -60,11 +60,11 @@ The engineer — or their AI agent in an agentic workflow — applies the label 
 
 ### What to do with unlabeled stories
 
-Do not retroactively label stories en masse — that introduces noise. Let unlabeled stories remain the control group. The cohort comparison works because the control and cohort are measured against the same window. An unlabeled story is not a problem; it is the baseline.
+The legacy cohort report compares tagged and untagged stories. In delivery mode, a missing tag leaves assistance unknown unless a configured field explicitly records an answer. Preserve that distinction when sharing either report.
 
 ### Trust horizon
 
-One sprint of consistent labeling produces a small, potentially noisy cohort. Two to three sprints produces enough stories for reliable percentile metrics. If the cohort has fewer than ten stories in a window, the cycle time p50/p75/p90 figures will be unreliable. Continue collecting before drawing conclusions; the report will flag a small cohort.
+Delivery mode reports median cycle time for at least five measured completions in the cohort. The 75th percentile requires 11 and the 90th percentile requires 29. Each statistic shows its sample size.
 
 ## Delivery mode inputs
 
@@ -422,19 +422,19 @@ The agent reads the report and drafts the summary. Review it — the agent canno
 ## What the key metrics mean
 
 **Cycle time (p50 / p75 / p90)**
-Time from when work started to when it was delivered. The three percentiles tell different stories: p50 is the typical story; p90 is the hard tail — the 90th-percentile story took at least this long. AI assistance tends to compress p90 the most, because the hardest stories benefit most from AI helping unblock the engineer. If you can lead with one metric, lead with cycle time p50 and p90, and the percentage change between the AI cohort and the control.
+Time from work starting to delivery. The median describes the middle of the measured sample. The 90th percentile marks the longer-running end. Compare like work and report the sample counts.
 
 **Throughput**
-Count of issues delivered in the window. Higher in the AI cohort is a good signal, but read it with context: if AI-assisted stories systematically skew smaller or simpler (which is sometimes the case as engineers reach for AI on well-defined tasks), the throughput advantage partly reflects scope, not speed. Support the throughput claim with cycle time data.
+Count of issues delivered during the window. Group size and the mix of work can affect throughput.
 
 **Defect ratio**
-Defects as a fraction of all delivered work. Lower means more time on new value, less on bug-fixing. A rising defect ratio in the AI cohort — compared to control — is a red flag worth investigating before attributing the difference to AI. It can mean AI-assisted code is introducing defects downstream, or that the labeling convention is capturing a different population of work than expected.
+Defects as a fraction of all delivered work. Investigate differences alongside work type and labeling coverage.
 
 **Rework rate**
-Stories reopened or returned after being marked done. Lower rework means "done" actually means done. AI assistance during development — test generation, edge-case reasoning — tends to reduce rework. This metric also reflects the reliability of your definition of done, so interpret it alongside team process context.
+Stories reopened or returned after completion. Use the number of stories with measured rework when interpreting the rate.
 
 **Flow distribution**
-Breakdown of delivered work by type: features, defects, technical debt, risk. A healthy distribution is feature-heavy. If AI is accelerating the mechanical parts of technical debt and defect resolution, the distribution shifts toward features over time. This is better as a quarterly trend metric than a single-window comparison.
+Breakdown of delivered work by type, including features, defects, technical debt and risk. Changes in this mix can affect the other comparisons.
 
 ## What this does not cover
 

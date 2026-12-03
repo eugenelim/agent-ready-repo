@@ -194,7 +194,7 @@ def test_assistance_states(
 
 @pytest.mark.parametrize(
     ("count", "p50", "p75", "p90"),
-    [(4, None, None, None), (5, 3, None, None), (11, 6, 8.5, None), (29, 15, 22, 26.2)],
+    [(4, None, None, None), (5, 3, None, None), (11, 6, 9, None), (29, 15, 22.5, 27)],
 )
 def test_distribution_floors(
     delivery: Any, count: int, p50: float | None, p75: float | None, p90: float | None
@@ -292,6 +292,7 @@ def test_jira_flow_join_via_cli(cli: Any, tmp_path: Path, monkeypatch: Any) -> N
         "explicit_unassisted_field": "reviewed-none",
     }
     jira = {
+        "startAt": 0,
         "total": 2,
         "issues": [
             {
@@ -465,13 +466,18 @@ def test_existing_report_generation(cli: Any, tmp_path: Path, monkeypatch: Any, 
     assert (tmp_path / "report.json").exists()
 
 
+@pytest.mark.parametrize("portable", [False, True])
 @pytest.mark.parametrize("kind", ["leaf-link", "ancestor-link", "fifo", "hardlink"])
 def test_unsafe_input_entries_refused(
-    delivery: Any, cli: Any, tmp_path: Path, monkeypatch: Any, kind: str
+    delivery: Any, cli: Any, tmp_path: Path, monkeypatch: Any, kind: str, portable: bool
 ) -> None:
-    """Links and special files cannot enter the bounded snapshot reader."""
+    """Both helper branches reject links and special files before input parsing."""
+    import importlib
     import os
 
+    helper = importlib.import_module(f"{MODULE_NAME}.file_safety")
+    if portable:
+        monkeypatch.setattr(helper, "_supports_descriptor_walk", lambda: False)
     monkeypatch.chdir(tmp_path)
     real = tmp_path / "real"
     real.mkdir()
@@ -484,6 +490,8 @@ def test_unsafe_input_entries_refused(
         (tmp_path / "linked").symlink_to(real, target_is_directory=True)
         target = tmp_path / "linked/snapshot.json"
     elif kind == "fifo":
+        if not hasattr(os, "mkfifo"):
+            pytest.skip("named pipes are unavailable on this host")
         os.mkfifo(target)
     else:
         os.link(original, target)
@@ -491,12 +499,19 @@ def test_unsafe_input_entries_refused(
         delivery._read(str(target))
 
 
+@pytest.mark.parametrize("portable", [False, True])
 def test_identity_change_before_open_refused(
-    delivery: Any, cli: Any, tmp_path: Path, monkeypatch: Any
+    delivery: Any, cli: Any, tmp_path: Path, monkeypatch: Any, portable: bool
 ) -> None:
-    """A replaced regular file cannot evade the read preflight."""
+    """Both helper branches reject a file replaced between inspection and open."""
+    import importlib
     import os
 
+    helper = importlib.import_module(f"{MODULE_NAME}.file_safety")
+    descriptor_walk = helper._supports_descriptor_walk()
+    if not portable and not descriptor_walk:
+        pytest.skip("directory descriptors are unavailable on this host")
+    monkeypatch.setattr(helper, "_supports_descriptor_walk", lambda: not portable)
     monkeypatch.chdir(tmp_path)
     target = tmp_path / "snapshot.json"
     target.write_text("{}")
@@ -505,12 +520,12 @@ def test_identity_change_before_open_refused(
     original_open = os.open
 
     def replacing_open(path: Any, flags: int, *args: Any, **kwargs: Any) -> int:
-        if path == "snapshot.json":
+        if Path(path).name == "snapshot.json":
             replacement.replace(target)
         return original_open(path, flags, *args, **kwargs)
 
-    monkeypatch.setattr(delivery.os, "open", replacing_open)
-    with pytest.raises(cli.ValidationError, match="identity changed"):
+    monkeypatch.setattr(helper.os, "open", replacing_open)
+    with pytest.raises(cli.ValidationError, match="changed while opening"):
         delivery._read("snapshot.json")
 
 
@@ -520,3 +535,149 @@ def test_completed_outside_window_is_not_open(delivery: Any, snapshot: dict[str,
     result = delivery.build_report(snapshot)["summary"]
     assert result["completed"] == 3
     assert result["open"] == 1
+
+
+def test_portable_reader_accepts_regular_input(
+    delivery: Any, tmp_path: Path, monkeypatch: Any
+) -> None:
+    """The helper fallback supports a host without directory descriptors."""
+    import importlib
+
+    helper = importlib.import_module(f"{MODULE_NAME}.file_safety")
+    monkeypatch.setattr(helper, "_supports_descriptor_walk", lambda: False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "snapshot.json").write_text('{"site": "tracker.example.test"}')
+    assert delivery._read("snapshot.json") == {"site": "tracker.example.test"}
+
+
+def test_many_distinct_epics_do_not_rescan_all_stories(
+    delivery: Any, snapshot: dict[str, Any]
+) -> None:
+    """Grouping cost stays bounded as each story introduces a distinct epic."""
+
+    class CountedEpic(str):
+        comparisons = 0
+        __hash__ = str.__hash__
+
+        def __eq__(self, other: Any) -> bool:
+            type(self).comparisons += 1
+            return super().__eq__(other)
+
+    template = snapshot["stories"][0]
+    snapshot["stories"] = [
+        {**template, "id": str(index), "teams": ["A"], "epic": CountedEpic(f"E{index:04d}")}
+        for index in range(200)
+    ]
+    report = delivery.build_report(snapshot)
+    assert len(report["groups"]) == 200
+    assert report["summary"]["total"] == 200
+    assert all(group["summary"]["total"] == 1 for group in report["groups"])
+    assert CountedEpic.comparisons < 4000
+
+
+@pytest.mark.parametrize(
+    ("pagination", "attested"),
+    [
+        ({"isLast": True}, False),
+        ({"isLast": True, "startAt": 4}, False),
+        ({"isLast": True, "startAt": 4}, True),
+        ({"total": 1, "startAt": 0, "nextPageToken": "more"}, True),
+        ({"total": 1}, False),
+        ({"total": 2, "startAt": 0}, True),
+    ],
+)
+def test_api_final_page_cannot_claim_complete_export(
+    cli: Any, tmp_path: Path, monkeypatch: Any, pagination: dict[str, Any], attested: bool
+) -> None:
+    """Final-page markers and contradictory pagination cannot certify whole scopes."""
+    monkeypatch.chdir(tmp_path)
+    config = {
+        "site": "tracker.example.test",
+        "window": ["2026-01-01", "2026-01-31"],
+        "snapshot_at": "2026-01-31T23:59:59Z",
+        "value_teams": {"V": ["A"]},
+        "fields": {"team": "team", "epic": "parent"},
+        "jira_export_complete": attested,
+    }
+    issue = {"id": "101", "key": "TEST-1", "fields": {"team": "A", "labels": []}}
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    (tmp_path / "jira.json").write_text(json.dumps({"issues": [issue], **pagination}))
+    argv = [
+        "delivery",
+        "--jira-input",
+        "jira.json",
+        "--config",
+        "config.json",
+        "--output",
+        "report.md",
+    ]
+    assert cli.main(argv) == 2
+    assert not (tmp_path / "report.md").exists()
+    assert not (tmp_path / "report.json").exists()
+
+
+def test_markdown_delivery_flags_reconcile_throughput(
+    delivery: Any, snapshot: dict[str, Any]
+) -> None:
+    """Story rows explain throughput even when status and window delivery differ."""
+    snapshot["stories"][0]["delivered_in_window"] = False
+    snapshot["stories"][0]["wip_at_to"] = False
+    snapshot["stories"][4]["delivered_in_window"] = None
+    snapshot["stories"][4]["wip_at_to"] = None
+    report = delivery.build_report(snapshot)
+    assert report["summary"]["completed"] == 3
+    text = delivery.render_markdown(report, title="Delivery evidence")
+    lines = text.splitlines()
+    header_index = next(index for index, line in enumerate(lines) if line.startswith("| Key |"))
+    headers = [cell.strip() for cell in lines[header_index].strip("|").split("|")]
+    rows = {}
+    for line in lines[header_index + 2 :]:
+        if not line.startswith("|"):
+            break
+        values = [cell.strip() for cell in line.strip("|").split("|")]
+        rows[values[0]] = dict(zip(headers, values, strict=True))
+    assert sum(row["Delivered in window"] == "true" for row in rows.values()) == 3
+    assert sum(row["Status"] == "done" for row in rows.values()) == 4
+    assert rows["101"]["Delivered in window"] == "false"
+    assert rows["101"]["WIP at window end"] == "false"
+    assert rows["105"]["Delivered in window"] == "unknown"
+    assert rows["105"]["WIP at window end"] == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("value_team", ["V"]),
+        ("value_team", {"name": "V"}),
+        ("value_team", 7),
+        ("value_teams", ["V"]),
+        ("member_teams_at_snapshot", "A"),
+        ("membership_basis", ["snapshot"]),
+        ("mapping_snapshot_at", {}),
+        ("teams_with_current_mapping", "A"),
+        ("assistance_label", ["ai-assisted"]),
+    ],
+)
+def test_malformed_scope_inputs_exit_two(
+    cli: Any, tmp_path: Path, monkeypatch: Any, snapshot: dict[str, Any], field: str, value: Any
+) -> None:
+    """Malformed scope and definition fields produce validation exits through the CLI."""
+    monkeypatch.chdir(tmp_path)
+    snapshot["value_teams"] = {"V": ["A", "B"]}
+    snapshot[field] = value
+    # The legacy membership source is exercised when that field is the malformed target.
+    if field == "member_teams_at_snapshot":
+        snapshot.pop("value_teams")
+    (tmp_path / "snapshot.json").write_text(json.dumps(snapshot))
+    assert cli.main(["delivery", "--input", "snapshot.json", "--output", "report.md"]) == 2
+    assert not (tmp_path / "report.md").exists()
+
+
+def test_exclusive_percentiles_round_like_flow_metrics(delivery: Any) -> None:
+    """Public distribution values follow the flow serializer's four-decimal precision."""
+    assert delivery._distribution([index / 7 for index in range(1, 30)]) == {
+        "n": 29,
+        "p50": 2.1429,
+        "p75": 3.2143,
+        "p90": 3.8571,
+    }

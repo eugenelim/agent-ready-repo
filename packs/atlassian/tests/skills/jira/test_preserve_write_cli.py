@@ -1263,3 +1263,14 @@ def test_assistance_label_survives_concurrent_edit_and_replay(server: Cli) -> No
     }
     assert server(*command)[0] == 10
     assert len(server.fake.writes) == 1
+
+
+def test_acknowledged_but_missing_assistance_label_fails_readback(server: Cli) -> None:
+    """Jira can accept the request without returning the proposed indication."""
+    path, digest = server.plan("--field", 'labels=["a","ai-assisted"]',
+                               "--disposition", "labels=replace")
+    server.fake.override = lambda req: httpx.Response(204) if req.method == "PUT" else None
+    rc, _, err = server("update-issue", KEY, "--plan", str(path), "--approved-digest", digest)
+    assert rc != 0 and "differ on readback" in err
+    assert len(server.fake.writes) == 1
+    assert server.fake.issues[KEY]["labels"] == ["a"]

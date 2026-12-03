@@ -38,3 +38,12 @@ def test_the_marketplace_aggregate_carries_the_pack_version() -> None:
         f"marketplace.json carries {entries[0]['version']!r} for {PACK_NAME} but "
         f"pack.toml carries {_pack_version()!r} -- run `make build-self`"
     )
+
+
+def test_delivery_report_ships_the_canonical_file_reader() -> None:
+    """Installed reports must carry the same confinement checks as the catalogue."""
+    reader = PACK_TOML.parent / (
+        ".apm/skills/ai-adoption-report/scripts/ai_adoption_report/file_safety.py"
+    )
+    source = REPO_ROOT / "packages/agentbundle/agentbundle/_data/file_safety.py"
+    assert reader.read_bytes() == source.read_bytes()

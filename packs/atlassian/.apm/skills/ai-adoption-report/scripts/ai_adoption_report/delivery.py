@@ -10,13 +10,13 @@ import argparse
 import html
 import json
 import math
-import os
-import stat
 from datetime import date, datetime
 from pathlib import Path
+from statistics import quantiles
 from typing import Any
 
 from . import ValidationError, _resolve_generated_at, validate_local_path
+from .file_safety import UnsafeContentError, read_confined_regular_file
 from .render import _md_escape
 from .write import derive_sidecar_path, write_outputs
 
@@ -82,57 +82,22 @@ def _timestamp(value: Any, name: str) -> str:
 
 
 def _read(path: str, *, lines: bool = False) -> Any:
-    """Read bounded regular files through directory descriptors without links."""
+    """Read bounded regular inputs through the portable confined helper."""
     target = validate_local_path(path, role="input")
     requested = Path(path)
+    root = Path.cwd()
     if not requested.is_absolute():
-        requested = Path.cwd() / requested
+        requested = root / requested
     try:
-        parts = requested.relative_to(Path.cwd()).parts
-    except ValueError as exc:
-        raise ValidationError("input must be within the working directory") from exc
-    if not parts or ".." in parts:
-        raise ValidationError("input path must not traverse parent directories")
-    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
-        raise ValidationError("safe delivery input reads require POSIX directory descriptors")
-    directory = -1
-    try:
-        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-        directory = os.open(Path.cwd(), directory_flags)
-        for component in parts[:-1]:
-            child = os.open(component, directory_flags, dir_fd=directory)
-            os.close(directory)
-            directory = child
-        before = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
-        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
-            raise ValidationError("input must be a regular file with one link")
-        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-        descriptor = os.open(parts[-1], flags, dir_fd=directory)
-        with os.fdopen(descriptor, "rb") as stream:
-            opened = os.fstat(stream.fileno())
-            if not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1:
-                raise ValidationError("input must remain a regular file with one link")
-            if (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino):
-                raise ValidationError("input identity changed during open")
-            raw = stream.read(MAX_INPUT_BYTES + 1)
-            after = os.fstat(stream.fileno())
-        if (opened.st_size, opened.st_mtime_ns, opened.st_nlink) != (
-            after.st_size,
-            after.st_mtime_ns,
-            after.st_nlink,
-        ):
-            raise ValidationError("input changed during read")
-        if len(raw) > MAX_INPUT_BYTES:
-            raise ValidationError("input exceeds 32 MiB")
+        raw = read_confined_regular_file(root, requested, max_bytes=MAX_INPUT_BYTES)
         text = raw.decode("utf-8")
         if lines:
             return [json.loads(line) for line in text.splitlines() if line.strip()]
         return json.loads(text)
+    except UnsafeContentError as exc:
+        raise ValidationError(f"{target.name}: {exc}") from exc
     except (OSError, UnicodeError, ValueError) as exc:
         raise ValidationError(f"{target.name}: cannot read a safe JSON file") from exc
-    finally:
-        if directory >= 0:
-            os.close(directory)
 
 
 def _field_text(value: Any) -> Any:
@@ -155,7 +120,7 @@ def _acquire(args: argparse.Namespace) -> dict[str, Any]:
                 "a Jira CLI array export requires jira_export_complete=true "
                 "after a successful search without --limit"
             )
-        source = {"issues": source, "total": len(source)}
+        source = {"issues": source, "total": len(source), "startAt": 0}
     source = _object(source, "Jira search")
     issues = source.get("issues")
     if not isinstance(issues, list) or len(issues) > MAX_STORIES:
@@ -163,10 +128,16 @@ def _acquire(args: argparse.Namespace) -> dict[str, Any]:
     # The Jira search command must exhaust its bounded scope before reporting.
     if source.get("isLast") is False or source.get("nextPageToken"):
         raise ValidationError("Jira search is incomplete; fetch the remaining pages")
-    if "total" not in source and source.get("isLast") is not True:
-        raise ValidationError("Jira export needs total or isLast=true to establish completeness")
-    if "total" in source and source["total"] != len(issues):
+    if "startAt" in source and (type(source["startAt"]) is not int or source["startAt"] != 0):
+        raise ValidationError("Jira export must start at the first result")
+    if "total" in source and (type(source["total"]) is not int or source["total"] != len(issues)):
         raise ValidationError("Jira search total does not match the exported issue count")
+    complete_count = "total" in source and source.get("startAt") == 0
+    if not complete_count and config.get("jira_export_complete") is not True:
+        raise ValidationError(
+            "Jira export requires total matching its issue count and startAt=0, "
+            "or jira_export_complete=true after a successful complete export"
+        )
     fields = _object(config.get("fields"), "config.fields")
     for name in ("team", "epic"):
         _text(fields.get(name), f"config.fields.{name}")
@@ -352,15 +323,13 @@ def _story(value: Any, config: dict[str, Any]) -> dict[str, Any]:
 
 def _distribution(values: list[float]) -> dict[str, Any]:
     """Expose percentiles only when their sample floors are met."""
-    values = sorted(values)
     output: dict[str, Any] = {"n": len(values), "p50": None, "p75": None, "p90": None}
-    for name, quantile, floor in [("p50", 0.5, 5), ("p75", 0.75, 11), ("p90", 0.9, 29)]:
+    if len(values) < 5:
+        return output
+    percentiles = quantiles(values, n=100, method="exclusive")
+    for name, index, floor in [("p50", 49, 5), ("p75", 74, 11), ("p90", 89, 29)]:
         if len(values) >= floor:
-            # Linear interpolation matches the flow metrics percentile convention.
-            position = (len(values) - 1) * quantile
-            lower = math.floor(position)
-            upper = math.ceil(position)
-            output[name] = values[lower] + (values[upper] - values[lower]) * (position - lower)
+            output[name] = round(percentiles[index], 4)
     return output
 
 
@@ -413,6 +382,11 @@ def build_report(
     """Validate, select, deduplicate, and reconcile a complete report."""
     data = _object(snapshot, "snapshot")
     _text(data.get("site"), "site")
+    for name, selector in (("value_team", value_team), ("team", team), ("epic", epic)):
+        if selector is not None:
+            _text(selector, name)
+    if "value_team" in data:
+        _text(data["value_team"], "value_team")
     window = data.get("window")
     if not isinstance(window, list) or len(window) != 2:
         raise ValidationError("window must contain start and end ISO dates")
@@ -438,7 +412,7 @@ def build_report(
     value_team = value_team or data.get("value_team")
     if value_team is None and len(mappings) == 1:
         value_team = next(iter(mappings))
-    if value_team not in mappings:
+    if value_team is None or value_team not in mappings:
         raise ValidationError("select a value team present in value_teams")
     selected_teams = mappings[value_team]
     if team:
@@ -475,22 +449,43 @@ def build_report(
             raise ValidationError("one issue key refers to multiple immutable identities")
         keys[row["key"]] = row["id"]
         identities[identity] = row
+    selected_team_set = set(selected_teams)
     rows = [
         row
         for row in identities.values()
-        if set(row["teams"]) & set(selected_teams) and (epic is None or row["epic"] == epic)
+        if selected_team_set.intersection(row["teams"]) and (epic is None or row["epic"] == epic)
     ]
     rows.sort(key=lambda row: (row["site"], row["id"]))
     unmapped = sorted(row["id"] for row in identities.values() if not row["teams"])
     partial = bool(missing or unmapped)
+    team_buckets: dict[str, list[dict[str, Any]]] = {member: [] for member in selected_teams}
+    epic_buckets: dict[str, dict[str | None, list[dict[str, Any]]]] = {
+        member: {} for member in selected_teams
+    }
+    shared = []
+    affected = []
+    missing_set = set(missing)
+    for row in rows:
+        members = sorted(selected_team_set.intersection(row["teams"]))
+        for member in members:
+            team_buckets[member].append(row)
+            epic_buckets[member].setdefault(row["epic"], []).append(row)
+        if len(members) > 1:
+            shared.append({"id": row["id"], "teams": members})
+        if missing_set.intersection(row["teams"]):
+            affected.append(row["id"])
     groups = []
+    teams = []
     for member in selected_teams:
-        team_rows = [row for row in rows if member in row["teams"]]
-        epics = sorted({row["epic"] for row in team_rows if row["epic"] is not None})
-        if any(row["epic"] is None for row in team_rows):
-            epics.append(None)
-        for parent in epics:
-            included = [row for row in team_rows if row["epic"] == parent]
+        team_rows = team_buckets[member]
+        teams.append({
+            "team": member,
+            "summary": _summary(team_rows, partial=partial),
+            "issue_ids": [row["id"] for row in team_rows],
+        })
+        parents = epic_buckets[member]
+        for parent in sorted(parents, key=lambda value: (value is None, value or "")):
+            included = parents[parent]
             groups.append({
                 "value_team": value_team,
                 "team": member,
@@ -498,7 +493,7 @@ def build_report(
                 "issue_ids": [row["id"] for row in included],
                 "summary": _summary(included, partial=partial),
             })
-    affected = sorted(row["id"] for row in rows if set(row["teams"]) & set(missing))
+    affected.sort()
     return {
         "schema_version": "1.0",
         "mode": "delivery",
@@ -520,23 +515,10 @@ def build_report(
         "unmapped_issue_ids": unmapped,
         "affected_issue_ids": affected,
         "summary": _summary(rows, partial=partial),
-        "teams": [
-            {
-                "team": member,
-                "summary": _summary(
-                    [row for row in rows if member in row["teams"]], partial=partial
-                ),
-                "issue_ids": [row["id"] for row in rows if member in row["teams"]],
-            }
-            for member in selected_teams
-        ],
+        "teams": teams,
         "groups": groups,
         "stories": rows,
-        "shared_membership": [
-            {"id": row["id"], "teams": sorted(set(row["teams"]) & set(selected_teams))}
-            for row in rows
-            if len(set(row["teams"]) & set(selected_teams)) > 1
-        ],
+        "shared_membership": shared,
         "notes": [
             "Observed cohort differences describe associations.",
             "Distribution floors require 5 samples for p50, 11 for p75, and 29 for p90.",
@@ -550,6 +532,8 @@ def _cell(value: Any) -> str:
     """Escape untrusted text for a Markdown table cell."""
     if value is None:
         return "nothing recorded"
+    if isinstance(value, bool):
+        return "true" if value else "false"
     return _md_escape(html.escape(str(value), quote=False)).replace("\n", " ")
 
 
@@ -636,8 +620,9 @@ def render_markdown(report: dict[str, Any], *, title: str) -> str:
     lines += [
         "",
         "| Key | Epic | Teams | Tag | Tag present | Assistance | Source "
-        "| Status | Blocker | Cycle days | Rework | Business impact |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Status | Delivered in window | WIP at window end "
+        "| Blocker | Cycle days | Rework | Business impact |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in report["stories"]:
         assistance = row["assistance"]
@@ -657,6 +642,8 @@ def render_markdown(report: dict[str, Any], *, title: str) -> str:
             assistance["state"],
             assistance["source"],
             row["status"],
+            row["delivered_in_window"] if row["delivered_in_window"] is not None else "unknown",
+            row["wip_at_to"] if row["wip_at_to"] is not None else "unknown",
             row["blocker"],
             row["cycle_days"],
             row["rework_count"],
