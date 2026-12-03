@@ -212,11 +212,11 @@ def test_pack_manifest_and_plugin_manifest_carry_the_new_name() -> None:
 
 
 def test_platform_engineering_has_no_required_dependency() -> None:
-    """Platform engineering installs alone at version 1.0.0 and names no retired dependency."""
+    """Platform engineering installs alone at version 1.1.0 and names no retired dependency."""
     root = REPO_ROOT / "packs" / "platform-engineering"
     pack = tomllib.loads((root / "pack.toml").read_text(encoding="utf-8"))["pack"]
     plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    assert pack["version"] == "1.0.0" and plugin["version"] == "1.0.0"
+    assert pack["version"] == plugin["version"] == "1.1.0"
     assert pack["name"] == plugin["name"] == "platform-engineering"
     assert pack["install"]["default-scope"] == "repo"
     assert "repo" in pack["install"]["allowed-scopes"]
