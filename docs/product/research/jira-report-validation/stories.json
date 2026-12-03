@@ -1,0 +1,17 @@
+{
+  "site": "tracker.example.test",
+  "window": ["2026-01-01", "2026-01-31"],
+  "snapshot_at": "2026-01-31T23:59:59Z",
+  "value_team": "V",
+  "member_teams_at_snapshot": ["A", "B"],
+  "assistance_label": "ai-assisted",
+  "explicit_unassisted_field": "team-reviewed-no-assistance",
+  "partial_mapping_case": {"teams_with_current_mapping": ["A"], "expected_missing_team": "B", "expected_missing_issue_ids": ["101", "103", "104"]},
+  "stories": [
+    {"id": "101", "epic": "E1", "teams": ["A", "B"], "labels": ["ai-assisted", "quality"], "classification": null, "status": "done", "cycle_days": 3, "reopened": false, "blocker": null, "impact": null},
+    {"id": "102", "epic": "E1", "teams": ["A"], "labels": ["ai-assisted"], "classification": null, "status": "done", "cycle_days": 4, "reopened": true, "blocker": null, "impact": {"measure": "handling time", "baseline": 14, "later": 11, "unit": "minutes", "source": "synthetic paired observations"}},
+    {"id": "103", "epic": "E2", "teams": ["B"], "labels": [], "classification": "team-reviewed-no-assistance", "status": "done", "cycle_days": 5, "reopened": false, "blocker": null, "impact": null},
+    {"id": "104", "epic": "E2", "teams": ["B"], "labels": ["quality"], "classification": null, "status": "done", "cycle_days": 3, "reopened": false, "blocker": null, "impact": null},
+    {"id": "105", "epic": "E1", "teams": ["A"], "labels": [], "classification": null, "status": "in progress", "cycle_days": null, "reopened": false, "blocker": "waiting on review", "impact": null}
+  ]
+}

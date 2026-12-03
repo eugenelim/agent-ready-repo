@@ -25,6 +25,9 @@ contract:
     - approve-confluence-publish
 whatChanges: "After installing the Atlassian pack, you can ask for your team's full backlog in plain language and receive a structured, annotated result — grouped by readiness, with scope and completeness disclosed — without opening a browser or writing JQL. The pack selects the right workflow for each request: orient first (read-only), improve unclear work when needed (draft), and write only after the requested change is explicit and confirmed. You do not need to know which skill handles each stage."
 skills:
+  - name: jira-delivery
+    description: "Publish design slices as Jira issues assigned by cluster, verify session progress on the issue, and release accepted dependencies."
+    humanTouches: 1
   - name: jira-team-status
     description: "Read-only team backlog snapshot — grouped by readiness (ready to pull, needs story work, blocked, in progress), with scope and completeness disclosed before any grouped data. Activates from natural team-and-backlog language."
     humanTouches: 1

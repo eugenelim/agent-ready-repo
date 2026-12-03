@@ -27,6 +27,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import shlex
 import socket
@@ -758,6 +759,7 @@ class JiraClient:
         guarded_write: RemoteActionReceipt | None = None,
         verified_plan: _pw.VerifiedPlan | None = None,
         confirmed_delete: bool = False,
+        single_origin_once: bool = False,
     ) -> httpx.Response:
         if files is not None and json_body is not None:
             # Caller bug: httpx would silently drop the JSON body in favor
@@ -786,12 +788,13 @@ class JiraClient:
             confirmed_delete=confirmed_delete,
             verified_plan=verified_plan,
         )
-        follow = _pw.may_follow_redirect(method)
+        follow = _pw.may_follow_redirect(method) and not single_origin_once
 
         async with self._sem:
             last_exc: Exception | None = None
             last_status: int | None = None
-            attempts = 1 if guarded_write is not None or verified_plan is not None else (
+            once = single_origin_once or guarded_write is not None or verified_plan is not None
+            attempts = 1 if once else (
                 self._intake_policy.max_attempts
                 if self._intake_policy is not None
                 else MAX_RETRIES
@@ -820,6 +823,8 @@ class JiraClient:
                         )
                 except httpx.TransportError as exc:
                     last_exc = exc
+                    if single_origin_once:
+                        break
                     import asyncio  # noqa: PLC0415 — lazy, cached after __init__
                     delay = (
                         self._intake_policy.retry_delay(attempt, None)
@@ -881,6 +886,8 @@ class JiraClient:
                     )
                 if resp.status_code == 429 or 500 <= resp.status_code < 600:
                     last_status = resp.status_code
+                    if single_origin_once:
+                        break
                     retry_after = resp.headers.get("Retry-After")
                     delay = (
                         self._intake_policy.retry_delay(attempt, retry_after)
@@ -1051,6 +1058,34 @@ class JiraClient:
             return {}
         return self._json(resp)
 
+    async def cluster_actor(self) -> str:
+        """Read the account on the configured Jira Cloud origin without redirects."""
+        self.assert_writes_supported()
+        if self.flavor != FLAVOR_CLOUD or self._intake_policy is not None:
+            raise JiraError("cluster assignment requires a write-capable Jira Cloud connection")
+        response = await self._request("GET", f"{self._api}/myself", single_origin_once=True)
+        identity = self._json(response)
+        actor = identity.get("accountId") if isinstance(identity, dict) else None
+        if not isinstance(actor, str) or not actor:
+            raise JiraError("Jira did not identify the acting account")
+        return actor
+
+    async def create_cluster_issue(self, fields: Mapping[str, Any]) -> dict:
+        """Send the claimed Cloud issue once. A lost response requires reconciliation."""
+        response = await self._request(
+            "POST", f"{self._api}/issue", json_body=_adf_wrap_fields({"fields": fields}),
+            single_origin_once=True,
+        )
+        return self._json(response)
+
+    async def get_cluster_issue(self, key: str) -> dict:
+        """Read back issue fields on the same origin without following a move or redirect."""
+        response = await self._request(
+            "GET", f"{self._api}/issue/{key}", single_origin_once=True,
+            params={"fields": "project,issuetype,assignee,summary,description,labels,creator"},
+        )
+        return self._json(response)
+
     async def update_issue(
         self,
         issue_key: str,
@@ -1164,6 +1199,26 @@ class JiraClient:
             guarded_write=guarded_write,
         )
         return self._json(resp) if resp.content else {}
+
+    async def add_verified_comment(
+        self, issue_key: str, body_text: str, *, guarded_write: RemoteActionReceipt
+    ) -> None:
+        """Send a guarded milestone once and verify the exact issue comment by ID."""
+
+        created = await self.add_comment(issue_key, body_text, guarded_write=guarded_write)
+        comment_id = created.get("id") if isinstance(created, dict) else None
+        if not isinstance(comment_id, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", comment_id):
+            raise JiraError("comment ID unavailable for readback")
+        path = f"{self._api}/issue/{issue_key}/comment/{comment_id}"
+        response = await self._request("GET", path)
+        observed = self._json(response)
+        expected = _adf_paragraph(body_text) if self._flavor == FLAVOR_CLOUD else body_text
+        if (
+            not isinstance(observed, dict)
+            or observed.get("id") != comment_id
+            or observed.get("body") != expected
+        ):
+            raise JiraError("comment readback did not match")
 
     async def add_attachment(self, issue_key: str, file_path: Path) -> list[dict]:
         """POST /issue/{key}/attachments. Requires the

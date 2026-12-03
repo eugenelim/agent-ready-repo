@@ -1,0 +1,21 @@
+{
+  "id": "jira-delivery",
+  "name": "Jira Ticket Delivery",
+  "version": "1.0.0",
+  "description": "Publish researched design slices as Jira issues assigned by cluster, verify selected ticket edits, admit or recover an agent session, mirror approved delivery evidence and release eligible dependent work.",
+  "category": "workflows",
+  "tags": ["jira", "delivery", "sessions", "dependency", "coordination"],
+  "license": "MIT",
+  "deps": {
+    "skills": [
+      {"name": "jira", "source": "this pack", "purpose": "Read an issue, preview a field update and verify the approved write."},
+      {"name": "jira-brief-intake", "source": "this pack", "purpose": "Normalize the selected issue for repository work."},
+      {"name": "work-intake", "source": "core pack", "purpose": "Route normalized source and govern refresh authority."},
+      {"name": "jira-refresh", "source": "this pack", "purpose": "Send only separately approved milestone writes and persist their results."}
+    ],
+    "system": ["git", "python3"]
+  },
+  "input": {"arguments": "A completed research and design handoff with cluster owners, one selected Jira Software issue or bounded backlog, the trusted site, and an explicitly selected repository and session host when launching."},
+  "output": {"artifacts": ["Verified edit result, local launch receipt or manual handoff, authorized milestone result, or per-issue dependency readiness."]},
+  "targets": {"default": {"file": "SKILL.md"}}
+}

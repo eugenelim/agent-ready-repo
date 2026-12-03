@@ -77,3 +77,5 @@ Appetite is a stopping rule per brief, not one time box for the capability. Brie
 - Brief `everyday-supervisors-delivery`.
 - Brief `ferryman-local-delivery`.
 - Brief `authority-and-scale-delivery`.
+
+The [Jira ticket session](FEAT-0037-jira-ticket-session-delivery.md) consumes host admission, ownership and recovery here. Its adapter can request a run and reflect evidence. The runner owns execution and human gates.

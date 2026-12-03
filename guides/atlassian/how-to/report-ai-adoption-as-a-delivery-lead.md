@@ -63,7 +63,16 @@ Without it, name the projects:
 Run Q1 2026 flow metrics for PROJ1, PROJ2, and PROJ3 with cohort split, then produce a program-level adoption report.
 ```
 
-The report adds one row per team or project and aggregate totals. Collection runs one scope at a time, so large programs need a script.
+Program mode combines flow measurements for the same reporting window. When
+you include a cohort breakdown, it aggregates the assisted and comparison
+groups across the scopes that have those measurements. Individual team rows
+from Jira Align have no cohort split. Collection runs one scope at a time.
+
+For a single Epic, [read its stated outcome beside its delivery measures](read-epic-outcomes-in-jira.md).
+That view gives you the team's goal and the work delivered during the window.
+The pack has no combined AI impact report for an Epic, its delivery team, and
+the value team responsible for the outcome. Treat differences between cohorts
+or windows as observations. They cannot establish how much AI caused.
 
 ## Share the report
 

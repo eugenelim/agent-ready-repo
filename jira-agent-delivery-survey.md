@@ -1,0 +1,30 @@
+# From a Jira work item to an agent session
+
+> Discipline: applied (practitioner-pattern survey)
+
+Reviewed 3 December 2026. This survey asks what a skill must know to start work from a ticket and keep the ticket accurate when a run stalls, a request repeats, or a person changes the ticket. The sources describe platform contracts and a reference implementation. They provide no comparative timing or reliability measurements for this pack.
+
+## What crosses platforms
+
+**Track the work item, the request to start work, and the running session separately. [moderate]** Symphony tracks a running worker against an issue and checks the tracker again before retrying. Linear creates a session for a delegation and routes later prompts into that session. Jira's remote agent protocol lets several conversations concern the same issue. Across these three publishers, the useful common rule is that a worker's exit describes one attempt. Evidence of the requested handoff belongs on the ticket. [Symphony specification, §§8 and 11](https://github.com/openai/symphony/blob/main/SPEC.md) · [Linear agent interaction](https://linear.app/developers/agent-interaction) · [Jira remote agent contexts](https://developer.atlassian.com/platform/forge/remote-agents-in-jira/)
+
+**Give users a way to see where an accepted request went. [moderate]** Symphony specifies per-issue runtime observations and retry details. Linear can show the session link, a request for input, an error, and the outcome. Jira's experimental bulk agent invocation returns a result for each requested issue while work continues. A pack can borrow this distinction by returning a session reference immediately upon confirmed start, then reporting evidence or a blocker at the next handoff. [Symphony observability contract](https://github.com/openai/symphony/blob/main/SPEC.md) · [Linear session states and URLs](https://linear.app/developers/agent-interaction) · [Jira agent invocation results](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-agents/)
+
+## Which parts transfer to Jira
+
+| Pattern | Platform evidence | Implication for the pack |
+| --- | --- | --- |
+| Resolve the exact edit | Jira's issue-edit endpoint ignores transitions. A separate lookup returns transitions available to the current user from the current state, including required field metadata on request. [Issue API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) | Read the issue and resolve capabilities before proposing the edit. Confirm its postcondition by reading Jira. Report partial success when a progress update succeeds and a transition fails. |
+| Accept repeated delivery | Jira can redeliver webhooks. Its delivery identifier stays stable across retries within a tenant. Atlassian recommends acknowledging receipt quickly and processing asynchronously. [Webhook retries](https://developer.atlassian.com/cloud/jira/platform/webhooks/) | If webhook intake ships, bind the tenant and delivery ID before dispatch. A reread should catch a withdrawn request. Test duplicate delivery and updates produced by the integration itself. |
+| Recover an unknown write | Jira's throttling guidance limits automatic retries to suitable idempotent requests with a retry delay. Its experimental launch API distinguishes an already-started run from an uncertain start. [Rate limits](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/) · [Agent invocation](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-agents/) | When a reply is lost after a comment or launch, look up the operation's existing result before another attempt. If lookup cannot resolve it, show the uncertainty and preserve the original request identity. |
+| Reuse a conversation intentionally | A new Jira assignment or mention gets a fresh context. A follow-up supplies the existing context ID. Jira makes contexts private to the agent and user. Linear distinguishes session creation from a later prompt. [Jira contexts](https://developer.atlassian.com/platform/forge/remote-agents-in-jira/) · [Linear events](https://linear.app/developers/agent-interaction) | A second intentional request can start another session on the same ticket. Keep public progress concise and leave private conversation content in its session. |
+
+Platform-specific rows state each vendor's documented behavior. Confidence in transferring them unchanged to this pack is **[low]** until tested with its host and Jira permissions. Documentation from the same publisher counts as one source.
+
+## Deployment choice and proof
+
+For the first local pilot, invoke the skill with a selected Jira issue and an available session host. This tests the user journey without operating an inbound endpoint. Capture time from invocation to verified Jira update, distinct sessions per accepted request, and whether a teammate can find the blocker or evidence from the ticket. Compare against the same tasks done manually. The sources do not establish a response-time target.
+
+For a later pilot triggered inside Jira, first check the site's supported agent capabilities. A registered remote agent can receive assignments and mentions through Forge and an Agent2Agent server. The experimental Jira invocation API addresses a Rovo agent by ID. An adopter who only installed portable skills still needs an execution host and a way to bind a Jira request to it. [Forge remote agent connector](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent-connector/) · [Jira agent API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-agents/)
+
+Exercise four cases before expanding rollout. Replay the same launch after a lost response and count the sessions. Withdraw a ticket before a queued retry and check that work stays stopped. Change a protected field between preview and write and check that the human edit survives. Finish an agent run without acceptance evidence and check that the ticket still shows which handoff remains.

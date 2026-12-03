@@ -1186,11 +1186,13 @@ CONSTRUCTION_TEST_PATH = "tools/test_local_ci_shared_test_deduplication.py"
 # pack path in the generate-iac, release-loop and prepare-release-handoff
 # commands, in place: standalone stays 85 lines and composed stays 84.
 # Root/tool batch membership, ordering and composed exclusions are unchanged.
+# The Jira delivery suite adds one command to each recipe. HEAD reproduced both
+# prior digests before adding that command beside the Epic outcome tests.
 APPROVED_STANDALONE_PLAN_DIGEST = (
-    "b6b915017107e5d2bfe3e59c0110ab219ddb8e277e52204e43d10e5826d999a2"
+    "3bd8f706436ee498674af5a9cd38533f283a19d5ea1e9c2096f30af56fb92d73"
 )
 APPROVED_COMPOSED_PLAN_DIGEST = (
-    "d7e7233652b25302634a0e3529f02918e063af02a393e9da6180a6c48216da4b"
+    "004722cfb5b08beb66acf09e07e5be1d2e036f7af9f70ecb2ea967eb16b4c180"
 )
 
 # Approved bytes of every surface this change must leave alone, taken from the

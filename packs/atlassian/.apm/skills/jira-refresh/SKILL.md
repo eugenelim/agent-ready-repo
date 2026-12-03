@@ -39,6 +39,25 @@ that action. Jira SSO-cookie authentication remains read-only for refresh:
 every non-GET/HEAD write-back action refuses before the client transport is
 called.
 
+## Delivery session milestones
+
+For a session progress comment, call `write_back` with `action="comment"` and
+`verify_comment=True` after the shared refresh confirmation. Use one stable
+confirmation ID per approved milestone, including after restart. Include its stable,
+public-safe milestone reference in the approved text so distinct updates can be
+told apart without exposing the session transcript. The processor
+writes the pending receipt before sending, then reads the returned comment ID
+on the same issue and checks the approved body before marking success.
+
+Recover by inspecting the artifact's durable receipt for that confirmation.
+An existing success for the same issue and exact payload returns
+`milestone_already_recorded` even after a source revision change. A succeeded
+verified-comment receipt completes that milestone. A pending receipt, including
+`remote_effect_unknown` or `receipt_update_failed`, parks the mirror for
+operator reconciliation. Keep the session and its acknowledgment while parked.
+A new source revision or another confirmation cannot authorize a replay of an
+unresolved milestone. A worker exit alone supplies no closure approval.
+
 ## Output rendering
 
 <!-- agentbundle:output-rendering:start -->

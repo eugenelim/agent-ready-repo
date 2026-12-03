@@ -1,0 +1,64 @@
+{
+  "completed_handoffs": {
+    "research-summary-r1": {
+      "kind": "desk-research",
+      "completed_at": "2026-08-17T11:54:00Z",
+      "finding": "Sample operators need to inspect invalid import rows and find imported entries by title or category."
+    },
+    "architecture-decision-r1": {
+      "kind": "architect-design",
+      "completed_at": "2026-08-17T12:00:00Z",
+      "decision": "Separate catalogue ingestion and validation from search and filtering. Assign one accountable owner to each cluster."
+    }
+  },
+  "plan": {
+    "batch": "1189cb1e-bd63-46a6-9c90-728f77977a26",
+    "research": "research-summary-r1",
+    "design": "architecture-decision-r1",
+    "handoff_at": "2026-08-17T12:00:00Z",
+    "site": "https://tracker.example.test",
+    "project": "PROJ",
+    "issue_type": "10001",
+    "actor": "fixture-operator",
+    "clusters": {
+      "catalogue": "fixture-owner-a",
+      "navigation": "fixture-owner-b"
+    },
+    "tickets": [
+      {
+        "id": "catalogue-import",
+        "cluster": "catalogue",
+        "summary": "Import the sample catalogue",
+        "description": "Read a valid sample and report the imported rows."
+      },
+      {
+        "id": "catalogue-errors",
+        "cluster": "catalogue",
+        "summary": "Report invalid catalogue rows",
+        "description": "Return the row number for invalid values."
+      },
+      {
+        "id": "navigation-search",
+        "cluster": "navigation",
+        "summary": "Search catalogue entries",
+        "description": "Return matching sample entries by title."
+      },
+      {
+        "id": "navigation-filter",
+        "cluster": "navigation",
+        "summary": "Filter the search results",
+        "description": "Restrict matching entries to the selected category."
+      }
+    ]
+  },
+  "milliseconds": {
+    "prepare_and_authorize": 1800,
+    "get_actor": 180,
+    "create_issue": 420,
+    "get_issue": 160,
+    "worker_until_milestone": 45000,
+    "deliver_session_event": 220,
+    "post_comment": 320,
+    "get_comment": 140
+  }
+}

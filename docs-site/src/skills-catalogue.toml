@@ -508,6 +508,12 @@ want = "Fix a Jira defect"
 ask = "Fix PROJ-123."
 gets = "A diagnosis and fix for the Jira defect."
 
+[skills.jira-delivery]
+job = "Build it"
+want = "Publish and deliver planned Jira work"
+ask = "Create tickets from this design, assign each cluster, and track session progress."
+gets = "Verified ticket keys, cluster owners, and evidence of session progress."
+
 [skills.navigate-decisions]
 job = "Build it"
 want = "Look up past decisions"

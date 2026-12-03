@@ -82,7 +82,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "0.10.7"
+      "version": "0.11.0"
     },
     {
       "author": {
@@ -162,7 +162,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "0.9.10"
+      "version": "0.9.11"
     },
     {
       "author": {

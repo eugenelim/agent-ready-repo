@@ -13,9 +13,15 @@ status: stable
 backlog. If `docs/product/` is canonical and Jira is only for reporting, use
 [repo-first projection](README.md#which-mode-are-you-in) instead.
 
-Ask in your own words. The agent selects the right workflow, starts read-only, and only writes to Jira after you see a preview and approve that exact change.
+Once research and design are complete, ask “Create the design slices in Jira. Assign the intake cluster to its delivery lead and the reporting cluster to its analyst. Show me the mapping first.” Supply the target Jira project and an unambiguous account for each cluster. The delivery skill previews the tickets, creates the approved items and verifies their assignees. Its result identifies any item still waiting for readback.
 
-**Reviewing and drafting do not change Jira. Only an explicitly approved update request writes to Jira.**
+When an agent session reports progress, use its verified issue key for the milestone update. The person assigned to the cluster remains accountable for the issue. The automated timing exercise uses synthetic owners and session events and requires no Jira account.
+
+For a quick edit, name the issue, field, and new value in your agent session.
+For example, “Set PROJ-101’s priority to High.” The agent reads that issue and
+previews the change. Approve the digest for that issue to apply it with token
+authentication. A single-field edit skips the backlog review and story rewrite.
+[Review the preview and undo options](#update-approved-jira-issues).
 
 Jump to what you need:
 
@@ -62,8 +68,9 @@ The default profiles bound pages, items, bytes, timeouts, retries, and backoff.
 Configured destinations must be profile-allowed HTTPS hosts and pass address
 validation before credentials are resolved. Partial results are explicit.
 
-**Likely follow-up:** review the proposed route and answer any ambiguity or
-confidentiality question, then continue with the named processor.
+To start a worker, ask “Start a delivery session for PROJ-123 in this repository.” The `jira-delivery` skill checks admission and the host's ability to reserve a writer. It returns the confirmed session identity or a manual handoff. Keep the request ID if the host reply is lost.
+
+Ask for a milestone update or to check which selected tickets can proceed. Each Jira write needs separate approval. A dependent becomes eligible when its prerequisite has acceptance evidence for the current revision. Board assignment alone does not start a worker.
 
 → [Choose a tracker integration](/agent-ready-repo/docs/guides/_shared/how-to/choose-a-tracker-integration/)\
 → [Tracker vocabulary](/agent-ready-repo/docs/guides/_shared/reference/tracker-vocabulary/)

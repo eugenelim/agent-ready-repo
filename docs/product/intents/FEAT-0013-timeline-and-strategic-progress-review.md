@@ -397,32 +397,10 @@ From the parent's de-risk and both research rounds, 2026-09-23/24 —
 
 ## Decomposition
 
-Decomposed 2026-09-23 into a **delivery brief** —
-[a progress answer that cannot hide behind one number](../briefs/timeline-and-strategic-progress-review.md).
-It carries a candidate cut of three slices; nothing is confirmed and no spec
-exists. The brief owns slice membership.
+The [strategic progress review brief](../briefs/timeline-and-strategic-progress-review.md) owns the forecast and the review. The forecast consumes the flow distribution. The review shows delivery confidence alongside the outcome reading recorded against the intent. An absent reading renders as “nothing recorded.”
 
-### Why the cut goes this way
-
-- **The de-risk moved the deliverable, and the cut follows it.** The binding
-  constraint is completion rather than availability: the discipline exists,
-  needs no tooling, and is skipped anyway. So the first slice is the one that
-  makes an unchecked outcome recordable, not the one that builds the review.
-- **The slot is separable and is the smallest change that alters the
-  incentive.** Nothing in the model can currently record that an outcome went
-  unchecked, which is why 152 declarations produced zero checks — the absence is
-  invisible and therefore costless.
-- **The forecast is separable** because it reads the sibling's throughput and
-  answers the date question alone.
-- **The review is a slice, not an assembly.** The two separations live there,
-  and keeping them from collapsing is the feature's whole point rather than a
-  rendering detail.
-- **Considered and rejected: folding the slot into the review.** It would make
-  the outcome column structurally empty on day one, which is indistinguishable
-  from the status quo and defeats the reframe the de-risk produced.
+The [AI-assistance reporting intent](FEAT-0038-jira-ai-assistance-and-delivery-impact.md) supplies an optional delivery comparison for Jira. A change in cycle time can inform a delivery discussion. A claim about customer or business impact still needs its own measure, baseline and reading.
 
 ## Readiness
 
-- **Route:** the Ready brief `timeline-and-strategic-progress-review`. Run `delivery-forecast-with-uncertainty` then `progress-review-two-answers`, both Draft, neither approved. Both wait on `FEAT-0012`'s distribution slice.
-- **Verified 2026-11-05:** both use recorded fixtures only. The release-history row in `progress-review-two-answers` named a missing changelog file and now names a fragment.
-- **Agent-only proof:** a rendered forecast always shows its range and sample size, and an outcome with no reading renders as its declaration above an explicit "nothing recorded".
+Use the forecast slice once the flow distribution is available. Check that a reviewer can recover the sample and uncertainty from a rendered forecast. Run the review slice with both an observed outcome and a missing reading.

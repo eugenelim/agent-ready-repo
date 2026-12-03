@@ -406,6 +406,29 @@ def test_a_pending_receipt_still_authorizes_its_endpoint_through_the_guard(intak
     assert [r.path.rsplit("/", 1)[-1] for r in intake_fake.writes] == ["comment", "transitions"]
 
 
+@pytest.mark.parametrize("matches", [True, False])
+def test_verified_comment_reads_only_the_created_comment(intake_fake: Any, matches: bool) -> None:
+    """A server acknowledgment succeeds only after reading the approved milestone."""
+
+    def readback(request: Any) -> httpx.Response | None:
+        if request.path.endswith("/comment/10000"):
+            return httpx.Response(200, json={"id": "10000", "body": "ready" if matches else "changed"})
+        return None
+
+    async def exercise() -> None:
+        async with _intake_client() as client:
+            send = client.add_verified_comment("EX-1", "ready", guarded_write=_receipt("comment"))
+            if matches:
+                await send
+            else:
+                with pytest.raises(_client.JiraError, match="readback"):
+                    await send
+
+    intake_fake.override = readback
+    run(exercise())
+    assert [r.method for r in intake_fake.requests] == ["POST", "GET"]
+
+
 # --- AC36, AC38: the SSO-cookie client -------------------------------------------------------------
 
 SSO = SsoConfig(

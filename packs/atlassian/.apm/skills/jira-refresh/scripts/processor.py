@@ -150,6 +150,37 @@ def _load_profile(path: Path) -> dict[str, Any]:
     return cast(dict[str, Any], profile)
 
 
+def _check_milestone_ledger(
+    refresh: Any, store: Any, receipt: Any, source_revision: str
+) -> None:
+    """Bind a delivery comment to the stored Jira source and all prior milestone attempts."""
+
+    if type(receipt) is not refresh.RemoteActionReceipt or receipt.status != "pending":
+        raise refresh.RefreshRefusal("invalid_remote_receipt")
+    read = refresh._intake_guard_callable("read_handoff_repository_content")
+    snapshot = read(store.repository_root, store.artifact_path)
+    if not snapshot.allowed or refresh.digest_bytes(snapshot.content) != store.artifact_digest:
+        raise refresh.RefreshRefusal("fingerprint_mismatch")
+    authority = refresh.parse_source_authority(snapshot.content.decode("utf-8"))
+    if (
+        authority.mode != "tracker-origin"
+        or authority.source_ref not in {f"jira://{receipt.target}", f"jira://issue/{receipt.target}"}
+        or authority.tracker_profile != {"id": PROFILE_ID, "version": PROFILE_VERSION}
+        or authority.source_revision != source_revision
+    ):
+        raise refresh.RefreshRefusal("milestone_source_mismatch")
+    for previous in authority.remote_actions:
+        if (
+            previous["action"] == "comment"
+            and previous["target"] == receipt.target
+            and previous["payload_digest"] == receipt.payload_digest
+        ):
+            if previous["status"] == "pending":
+                raise refresh.RefreshRefusal("remote_effect_unknown")
+            if previous["status"] == "succeeded":
+                raise refresh.RefreshRefusal("milestone_already_recorded")
+
+
 async def write_back(
     *,
     client: object,
@@ -165,6 +196,7 @@ async def write_back(
     refresh_runtime: object | None = None,
     destination_resolver: Callable[[str], Collection[str]] | None = None,
     now: datetime | None = None,
+    verify_comment: bool = False,
 ) -> WriteBackResult:
     """Perform one confirmed allowlisted Jira remote mutation."""
 
@@ -172,6 +204,8 @@ async def write_back(
     try:
         profile = _load_profile(PROFILE_PATH)
     except RuntimeError:
+        return WriteBackResult("unsupported_capability", action, target)
+    if verify_comment and action != "comment":
         return WriteBackResult("unsupported_capability", action, target)
     if action not in set(profile["capabilities"]) - {"acquire"}:
         return WriteBackResult("unsupported_capability", action, target)
@@ -221,6 +255,8 @@ async def write_back(
             used_confirmation_ids=receipt_store.confirmation_ids(),
             now=now or datetime.now(UTC),
         )
+        if verify_comment:
+            _check_milestone_ledger(refresh, receipt_store, receipt, source_revision)
     except refresh.RefreshRefusal as exc:
         return WriteBackResult(str(exc), action, target)
     except Exception:
@@ -231,7 +267,11 @@ async def write_back(
         return WriteBackResult("pending_receipt_failed", action, target)
 
     try:
-        if action == "comment":
+        if verify_comment:
+            await client.add_verified_comment(
+                target, str(canonical_payload["body"]), guarded_write=receipt
+            )
+        elif action == "comment":
             await client.add_comment(
                 target, str(canonical_payload["body"]), guarded_write=receipt
             )
@@ -242,6 +282,10 @@ async def write_back(
                 guarded_write=receipt,
             )
     except Exception:
+        if verify_comment:
+            # A missing acknowledgment or failed readback cannot prove no POST landed.
+            # The durable pending receipt blocks replay even with a new confirmation.
+            return WriteBackResult("remote_effect_unknown", action, target, digest, receipt)
         failed_receipt = replace(receipt, status="failed")
         try:
             receipt_store.record(failed_receipt)

@@ -42,17 +42,12 @@ The guarded-write boundary accepts a structurally matching receipt without a sha
 - Locator: workspace.toml
 - Revision: 581dd8b7aefba04f566e4ea9a3213da8c6afb55d
 
-## Current truth
+## Implementation slices
 
-Verified 2026-11-05: `RemoteReceiptWriteResult` and `GuardedWriteResult` in `refresh.py` each carry an unconstrained `code: str`; `RefreshResult` validates against `RESULT_CODES` at construction.
+1. **Reject a forged write receipt before dispatch.** The Jira client's guarded POST check reads status, action and target from its argument. Use a shared receipt identity across the runtime modules and retain the pending-state, action and endpoint checks. Exercise the real loading path with both a legitimate receipt and a structurally identical impostor. The impostor produces zero requests.
+2. **Make each processor result explicit.** Inventory emitted codes in Core and the Jira Software and Align processors. Close each result type at construction and exercise its callers with valid and unknown codes. Include the case where the remote call succeeds but the final receipt cannot be saved. That result requires reconciliation before a repeat.
 
-## Readiness
-
-- **Route:** new-spec. Two independent parts, one session each if the owner prefers.
-- **First slice:** a closed code set per result type, validated at construction like `RefreshResult`, covering the core types and each Jira processor's `WriteBackResult`.
-- **Second slice:** receipt runtime identity, tested with a receipt-shaped impostor.
-- **Agent-only proof:** unit tests; a typo code raises.
-- **Manual dependency:** none.
+The [session progress slice](FEAT-0037-jira-ticket-session-delivery.md) consumes these results so a failed acknowledgment cannot silently become a second comment or transition.
 
 ## Non-goals
 

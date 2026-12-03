@@ -30,6 +30,7 @@ Then say "set up credentials" and give an API token, or use [SSO sign-in](../../
 
 ## Skills
 
+- **`jira-delivery`** — Creates design slices as tickets assigned by cluster, starts or recovers a host session for a selected issue, verifies approved updates, and checks which dependants can proceed.
 - **`jira-team-status`** — Shows the team backlog by readiness.
 - **`jira-story-triage`** — Reviews story readiness and drafts rewrites.
 - **`jira`** — Reads and updates Jira issues, with confirmation before any write.

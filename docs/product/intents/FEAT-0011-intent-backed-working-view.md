@@ -586,4 +586,4 @@ them decides membership.
 - **Deferred by owner:** `tracker-working-view-linear` and `tracker-working-view-jira-align` become named later work. They add no new rule, and no adopter has asked.
 - **Verified 2026-11-05:** every spec checks against recorded fixtures or handler doubles ("no test reaches a live tracker"). The write-path "manual QA" transcript in each is evidence of a run no test makes. Accept a fixture-derived confirmation transcript as the criterion's evidence and keep the live run as a non-blocking follow-up.
 - **Fixed 2026-11-05:** six specs named `packs/<pack>/CHANGELOG.md`, which no longer exists. The release-history row now names a fragment in `docs/product/changelog.d/`.
-- **Open check before approval:** `jira-epic-outcome-view` already ships a Jira view at the Epic rung. The Jira spec must say what it adds beyond it.
+- **Jira acceptance boundary:** the existing Epic outcome view reads tracker-native work. The working-view slice creates or links projected work and returns approved shaped content. Once the issue exists, [ticket-to-session delivery](FEAT-0037-jira-ticket-session-delivery.md) owns launch and progress handoff.
