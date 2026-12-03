@@ -1,5 +1,9 @@
 [
   {
+    "query": "Create tickets for these researched design slices and assign the clusters to their owners",
+    "should_trigger": true
+  },
+  {
     "query": "Launch a session for this Jira issue",
     "should_trigger": true
   },

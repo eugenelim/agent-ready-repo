@@ -11,4 +11,4 @@ The 39 launch, frontier and cross-pack processor checks passed against generic f
 
 The Codex repo-scope install exposed both helper entry points. The installed launch helper issued a dispatch permit in a temporary checkout, and the frontier helper returned an empty selection for empty input. No live worker or remote issue was used.
 
-Ruff, mypy, catalogue precheck and the site build passed. The rendered site had 45,191 valid internal links across 793 pages. Live timings, site permissions and teammate usability remain for the pilot.
+Ruff, mypy, catalogue precheck and the site build passed. The rendered site had 45,191 valid internal links across 793 pages. The [automated cluster benchmark](cluster-benchmark.md) covers AC-0005 and AC-0006. It creates four synthetic issues for two owners and verifies the session update with no external service or operator interaction.

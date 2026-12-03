@@ -249,6 +249,7 @@ specific cause, then act on the band:
 | Who am I? | `python '<skill-dir>/scripts/jira.py' whoami` |
 | Fetch one issue | `python '<skill-dir>/scripts/jira.py' get-issue PROJ-123 [--fields ... --expand ...]` |
 | JQL search | `python '<skill-dir>/scripts/jira.py' search "<JQL>" [--fields ... --limit ...]` |
+| Apply a reviewed cluster plan | Use `jira-delivery` to preview the handoff and approve its digest. For each planned ticket, send its plan on stdin to `cluster-ticket --repository ROOT --approved-digest DIGEST --item ID`. If the effect is unknown, locate the matching issue by its returned marker and pass `--reconcile-key KEY` for read-only verification. |
 | Create an issue | `python '<skill-dir>/scripts/jira.py' create-issue --field KEY=VALUE ...` (or `--data-file body.json`) |
 | Preview an update (read-only) | `python '<skill-dir>/scripts/jira.py' plan-update PROJ-123 --field KEY=VALUE ... [--disposition KEY=keep\|append\|replace ...] [--no-notify]` — prints current value, proposed value, disposition, a `digest:` line and a `plan_file:` line |
 | Update an issue | `python '<skill-dir>/scripts/jira.py' update-issue PROJ-123 --plan <plan_file> --approved-digest <digest> [--allow-lossy]` — only after the person approved that digest |

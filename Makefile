@@ -656,6 +656,7 @@ $(PYTHON) -m pytest packs/atlassian/tests/skills/jira-align/test_align_preserve_
 $(PYTHON) -m pytest packs/atlassian/tests/skills/write-back-flow/ -q
 $(PYTHON) -m pytest packs/atlassian/tests/skills/flow-metrics/ -q
 $(PYTHON) -m pytest packs/atlassian/tests/skills/jira-epic-outcome-view/ -q
+$(PYTHON) -m pytest packs/atlassian/tests/skills/jira-delivery/ -q
 $(PYTHON) -m pytest packs/atlassian/tests/skills/jira-brief-intake/ -q
 $(PYTHON) -m pytest packs/atlassian/tests/skills/jira-align-brief-intake/ -q
 $(PYTHON) -m pytest packs/github/tests/skills/github-brief-intake/ -q

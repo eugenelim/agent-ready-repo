@@ -1,10 +1,20 @@
 # Jira Software delivery from a foreground session
 
-Draft extension of the [tracker adapter contract](06-tracker-integration-and-authority.md) for a team that already has Jira issues.
+Draft extension of the [tracker adapter contract](06-tracker-integration-and-authority.md) for a team publishing a completed design to Jira or continuing work on existing issues.
 
 The Atlassian pack reads and edits Jira. Core routes repository work. The selected host owns the worker and its workspace.
 
-A person can request one approved edit without starting a session, or start one eligible session without granting ongoing mirror rights. The existing Jira Software projection spec owns creating missing issues for canonical intents.
+A person can request one approved edit without starting a session, or start one eligible session without granting ongoing mirror rights. The general projection spec owns the mapping from canonical intent to tracker hierarchy.
+
+## Publish the design handoff
+
+The delivery plan names the research and design inputs, completion timestamp, Jira site and project, stable slice identifiers and one Jira account per cluster. Preview the complete issue and owner mapping before publication. Allocation belongs to the approved plan. Issue descriptions and worker messages confer no authority to change it.
+
+Reserve each slice before its create request and include the cluster owner at creation. Read the issue back before reporting it assigned. A lost create response keeps the reservation open until the original issue can be reconciled. Report the verified keys and remaining slices separately.
+
+Start the creation clock at handoff completion. Stop the first-ticket clock at its verified readback and the backlog clock at the final verified assignment. Measure progress from its observed session event to Jira comment readback. A deterministic synthetic clock makes these intervals reproducible without a service account.
+
+## Ticket and session handoff
 
 | Handoff | Decision and durable evidence | Recovery |
 | --- | --- | --- |

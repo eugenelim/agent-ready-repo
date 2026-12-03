@@ -10,6 +10,7 @@ Subcommands:
     # Issues
     get-issue KEY                Fetch an issue.
     create-issue                 POST /issue with body from --field/--data-file.
+    cluster-ticket               Create or reconcile one issue from an approved cluster plan.
     plan-update KEY              Read-only preview of a field write (digest, per-field
                                  dispositions); saves the plan file.
     update-issue KEY             Apply an approved plan: --plan FILE --approved-digest HEX.
@@ -98,6 +99,7 @@ try:
         operator_command,
     )
     from ._client import identity_of as _identity_of  # noqa: E402
+    from ._cluster_transport import run_cluster_ticket as _cmd_cluster_ticket
     from ._sso_config import _select_auth_path  # noqa: E402
 except ModuleNotFoundError as _import_exc:  # noqa: E402
     # A missing module here is a non-secret dependency (e.g. httpx).
@@ -267,6 +269,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
     ci = sub.add_parser("create-issue", help="Create a new issue.")
     _add_body_flags(ci)
+
+    ct = sub.add_parser("cluster-ticket", help="Create or reconcile one approved cluster ticket.")
+    ct.add_argument("--repository", type=Path, required=True)
+    ct.add_argument("--approved-digest", required=True)
+    ct.add_argument("--item", required=True, help="Stable ticket ID from the approved plan.")
+    ct.add_argument("--reconcile-key", help="Existing Jira key to verify after an unknown effect.")
 
     pu = sub.add_parser(
         "plan-update",
@@ -1330,6 +1338,10 @@ async def _run(args: argparse.Namespace) -> int:
             return EXIT_USER_ACTION
         return await _cmd_check_sso(sso_config, args)
 
+    if args.command == "cluster-ticket" and (args.insecure or auth_path == "sso-cookie"):
+        print("error: cluster-ticket requires a TLS-verified token connection", file=sys.stderr)
+        return EXIT_USER_ACTION
+
     try:
         if auth_path == "sso-cookie":
             if args.insecure:
@@ -1373,6 +1385,8 @@ async def _run(args: argparse.Namespace) -> int:
                 return await _cmd_whoami(client, writer)
             if cmd == "get-issue":
                 return await _cmd_get_issue(client, args, writer)
+            if cmd == "cluster-ticket":
+                return await _cmd_cluster_ticket(client, args, writer)
             if cmd == "create-issue":
                 return await _cmd_create_issue(client, args, writer)
             if cmd == "plan-update":

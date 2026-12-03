@@ -969,3 +969,152 @@ def test_foreground_delivery_without_posix_locking(
     assert rc == 1 and not out.out
     refusal = json.loads(out.err)
     assert refusal["action"] == "refused" and "manual handoff" in refusal["reason"]
+
+
+def test_cluster_delivery_benchmark(
+    processor, refresh, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Time four assigned issues and a worker milestone using a deterministic Jira transport."""
+    import os
+    import subprocess
+    from datetime import timedelta
+    from types import ModuleType
+
+    import httpx
+
+    if os.name != "posix":
+        pytest.skip("cluster claim storage requires POSIX")
+    fixture = json.loads(
+        (ROOT / "docs/specs/jira-ticket-session-delivery/notes/cluster-benchmark.json").read_text()
+    )
+    plan = fixture["plan"]
+    delays = fixture["milliseconds"]
+    handoffs = fixture["completed_handoffs"]
+    research = handoffs[plan["research"]]
+    design = handoffs[plan["design"]]
+    assert research["kind"] == "desk-research" and research["finding"]
+    assert design["kind"] == "architect-design" and design["decision"]
+    handoff = max(datetime.fromisoformat(item["completed_at"]) for item in (research, design))
+    assert handoff == datetime.fromisoformat(plan["handoff_at"])
+    elapsed = delays["prepare_and_authorize"]
+    issues = {}
+    comments = {}
+    verified_at = []
+    comment_verified_at = []
+    skills = PROCESSOR.parents[2]
+    scripts = skills / "jira/scripts"
+    package = ModuleType("roster_cluster_jira")
+    package.__path__ = [str(scripts)]
+    monkeypatch.setitem(sys.modules, package.__name__, package)
+    jira = _load(scripts / "jira.py", f"{package.__name__}.jira")
+    clients = sys.modules[f"{package.__name__}._client"]
+    cluster = _load(skills / "jira-delivery/scripts/cluster.py", "roster_cluster_workflow")
+    launch = _load(skills / "jira-delivery/scripts/launch.py", "roster_cluster_launch")
+    store = _receipt_store(refresh, tmp_path)
+    repo = store.repository_root
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=10)
+
+    def now() -> datetime:
+        """Read the synthetic event clock without waiting or sampling wall time."""
+        return handoff + timedelta(milliseconds=elapsed)
+
+    def transport(request: httpx.Request) -> httpx.Response:
+        """Model account, issue and comment endpoints; fail on every other request."""
+        nonlocal elapsed
+        assert request.url.host == "tracker.example.test"
+        resource = request.url.path.removeprefix("/rest/api/3/")
+        if resource == "myself" and request.method == "GET":
+            elapsed += delays["get_actor"]
+            return httpx.Response(200, json={"accountId": plan["actor"]})
+        if resource == "issue" and request.method == "POST":
+            elapsed += delays["create_issue"]
+            number = len(issues) + 1
+            key = f"PROJ-{number}"
+            fields = json.loads(request.content)["fields"]
+            issue = {"id": str(1000 + number), "key": key, "fields": fields}
+            issues[key] = issue
+            return httpx.Response(201, json={"id": issue["id"], "key": key})
+        parts = resource.split("/")
+        assert parts[0] == "issue" and parts[1] in issues
+        key = parts[1]
+        if len(parts) == 2 and request.method == "GET":
+            elapsed += delays["get_issue"]
+            verified_at.append(elapsed)
+            return httpx.Response(200, json=issues[key])
+        if parts[2:] == ["comment"] and request.method == "POST":
+            elapsed += delays["post_comment"]
+            comment = {"id": "1", "body": json.loads(request.content)["body"]}
+            assert key not in comments
+            comments[key] = comment
+            return httpx.Response(201, json=comment)
+        assert parts[2:] == ["comment", "1"] and request.method == "GET"
+        elapsed += delays["get_comment"]
+        comment_verified_at.append(elapsed)
+        return httpx.Response(200, json=comments[key])
+
+    mock = httpx.MockTransport(transport)
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(**(kw | {"transport": mock})))
+    credentials = clients.Credentials(
+        base_url=plan["site"], email="service@example.test", token="fixture", flavor="cloud"
+    )
+    digest = cluster.process("preview", plan)["digest"]
+    emitted = []
+    writer = SimpleNamespace(emit_single=emitted.append)
+
+    async def create_backlog() -> None:
+        """Run the same create/assignee/readback flow that the installed CLI invokes."""
+        async with jira.JiraClient(credentials) as client:
+            for ticket in plan["tickets"]:
+                args = SimpleNamespace(
+                    repository=repo, approved_digest=digest, item=ticket["id"], reconcile_key=None
+                )
+                assert await jira._cmd_cluster_ticket(
+                    client, args, writer, plan=plan, clock=now
+                ) == jira.EXIT_OK
+
+    asyncio.run(create_backlog())
+    assert len(verified_at) == len(issues) == 4
+    assert [receipt["key"] for receipt in emitted] == list(issues)
+    assert all(receipt["action"] == "verified" for receipt in emitted)
+    owners = {key: issue["fields"]["assignee"]["accountId"] for key, issue in issues.items()}
+    assert list(owners.values()) == ["fixture-owner-a"] * 2 + ["fixture-owner-b"] * 2
+    status = cluster.process("status", plan, repository=repo, now=now())
+    assert status["first_verified_ms"] == verified_at[0] == 2560
+    assert status["fully_assigned_ms"] == verified_at[-1] == 4840
+
+    # The first created issue is the authority-bound source of the synthetic session.
+    target = "PROJ-1"
+    request_id = "67fa9037-ac63-4479-902a-e63983222537"
+    session = "fixture-session-1"
+    permit = launch.prepare(
+        request=request_id, site="tracker.example.test", issue_id=issues[target]["id"],
+        revision="JIRA-1@7", host="fixture-host", repository=repo, workspace=repo,
+        admitted=True, writer_available=True,
+    )
+    assert permit["action"] == "dispatch"
+    assert launch.observe("acknowledge", request_id, repo, session)["action"] == "acknowledged"
+    elapsed += delays["worker_until_milestone"]
+    event_at = elapsed
+    elapsed += delays["deliver_session_event"]
+    payload = {"issue_key": target, "body": f"{session} completed the catalogue import."}
+    intake = clients.IntakeRequestPolicy.from_profile(
+        skills / "jira-brief-intake/references/intake-profile.json", plan["site"],
+        resolver=lambda *_a, **_kw: [(None, None, None, None, ("93.184.216.34", 443))],
+    )
+
+    async def post_progress() -> object:
+        """Send one authorized observed milestone and read back its returned identity and body."""
+        async with jira.JiraClient(credentials, intake_policy=intake) as client:
+            return await processor.write_back(
+                client=client, action="comment", target=target, payload=payload, verify_comment=True,
+                receipt_store=store, artifact_path=store.artifact_path, policy=_policy(refresh),
+                confirmation=_confirmation(refresh, action="comment", target=target, payload=payload),
+                source_revision="JIRA-1@7", destination=plan["site"], refresh_runtime=refresh,
+                destination_resolver=_safe_destination_resolver, now=now(),
+            )
+
+    assert asyncio.run(post_progress()).code == "succeeded"
+    assert comment_verified_at == [event_at + 680]
+    assert set(comments) == {target}
+    assert {key: issue["fields"]["assignee"]["accountId"] for key, issue in issues.items()} == owners

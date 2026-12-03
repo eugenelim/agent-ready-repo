@@ -1148,3 +1148,95 @@ def test_t15_invalid_issue_key_refuses_before_load_or_request(
         for line in (out + "\n" + err).splitlines()
     )
     assert pw.encode_text(key, keep_newline=False) in err
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("failure", ["redirect", "lost", "rate_limit", "service_error", "wrong_id"])
+def test_cluster_ticket_uncertain_create_cannot_post_again(
+    tmp_path: Path, monkeypatch: Any, capsys: Any, failure: str
+) -> None:
+    """The public command sends at most one POST and recovers only the actor's exact issue."""
+    import hashlib
+    import io
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    plan = {
+        "batch": "90cf02b4-a2ec-442b-aefb-63ffc822beee",
+        "research": "research.md@a", "design": "design.md@b",
+        "handoff_at": "2025-01-01T00:00:00Z", "site": BASE, "project": "PROJ",
+        "issue_type": "12", "actor": "service-account", "clusters": {"a": "owner"},
+        "tickets": [{"id": "one", "cluster": "a", "summary": "Story", "description": "Outcome"}],
+    }
+    digest = hashlib.sha256(json.dumps(plan, sort_keys=True, separators=(",", ":")).encode())
+    commands = [
+        "cluster-ticket", "--repository", str(tmp_path), "--item", "one",
+        "--approved-digest", digest.hexdigest(),
+    ]
+    credentials = _client.Credentials(BASE, "fixture", "cloud", "service@example.invalid")
+    monkeypatch.setattr(jira, "load_credentials", lambda: credentials)
+    monkeypatch.setattr(jira, "_select_auth_path", lambda: ("token", None))
+    requests = []
+    fields = {}
+    acting_account = "different-account"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Record an accepted issue, then model an ambiguous HTTP outcome."""
+        requests.append((request.method, request.url.path))
+        assert request.url.host == "jira.example.invalid"
+        if request.url.path.endswith("/myself"):
+            return httpx.Response(200, json={"accountId": acting_account})
+        if request.method == "POST":
+            fields.update(json.loads(request.content)["fields"])
+            if failure == "redirect":
+                return httpx.Response(307, headers={"location": "https://elsewhere.invalid/x"})
+            if failure == "lost":
+                raise httpx.ReadError("lost response", request=request)
+            if failure == "rate_limit":
+                return httpx.Response(429, headers={"Retry-After": "9999"})
+            if failure == "service_error":
+                return httpx.Response(503)
+            return httpx.Response(201, json={"key": KEY, "id": "9999"})
+        return httpx.Response(200, json={"id": "12345", "key": KEY, "fields": fields})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(
+        **{**kw, "transport": httpx.MockTransport(handler)}
+    ))
+
+    def call(*extra: str) -> tuple[int, str]:
+        """Drive argument parsing and broker configuration selection on each retry."""
+        stdin = io.TextIOWrapper(io.BytesIO(json.dumps(plan).encode()), encoding="utf-8")
+        monkeypatch.setattr(sys, "stdin", stdin)
+        result = jira.main([*commands, *extra])
+        output = capsys.readouterr()
+        assert result in (0, 2), output.err
+        return result, output.out or output.err
+
+    code, detail = call("--approved-digest", "stale")
+    assert code == 2 and "approval_mismatch" in detail
+    assert requests == []
+    code, detail = call()
+    assert code == 2 and "account_mismatch" in detail
+    assert requests == [("GET", "/rest/api/3/myself")]
+    acting_account = plan["actor"]
+    if failure == "redirect":
+        import fcntl
+
+        directory = os.open(tmp_path / ".git", os.O_RDONLY)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            code, detail = call()
+            assert code == 2 and "claim_busy: retry the same approved batch and ticket" in detail
+            assert all(method == "GET" for method, _ in requests)
+        finally:
+            os.close(directory)
+    assert call()[0] == 2
+    assert call()[0] == 2
+    fields["creator"] = {"accountId": "another-account"}
+    assert call("--reconcile-key", KEY)[0] == 2
+    fields["creator"] = {"accountId": plan["actor"]}
+    code, out = call("--reconcile-key", KEY)
+    assert code == 0
+    assert json.loads(out)["issue_id"] == "12345"
+    assert requests.count(("POST", "/rest/api/3/issue")) == 1

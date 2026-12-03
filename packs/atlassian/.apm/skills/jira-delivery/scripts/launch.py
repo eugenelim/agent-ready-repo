@@ -20,6 +20,12 @@ class LaunchError(ValueError):
     """A launch binding or trusted runtime location could not be verified."""
 
 
+class ClaimBusy(LaunchError):
+    """Another writer still holds the shared claim lock after its deadline."""
+
+    code = "claim_busy"
+
+
 def _worktree(path: Path) -> tuple[Path, Path]:
     """Verify an exact checkout root and derive its shared metadata directory."""
     root = path.resolve(strict=True)
@@ -50,7 +56,6 @@ def _worktree(path: Path) -> tuple[Path, Path]:
 
 
 _MAX_STORE_BYTES = 16 * 1024 * 1024
-_STORE = "claims.json"
 _LOCK_WAIT_SECONDS = 2.0
 
 
@@ -62,8 +67,9 @@ def _identity(parent: int, name: str, fd: int) -> None:
 
 
 @contextlib.contextmanager
-def _transaction(common: Path) -> Generator[dict, None, None]:
+def _transaction(common: Path, *, clustered: bool = False) -> Generator[dict, None, None]:
     """Lock the Git directory, read via a pinned fd and publish by relative atomic rename."""
+    store = "clusters.json" if clustered else "claims.json"
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
         raise LaunchError("manual handoff required: POSIX claim storage unavailable")
     import fcntl
@@ -91,7 +97,7 @@ def _transaction(common: Path) -> Generator[dict, None, None]:
             except BlockingIOError:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise LaunchError("claim store busy; retry with the same request ID") from None
+                    raise ClaimBusy("claim store busy; retry with the same request ID") from None
                 time.sleep(min(remaining, 0.05))
         with contextlib.suppress(FileExistsError):
             os.mkdir("jira-delivery", 0o700, dir_fd=common_fd)
@@ -108,7 +114,7 @@ def _transaction(common: Path) -> Generator[dict, None, None]:
 
         verify_ancestry()
         try:
-            old = open_fd(_STORE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, directory)
+            old = open_fd(store, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, directory)
         except FileNotFoundError:
             old = None
             original = b"{}"
@@ -132,7 +138,7 @@ def _transaction(common: Path) -> Generator[dict, None, None]:
         yield data
         verify_ancestry()
         if old is not None:
-            _identity(directory, _STORE, old)
+            _identity(directory, store, old)
         payload = json.dumps(data, separators=(",", ":")).encode()
         if payload == original:
             return
@@ -152,16 +158,16 @@ def _transaction(common: Path) -> Generator[dict, None, None]:
                 # Exclusive linking refuses a destination inserted after our read.
                 os.link(
                     temporary,
-                    _STORE,
+                    store,
                     src_dir_fd=directory,
                     dst_dir_fd=directory,
                     follow_symlinks=False,
                 )
                 os.unlink(temporary, dir_fd=directory)
             else:
-                _identity(directory, _STORE, old)
-                os.replace(temporary, _STORE, src_dir_fd=directory, dst_dir_fd=directory)
-            _identity(directory, _STORE, output)
+                _identity(directory, store, old)
+                os.replace(temporary, store, src_dir_fd=directory, dst_dir_fd=directory)
+            _identity(directory, store, output)
             os.fsync(directory)
             os.fsync(common_fd)
             verify_ancestry()

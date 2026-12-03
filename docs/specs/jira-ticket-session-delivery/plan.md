@@ -17,3 +17,4 @@
 | 3 | 2 | Behavior pin, AC-0003 | `tests/roster/test_jira_refresh_processor.py` exercises durable receipts, unknown effects and confirmation replay. |
 | 4 | 2, 3 | Behavior pin, AC-0004 | `packs/atlassian/tests/skills/jira-delivery/test_frontier.py` exercises mixed eligibility and stale evidence. |
 | 5 | 1–4 | Smoke and mechanical gates | Run `make precheck`, the pack suites and `make site-link-check`. Run both installed helper entry points in a temporary checkout. |
+| 6 | 1, 3 | Behavior pin and measurement, AC-0005–0006 | Run `packs/atlassian/tests/skills/jira-delivery/test_cluster.py` for retry and readback. Run `tests/roster/test_jira_refresh_processor.py::test_cluster_delivery_benchmark` with [the timing fixture](notes/cluster-benchmark.json) for the three intervals. |

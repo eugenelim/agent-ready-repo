@@ -510,9 +510,9 @@ gets = "A diagnosis and fix for the Jira defect."
 
 [skills.jira-delivery]
 job = "Build it"
-want = "Deliver a selected Jira issue"
-ask = "Start a delivery session for PROJ-123 and track its handoff."
-gets = "A verified session or a manual handoff, with evidence for the next issue."
+want = "Publish and deliver planned Jira work"
+ask = "Create tickets from this design, assign each cluster, and track session progress."
+gets = "Verified ticket keys, cluster owners, and evidence of session progress."
 
 [skills.navigate-decisions]
 job = "Build it"

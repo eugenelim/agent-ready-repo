@@ -11,7 +11,7 @@
 
 ## Outcome
 
-A team can update one selected issue, start or recover its worker and hand off eligible work. Each action requires its own authority. The foreground pilot covers one trusted clone and one selected session host.
+A team can create assigned issues from completed research and design, update one selected issue, start or recover its worker and hand off eligible work. Each action requires its own authority. The foreground pilot covers one trusted clone and one selected session host.
 
 ## Acceptance Criteria
 
@@ -20,9 +20,12 @@ A team can update one selected issue, start or recover its worker and hand off e
 - [x] **AC-0003.** A separately confirmed milestone produces a durable receipt and verifies the exact Jira comment. A failed readback preserves the session. Unknown writes park. Worker exit alone cannot close the ticket.
 - [x] **AC-0004.** A bounded dependency selection uses acceptance proof pinned to the current revision. Cycles, missing edges, holds and stale evidence block affected issues. Independent work remains eligible.
 
+- [x] **AC-0005.** A cluster plan binds the completed research and design references, Jira destination, cluster owners and ticket contents. One approved plan creates the selected issues. A readback must verify each issue and its owner before counting it. Concurrent or interrupted attempts cannot blindly repeat a create.
+- [x] **AC-0006.** An unattended synthetic run measures elapsed time from handoff to the first verified ticket, handoff to the fully assigned backlog, and a session event to its verified progress update. At least two clusters have different synthetic assignees. A progress comment preserves ownership.
+
 ## Verification
 
-Run the Atlassian tests, the installed skill helpers against temporary Git worktrees, catalogue checks and the documentation build. Use synthetic Jira responses for deterministic drift, lost replies and partial failure. The live pilot measures latency, adopter usability and permissions using an operator-selected site and issue.
+Run the Atlassian tests, the installed skill helpers against temporary Git worktrees, catalogue checks and the documentation build. Use synthetic Jira responses for deterministic drift, lost replies and partial failure. The timed scenario substitutes a deterministic clock, synthetic accounts and simulated permission grants. The measured endpoints are verified reads.
 
 ## Write authority for milestones
 

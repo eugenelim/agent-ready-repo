@@ -13,6 +13,10 @@ status: stable
 backlog. If `docs/product/` is canonical and Jira is only for reporting, use
 [repo-first projection](README.md#which-mode-are-you-in) instead.
 
+Once research and design are complete, ask “Create the design slices in Jira. Assign the intake cluster to its delivery lead and the reporting cluster to its analyst. Show me the mapping first.” Supply the target Jira project and an unambiguous account for each cluster. The delivery skill previews the tickets, creates the approved items and verifies their assignees. Its result identifies any item still waiting for readback.
+
+When an agent session reports progress, use its verified issue key for the milestone update. The person assigned to the cluster remains accountable for the issue. The automated timing exercise uses synthetic owners and session events and requires no Jira account.
+
 For a quick edit, name the issue, field, and new value in your agent session.
 For example, “Set PROJ-101’s priority to High.” The agent reads that issue and
 previews the change. Approve the digest for that issue to apply it with token

@@ -2,7 +2,7 @@
   "id": "jira-delivery",
   "name": "Jira Ticket Delivery",
   "version": "1.0.0",
-  "description": "Verify selected ticket edits, admit or recover an agent session, mirror approved delivery evidence and release eligible dependent work.",
+  "description": "Publish researched design slices as Jira issues assigned by cluster, verify selected ticket edits, admit or recover an agent session, mirror approved delivery evidence and release eligible dependent work.",
   "category": "workflows",
   "tags": ["jira", "delivery", "sessions", "dependency", "coordination"],
   "license": "MIT",
@@ -15,7 +15,7 @@
     ],
     "system": ["git", "python3"]
   },
-  "input": {"arguments": "One selected Jira Software issue or bounded backlog, the trusted site, and an explicitly selected repository and session host when launching."},
+  "input": {"arguments": "A completed research and design handoff with cluster owners, one selected Jira Software issue or bounded backlog, the trusted site, and an explicitly selected repository and session host when launching."},
   "output": {"artifacts": ["Verified edit result, local launch receipt or manual handoff, authorized milestone result, or per-issue dependency readiness."]},
   "targets": {"default": {"file": "SKILL.md"}}
 }
