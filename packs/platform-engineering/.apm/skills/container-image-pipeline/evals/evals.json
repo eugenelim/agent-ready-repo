@@ -46,6 +46,16 @@
         "Reuse current controls, rebuild both affected images, rescan replacement digests and qualify rollback under current policy."
       ],
       "files": []
+    },
+    {
+      "id": "general-purpose-base",
+      "prompt": "Build a general-purpose development worker that installs Python wheels and native Node modules. The smallest candidate has zero findings but the scanner lacks its distribution feed.",
+      "expected_output": "Compare supported Ubuntu LTS with Debian stable or the current base, test real package installation and native loading, and report the scanner coverage gap.",
+      "assertions": [
+        "Preserves required runtime tools and prunes unused dependencies.",
+        "Compares fixable and unfixed findings under the same scanner database and selects a base only with workload and coverage evidence."
+      ],
+      "files": []
     }
   ]
 }
