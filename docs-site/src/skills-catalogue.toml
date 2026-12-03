@@ -442,6 +442,12 @@ want = "Design a component interface"
 ask = "Design the interface of this Dropdown component."
 gets = "A component contract with usage docs."
 
+[skills.container-image-pipeline]
+job = "Build it"
+want = "Build a container image"
+ask = "Build the worker image and run a sample job locally."
+gets = "A tested local image or the exact build or runtime check still needed."
+
 [skills.contract-acquisition]
 job = "Build it"
 want = "Learn an unfamiliar tool before using it"

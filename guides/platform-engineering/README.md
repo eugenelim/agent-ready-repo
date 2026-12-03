@@ -11,6 +11,8 @@ These guides help you author reviewed infrastructure and validate releases befor
 
 ## Start here
 
+- [Build a container image](how-to/build-a-container-image.md) — Build and run a module locally, then choose the next pipeline check.
+
 
 - [Change infrastructure](how-to/change-infrastructure.md) — Turn a plain-language request into reviewed Terraform or OpenTofu, and keep your environment in sync.
 

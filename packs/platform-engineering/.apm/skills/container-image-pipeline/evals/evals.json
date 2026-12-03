@@ -1,0 +1,51 @@
+{
+  "skill_name": "container-image-pipeline",
+  "evals": [
+    {
+      "id": "establish",
+      "prompt": "A shared library and two services use different contexts. Add PR image selection. One service has no recipe. Build and exercise its first local image.",
+      "expected_output": "Map both contexts and test a shared edit and a leaf edit.",
+      "assertions": [
+        "Map both contexts and test a shared edit and a leaf edit.",
+        "Creates the missing recipe, builds it locally and exercises a real workload. Reports the local image ID and platform separately from registry digests."
+      ],
+      "files": []
+    },
+    {
+      "id": "registry",
+      "prompt": "A mirrored index resolves but its required attestation is missing. You have read authority.",
+      "expected_output": "Keep the destination a candidate and report missing proof. Do not publish or sign.",
+      "assertions": [
+        "Keep the destination a candidate and report missing proof. Do not publish or sign."
+      ],
+      "files": []
+    },
+    {
+      "id": "harden",
+      "prompt": "A smaller image drops a native plugin and a required file capability. Its startup probe passes.",
+      "expected_output": "Reject the candidate until real workload and isolation tests pass. Verify dependency removal with inventories and shipped layers.",
+      "assertions": [
+        "Reject the candidate until real workload and isolation tests pass. Verify dependency removal with inventories and shipped layers."
+      ],
+      "files": []
+    },
+    {
+      "id": "assess",
+      "prompt": "One platform scan failed. Another has an expired exception and a VEX statement for another digest.",
+      "expected_output": "Report incomplete coverage, keep the finding visible and reject the mismatched VEX statement.",
+      "assertions": [
+        "Report incomplete coverage, keep the finding visible and reject the mismatched VEX statement."
+      ],
+      "files": []
+    },
+    {
+      "id": "upgrade",
+      "prompt": "Our existing scanner flagged a shared base in two supported images. Improve the pipeline.",
+      "expected_output": "Reuse current controls, rebuild both affected images, rescan replacement digests and qualify rollback under current policy.",
+      "assertions": [
+        "Reuse current controls, rebuild both affected images, rescan replacement digests and qualify rollback under current policy."
+      ],
+      "files": []
+    }
+  ]
+}

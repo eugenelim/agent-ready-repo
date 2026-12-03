@@ -23,6 +23,9 @@ contract:
     - approve-production-release
 whatChanges: "After installing platform-engineering, generate-iac turns infrastructure intent into a governed, schema-grounded, digest-pinned plan without apply. reconcile-iac audits managed-resource drift. prepare-release-handoff collects existing evidence, and release-loop admits and reviews candidates before protected GitHub Actions execution. define-slo supplies service objectives. Release-only work needs no Terraform tooling; production always needs your decision."
 skills:
+  - name: container-image-pipeline
+    description: "Establish or improve module image builds, registry delivery, dependency pruning, advisory assessment and upgrades."
+    humanTouches: 0
   - name: generate-iac
     description: "Turns a plain-language intent into governed, schema-grounded Terraform — ADR-gated, vocabulary-firewalled, and stopping at a digest-pinnable plan for a reviewed handoff."
     humanTouches: 3
