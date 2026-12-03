@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, ClassVar, Collection, Mapping
+from typing import Any, Awaitable, Callable, ClassVar, Collection, Mapping
 from urllib.parse import urlsplit
 
 
@@ -204,6 +204,8 @@ class ProcessorRegistration:
     revision_field: str | None = None
     field_mapping: tuple[tuple[str, str], ...] = ()
 
+    create: Callable[[str, dict[str, Any], RemoteActionReceipt], Awaitable[Any]] | None = None
+
     def acquire_map_compare(
         self, request: RefreshAcquisitionRequest
     ) -> RefreshInvocationResult:
@@ -332,6 +334,8 @@ class RefreshProcessorRegistry:
             or registration.revision_field is None
             or not registration.field_mapping
         ):
+            raise RefreshRefusal("invalid_processor_registration")
+        if ("create" in registration.capabilities) != callable(registration.create):
             raise RefreshRefusal("invalid_processor_registration")
         self._registrations[key] = registration
 
@@ -481,6 +485,7 @@ _POLICY_KEYS = {
 }
 _DECISIONS = {"keep-local", "accept-source", "revise-both"}
 _REMOTE_ACTIONS = {
+    "create",
     "trace-link",
     "display-status",
     "comment",
@@ -555,6 +560,11 @@ def _profile_table(value: object) -> dict[str, str]:
 def parse_source_authority(markdown: str) -> SourceAuthority:
     """Parse the artifact's one closed ``source-authority`` TOML block."""
 
+    return _parse_authority(markdown, projection_ledger=False)
+
+
+def _parse_authority(markdown: str, *, projection_ledger: bool) -> SourceAuthority:
+    """Accept repository-origin ledgers only at the outbound receipt boundary."""
     matches = list(_AUTHORITY_FENCE.finditer(markdown))
     if len(matches) != 1:
         reason = "duplicate_source_authority" if len(matches) > 1 else "missing_source_authority"
@@ -573,7 +583,14 @@ def parse_source_authority(markdown: str) -> SourceAuthority:
             },
             "invalid_source_authority",
         )
-        if data["contract_version"] != "source-authority.v1" or data["mode"] != "tracker-origin":
+        if projection_ledger and data["mode"] == "repo-origin":
+            allowed = {"contract_version", "mode", "source_ref", "source_revision",
+                       "owned_fields", "tracker_profile", "remote_actions"}
+            if set(data) - allowed or data["owned_fields"] != {} or "tracker_profile" not in data:
+                raise RefreshRefusal("invalid_source_authority")
+        elif data["mode"] != "tracker-origin":
+            raise RefreshRefusal("invalid_source_authority")
+        if data["contract_version"] != "source-authority.v1":
             raise RefreshRefusal("invalid_source_authority")
         owned = data["owned_fields"]
         acceptance = data.get("acceptance")
@@ -771,6 +788,7 @@ def parse_source_authority(markdown: str) -> SourceAuthority:
                 ),
             )
         return SourceAuthority(
+            mode=data["mode"],
             source_ref=_bounded_string(
                 data["source_ref"], 1000, "invalid_source_authority"
             ),
@@ -922,7 +940,7 @@ def render_source_authority(authority: SourceAuthority) -> str:
             )
         )
     rendered = "\n".join((*lines, "```", ""))
-    if parse_source_authority(rendered) != authority:
+    if _parse_authority(rendered, projection_ledger=authority.mode == "repo-origin") != authority:
         raise RefreshRefusal("invalid_source_authority")
     return rendered
 
@@ -1233,6 +1251,25 @@ def consume_remote_confirmation(
 ) -> RemoteActionReceipt:
     """Consume one fresh exact confirmation before one adapter mutation."""
 
+    if expected_binding.action == "create":
+        raise RefreshRefusal("unsupported_capability")
+    return _consume_confirmation(
+        confirmation=confirmation, expected_binding=expected_binding, policy=policy,
+        receipt_store=receipt_store, used_confirmation_ids=used_confirmation_ids, now=now,
+    )
+
+
+def _consume_confirmation(
+    *,
+    confirmation: RemoteConfirmation,
+    expected_binding: ConfirmationBinding,
+    policy: RefreshAuthorizationPolicy,
+    receipt_store: RemoteReceiptStore,
+    used_confirmation_ids: set[str],
+    now: datetime,
+) -> RemoteActionReceipt:
+    """Consume one fresh exact confirmation before one adapter mutation."""
+
     if (
         not isinstance(policy, RefreshAuthorizationPolicy)
         or not is_remote_receipt_store(receipt_store)
@@ -1440,6 +1477,79 @@ def canonical_payload_digest(payload: object) -> str:
     return digest_bytes(canonical)
 
 
+def preview_remote_create(
+    registry: RefreshProcessorRegistry, binding: ConfirmationBinding, payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Resolve the action's capability and return the exact JSON to show for approval."""
+    if binding.action != "create":
+        raise RefreshRefusal("unsupported_capability")
+    registry.resolve(binding.profile_id, binding.profile_version, required_capability="create")
+    if (not isinstance(payload, dict) or not payload
+            or canonical_payload_digest(payload) != binding.payload_digest):
+        raise RefreshRefusal("confirmation_binding_mismatch")
+    encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False, sort_keys=True)
+    if len(encoded.encode()) > 1024 * 1024:
+        raise RefreshRefusal("invalid_remote_payload")
+    snapshot = json.loads(encoded)
+    redact = _intake_guard_callable("_redact")
+    pending: list[object] = [snapshot]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if re.fullmatch(
+                    r"(?i)(?:authorization|cookie|set-cookie|password|(?:client[_-]?)?secret|"
+                    r"private[_-]?key|(?:api|access|refresh)[_-]?(?:key|token)|token)", key,
+                ):
+                    raise RefreshRefusal("invalid_remote_payload")
+                pending.append(item)
+        elif isinstance(value, list):
+            pending.extend(value)
+        elif isinstance(value, str) and (
+            redact(value) != value
+            or re.search(r"(?i)\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{8,}", value)
+            or re.search(
+                r"(?im)\b(?:set-cookie|cookie)\s*:\s*\S|-----BEGIN [A-Z ]*PRIVATE KEY-----",
+                value,
+            )
+        ):
+            raise RefreshRefusal("invalid_remote_payload")
+    return snapshot
+
+
+async def dispatch_remote_create(
+    registry: RefreshProcessorRegistry, binding: ConfirmationBinding, payload: dict[str, Any],
+    confirmation: RemoteConfirmation, policy: RefreshAuthorizationPolicy,
+    receipt_store: RemoteReceiptStore, now: datetime,
+) -> Any:
+    """Persist the fresh grant before transport. An unknown effect keeps the reservation."""
+    reviewed = preview_remote_create(registry, binding, payload)
+    handler = registry.resolve(binding.profile_id, binding.profile_version, "create").create
+    if handler is None:
+        raise RefreshRefusal("unsupported_capability")
+    if (not is_remote_receipt_store(receipt_store)
+            or binding.artifact_path != receipt_store.artifact_path):
+        raise RefreshRefusal("receipt_store_mismatch")
+    artifact = _confined_existing_file(receipt_store.repository_root, receipt_store.artifact_path)
+    authority = _parse_authority(artifact.read_text(encoding="utf-8"), projection_ledger=True)
+    if authority.source_revision != binding.source_revision or authority.tracker_profile != {
+        "id": binding.profile_id, "version": binding.profile_version
+    }:
+        raise RefreshRefusal("authority_revision_mismatch")
+    receipt = _consume_confirmation(
+        confirmation=confirmation, expected_binding=binding, policy=policy,
+        receipt_store=receipt_store, used_confirmation_ids=receipt_store.confirmation_ids(),
+        now=now,
+    )
+    receipt_store.record(receipt)
+    try:
+        result = await handler(binding.target, reviewed, receipt)
+        receipt_store.record(replace(receipt, status="succeeded"))
+    except Exception:
+        raise RefreshRefusal("remote_effect_unknown") from None
+    return result
+
+
 def _confined_existing_file(root: Path, relative: str) -> Path:
     candidate = Path(relative)
     if (
@@ -1630,7 +1740,7 @@ def write_remote_action_receipt(
         ):
             raise RefreshRefusal("fingerprint_mismatch")
         current_text = current_artifact.decode("utf-8")
-        authority = parse_source_authority(current_text)
+        authority = _parse_authority(current_text, projection_ledger=receipt.action == "create")
         record = _remote_receipt_record(receipt)
         # Round-trip through the closed parser before any local effect.
         probe = replace(authority, remote_actions=authority.remote_actions + (record,))
@@ -1718,7 +1828,7 @@ class RemoteReceiptStore:
             or digest_bytes(policy_bytes) != expected_policy_digest
         ):
             raise RefreshRefusal("fingerprint_mismatch")
-        parse_source_authority(artifact_bytes.decode("utf-8"))
+        _parse_authority(artifact_bytes.decode("utf-8"), projection_ledger=True)
         return cls(
             resolved_root,
             artifact_path,
@@ -1737,7 +1847,7 @@ class RemoteReceiptStore:
             or digest_bytes(policy_file.read_bytes()) != self.policy_digest
         ):
             raise RefreshRefusal("fingerprint_mismatch")
-        authority = parse_source_authority(artifact_bytes.decode("utf-8"))
+        authority = _parse_authority(artifact_bytes.decode("utf-8"), projection_ledger=True)
         return confirmation_ledger(authority)
 
     def record(self, receipt: RemoteActionReceipt) -> None:

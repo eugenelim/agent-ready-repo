@@ -2948,6 +2948,7 @@ _REMOTE_ACTIONS = {
     "display-status",
     "comment",
     "pull-request-link",
+    "create",
     "closure",
 }
 
