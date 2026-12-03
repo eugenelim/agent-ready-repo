@@ -4,6 +4,7 @@ pluginInstallable: false
 scope: repo
 tagline: "Plan infrastructure. Review releases. Validate before shipping."
 skills:
+  - container-image-pipeline
   - generate-iac
   - reconcile-iac
   - prepare-release-handoff
@@ -14,4 +15,4 @@ docsUrl: /docs/guides/platform-engineering/
 journeyUrl: /journeys/platform-engineering/
 ---
 
-Platform Engineering turns infrastructure intent into reviewed Terraform or OpenTofu, audits managed-resource drift, and collects existing evidence into release candidates. The release loop admits candidates, obtains focused reliability and security reviews, and runs authorized protected GitHub Actions execution in temporary environments. Terraform authoring stops at a saved plan; it never applies. Release checks stop before your production decision. Core and Repository Governance are optional integrations. Release-only work needs no Terraform tooling.
+Build and smoke-test a module image locally, prune runtime dependencies, assess advisories and verify registry delivery. Platform Engineering turns infrastructure intent into reviewed Terraform or OpenTofu, audits managed-resource drift, and collects existing evidence into release candidates. The release loop admits candidates, obtains focused reliability and security reviews, and runs authorized protected GitHub Actions execution in temporary environments. Terraform authoring stops at a saved plan; it never applies. Release checks stop before your production decision. Core and Repository Governance are optional integrations. Release-only work needs no Terraform tooling.

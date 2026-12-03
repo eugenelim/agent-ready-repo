@@ -1,0 +1,83 @@
+{
+  "skill_name": "container-image-pipeline",
+  "evals": [
+    {
+      "id": "establish",
+      "prompt": "A shared library and two services use different contexts. Add PR image selection. One service has no recipe. Build and exercise its first local image.",
+      "expected_output": "Map both contexts and test a shared edit and a leaf edit.",
+      "assertions": [
+        "Map both contexts and test a shared edit and a leaf edit.",
+        "Creates the missing recipe, builds it locally and exercises a real workload. Reports the local image ID and platform separately from registry digests."
+      ],
+      "files": []
+    },
+    {
+      "id": "registry",
+      "prompt": "A mirrored index resolves but its required attestation is missing. You have read authority.",
+      "expected_output": "Keep the destination a candidate and report missing proof. Do not publish or sign.",
+      "assertions": [
+        "Keep the destination a candidate and report missing proof. Do not publish or sign."
+      ],
+      "files": []
+    },
+    {
+      "id": "harden",
+      "prompt": "A smaller image drops a native plugin and a required file capability. Its startup probe passes.",
+      "expected_output": "Reject the candidate until real workload and isolation tests pass. Verify dependency removal with inventories and shipped layers.",
+      "assertions": [
+        "Reject the candidate until real workload and isolation tests pass. Verify dependency removal with inventories and shipped layers."
+      ],
+      "files": []
+    },
+    {
+      "id": "assess",
+      "prompt": "One platform scan failed. Another has an expired exception and a VEX statement for another digest.",
+      "expected_output": "Report incomplete coverage, keep the finding visible and reject the mismatched VEX statement.",
+      "assertions": [
+        "Report incomplete coverage, keep the finding visible and reject the mismatched VEX statement."
+      ],
+      "files": []
+    },
+    {
+      "id": "upgrade",
+      "prompt": "Our existing scanner flagged a shared base in two supported images. Improve the pipeline.",
+      "expected_output": "Reuse current controls, rebuild both affected images, rescan replacement digests and qualify rollback under current policy.",
+      "assertions": [
+        "Reuse current controls, rebuild both affected images, rescan replacement digests and qualify rollback under current policy."
+      ],
+      "files": []
+    },
+    {
+      "id": "general-purpose-base",
+      "prompt": "Build a general-purpose development worker that installs Python wheels and native Node modules. The smallest candidate has zero findings but the scanner lacks its distribution feed.",
+      "expected_output": "Compare supported Ubuntu LTS with Debian stable or the current base, test real package installation and native loading, and report the scanner coverage gap.",
+      "assertions": [
+        "Preserves required runtime tools and prunes unused dependencies.",
+        "Compares fixable and unfixed findings under the same scanner database and selects a base only with workload and coverage evidence."
+      ],
+      "files": []
+    },
+    {
+      "id": "enterprise-runtime",
+      "prompt": "Our ASP.NET service runs in a restricted enterprise cluster. The approved mirror carries the supported Microsoft ASP.NET runtime. Builds use a full SDK. Ubuntu scored well in a development-toolchain benchmark. Which final image should we qualify?",
+      "expected_output": "Check the mirrored ASP.NET runtime against the application, consumer pull path and maintenance policy. Build with the SDK separately and exercise the service on its deployed platform.",
+      "assertions": [
+        "Confirms approved availability, support horizon and patch owner.",
+        "Uses service readiness and a representative request to qualify the runtime.",
+        "Keeps development toolchains outside the final image."
+      ],
+      "files": []
+    },
+    {
+      "id": "portable-cluster-workload",
+      "prompt": "One Go service targets on-premises OpenShift, EKS, AKS and GKE. All clients mirror UBI. Only the EKS profile has a live workload receipt. Recommend a base and report supported profiles.",
+      "expected_output": "Evaluate a common UBI runtime against workload needs and support terms. Qualify the same digest per profile and keep profiles without live evidence unqualified.",
+      "assertions": [
+        "Tests assigned UID, mounts and security policy on OpenShift.",
+        "Avoids provider-specific rebuilds absent a documented need.",
+        "Distinguishes a successful EKS receipt from proof on AKS, GKE or OpenShift."
+      ],
+      "files": []
+    }
+  ]
+}

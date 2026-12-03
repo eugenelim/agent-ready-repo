@@ -24,8 +24,13 @@ Terraform authoring needs `terraform` or `tofu` on your path. Release-only work 
 - Run authorized protected GitHub Actions execution for a temporary deployment, observe results, route repairs and check cleanup.
 - Write service objectives and prepare a release-readiness record for your production decision.
 
+## Container image pipelines
+
+Ask your agent to “harden the worker image and prove the removed packages are absent,” or “assess our existing image pipeline with its current scanner.” The skill can also establish module builds, qualify registry transfers and manage upgrades. It returns evidence per runtime platform for release handoff.
+
 ## Skills and agents
 
+- **`container-image-pipeline`** supports `establish`, `registry`, `harden`, `assess` and `upgrade`. Choose the mode for the task.
 - **`generate-iac`** authors governed Terraform or OpenTofu and stops at a pinned plan. It never runs `apply`.
 - **`reconcile-iac`** audits plan-visible drift and checks infrastructure diffs. It never applies on its own; resources outside Terraform state are outside its audit.
 - **`prepare-release-handoff`** collects existing evidence into a candidate or reports named gaps. It runs no build, test, plan or fetch.
