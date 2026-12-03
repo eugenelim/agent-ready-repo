@@ -61,6 +61,8 @@ Promote the tested digest without rebuilding. Copy required signatures, SBOMs an
 
 Start with the organization's approved image catalogue, private mirrors and platform support policy. Identify the deployment service, OS, architecture, runtime version, maintenance owner and support horizon. Verify that the build and consumer identities can obtain the required image and updates through approved network paths. Check support entitlement, package scope, redistribution rights and access to security fixes. A public registry listing establishes vendor availability only. Record unknowns when local approvals or entitlements cannot be verified.
 
+When one component targets several Kubernetes environments, shortlist bases acceptable across all declared profiles. A vendor-published base can be the best common choice. Verify support terms for each target. Hosting a cluster on a particular cloud alone does not require that cloud's distribution. Prefer one promoted image digest (or multi-platform index) per component. At each destination, verify the expected platform child and run admission and workload checks with that profile's identity, UID, capabilities and writable mounts. For OpenShift, exercise an assigned arbitrary UID where the security policy requires it. Record each profile as qualified, failed or untested. Introduce a separate variant only for a documented incompatibility or support requirement, and give it its own evidence and update owner.
+
 Choose a candidate by workload:
 
 - For a web service or batch job, compare the approved language runtime image with the current base. Use an SDK in the build stage when needed. For a self-contained executable, test a minimal runtime with its required libraries, certificates and data.

@@ -67,6 +67,17 @@
         "Keeps development toolchains outside the final image."
       ],
       "files": []
+    },
+    {
+      "id": "portable-cluster-workload",
+      "prompt": "One Go service targets on-premises OpenShift, EKS, AKS and GKE. All clients mirror UBI. Only the EKS profile has a live workload receipt. Recommend a base and report supported profiles.",
+      "expected_output": "Evaluate a common UBI runtime against workload needs and support terms. Qualify the same digest per profile and keep profiles without live evidence unqualified.",
+      "assertions": [
+        "Tests assigned UID, mounts and security policy on OpenShift.",
+        "Avoids provider-specific rebuilds absent a documented need.",
+        "Distinguishes a successful EKS receipt from proof on AKS, GKE or OpenShift."
+      ],
+      "files": []
     }
   ]
 }
