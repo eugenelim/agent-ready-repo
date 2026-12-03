@@ -287,9 +287,6 @@ slice's state.
 | `tracker-projection-profile-table` | <auto> |
 | `bounded-remote-create-action` | <auto> |
 | `tracker-working-view-jira-software` | <auto> |
-| `tracker-working-view-jira-align` | <auto> |
-| `tracker-working-view-github` | <auto> |
-| `tracker-working-view-linear` | <auto> |
 ## The cut, and why it goes this way
 
 **Two shared slices, then one spec per delivery system with Jira Software
