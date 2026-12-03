@@ -1,7 +1,8 @@
 # See which Jira stories used AI and what changed in delivery
 
 - **Slug:** `jira-ai-assistance-and-delivery-impact`
-- **Status:** Accepted
+- **Status:** Fulfilled
+- **Fulfillment evidence:** The [implementation contract](../../specs/jira-ai-assistance-and-delivery-impact/spec.md) records the shipped criteria and verification.
 - **Accepted:** 2026-12-03 by the repository owner, following synthetic fixture validation. Live pilot measurements are a separate follow-up.
 - **Level:** feature
 - **Owner:** Atlassian pack maintainer

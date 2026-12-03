@@ -1,6 +1,6 @@
 # Jira story assistance and delivery reporting
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Owner:** Atlassian pack maintainers
 - **Plan:** [Implementation plan](plan.md)
 - **Intent:** [Story assistance and delivery impact](../../product/intents/FEAT-0038-jira-ai-assistance-and-delivery-impact.md)

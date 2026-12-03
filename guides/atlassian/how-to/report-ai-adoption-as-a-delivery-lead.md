@@ -35,6 +35,14 @@ Ask the agent to produce a delivery report for a value team and reporting window
 
 A story shared by two teams appears in both team views and counts once in the value-team total. Read the classified share alongside the share of all eligible stories. The gap shows how much work lacks a recorded classification. [Delivery mode inputs](../reference/ai-adoption-report-reference.md#delivery-mode-inputs) include a runnable example.
 
+To share the report as HTML, ask the agent to convert the generated Markdown with the converters pack. These screenshots show the HTML output for five synthetic stories.
+
+![The value-team report counts five distinct stories, four completions and two assisted stories. Three stories have a known assistance classification.](images/jira-delivery-summary.png)
+
+In the story table, issue 101 belongs to both teams. Issue 102 has a separate business measure with baseline and later readings. Issue 105 remains open and blocked.
+
+![Story evidence table showing each issue’s tag, classification source, delivery status, blocker and recorded business impact.](images/jira-delivery-stories.png)
+
 ## Compare tagged and untagged work
 
 Ask for a cohort split, which compares the labeled stories with the unlabeled ones inside the same window:
