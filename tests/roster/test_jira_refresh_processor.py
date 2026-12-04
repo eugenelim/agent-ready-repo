@@ -8,7 +8,7 @@ import json
 import re
 import sys
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1119,3 +1119,100 @@ def test_cluster_delivery_benchmark(
     assert comment_verified_at == [event_at + 680]
     assert set(comments) == {target}
     assert {key: issue["fields"]["assignee"]["accountId"] for key, issue in issues.items()} == owners
+
+
+@pytest.mark.parametrize("mode", ["tracker-origin", "repo-origin"])
+def test_bounded_create_requires_capability_and_consumes_one_grant(refresh, tmp_path, mode):
+    """Both origins authorize the exact displayed create once, with a durable receipt."""
+    store = _receipt_store(refresh, tmp_path)
+    if mode == "repo-origin":
+        path = store.repository_root / store.artifact_path
+        ledger = path.read_text().replace('mode = "tracker-origin"', 'mode = "repo-origin"')
+        ledger = ledger.replace('Outcome = "local"', "")
+        path.write_text(ledger)
+        with pytest.raises(refresh.RefreshRefusal):
+            refresh.parse_source_authority(ledger)
+        store = refresh.RemoteReceiptStore.open(
+            repository_root=store.repository_root, artifact_path=store.artifact_path,
+            expected_artifact_digest=refresh.digest_bytes(path.read_bytes()),
+            expected_policy_digest=store.policy_digest,
+        )
+    seen = []
+
+    async def create(target, payload, pending):
+        assert pending.status == "pending"
+        assert pending.confirmation_id in store.confirmation_ids()
+        seen.append((target, payload))
+        return {"id": "10001"}
+
+    payload = {"fields": {"summary": "Publish the approved outcome"}}
+    confirmation = _confirmation(refresh, action="create", target="PROJ", payload=payload)
+    binding = confirmation.binding
+    registry = refresh.RefreshProcessorRegistry()
+    registration = refresh.ProcessorRegistration("test", "jira-default", "1.0", frozenset())
+    registry.register(registration)
+    with pytest.raises(refresh.RefreshRefusal, match="unsupported_capability"):
+        refresh.preview_remote_create(registry, binding, payload)
+    registry = refresh.RefreshProcessorRegistry()
+    registry.register(replace(registration, capabilities=frozenset({"create"}), create=create))
+    for unsafe in (
+        {"description": "Cookie: session=fixture"},
+        {"description": "Set-Cookie: session=fixture; Secure"},
+        {"description": "-----BEGIN PRIVATE KEY-----"},
+        {"nested": [{"client_secret": "fixture"}]},
+    ):
+        unsafe_binding = replace(binding, payload_digest=refresh.canonical_payload_digest(unsafe))
+        with pytest.raises(refresh.RefreshRefusal, match="invalid_remote_payload"):
+            refresh.preview_remote_create(registry, unsafe_binding, unsafe)
+    assert refresh.preview_remote_create(registry, binding, payload) == payload
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_binding_mismatch"):
+        refresh.preview_remote_create(registry, binding, {"fields": {}})
+    with pytest.raises(refresh.RefreshRefusal, match="unsupported_capability"):
+        refresh.consume_remote_confirmation(
+            confirmation=confirmation, expected_binding=binding, policy=_policy(refresh),
+            receipt_store=store, used_confirmation_ids=set(), now=confirmation.confirmed_at,
+        )
+
+    def dispatch():
+        return asyncio.run(refresh.dispatch_remote_create(
+            registry, binding, payload, confirmation, _policy(refresh), store,
+            confirmation.confirmed_at,
+        ))
+
+    assert dispatch() == {"id": "10001"}
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
+        dispatch()
+    assert seen == [("PROJ", payload)]
+
+
+def test_create_unknown_effect_retains_reservation(refresh, tmp_path):
+    """A fresh approval cannot repeat a dispatch whose reply was lost."""
+    store = _receipt_store(refresh, tmp_path)
+    calls = []
+
+    async def lose_reply(target, payload, receipt):
+        calls.append(target)
+        raise TimeoutError("synthetic transport timeout")
+
+    registry = refresh.RefreshProcessorRegistry()
+    registry.register(refresh.ProcessorRegistration(
+        "test", "jira-default", "1.0", frozenset({"create"}), create=lose_reply,
+    ))
+    payload = {"fields": {"summary": "Verify receipt recovery"}}
+    approval = _confirmation(refresh, action="create", target="PROJ", payload=payload)
+
+    def dispatch(grant, now):
+        return asyncio.run(refresh.dispatch_remote_create(
+            registry, grant.binding, payload, grant, _policy(refresh), store, now,
+        ))
+
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_stale"):
+        dispatch(approval, approval.confirmed_at + timedelta(minutes=6))
+    assert calls == []
+    with pytest.raises(refresh.RefreshRefusal, match="remote_effect_unknown"):
+        dispatch(approval, approval.confirmed_at)
+    assert approval.confirmation_id in store.confirmation_ids()
+    second = replace(approval, confirmation_id="second-create")
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
+        dispatch(second, second.confirmed_at)
+    assert calls == ["PROJ"]

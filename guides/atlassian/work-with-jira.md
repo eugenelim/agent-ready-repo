@@ -388,6 +388,16 @@ Do not publish until I approve it.
 
 ---
 
+## Deliver a feature across several waves
+
+Use the Atlassian and core packs to start one coordinator from the feature ticket.
+
+> Pick up the feature in DEMO-42. Use the intent and delivery brief named in its description, resolve the architecture at the selected repository revision, and identify the first slice whose dependencies are complete.
+
+A repository-backed ticket gives a short description and paths to the intent and brief. For a feature authored in Jira, put the outcome, scope, constraints, prior architecture guidance and examples in the description. Both routes let the coordinator use the normal shaping loop to prepare the worker’s spec.
+
+Each worker receives an outcome, input and output schemas, target paths, protected paths and testable GIVEN/WHEN/THEN examples. The coordinator uses recorded completion evidence to resume the next wave in a fresh session. Use the same feature ticket throughout. An unresolved requirement stays visible as a gap.
+
 ## See also
 
 | Resource | When to use it |

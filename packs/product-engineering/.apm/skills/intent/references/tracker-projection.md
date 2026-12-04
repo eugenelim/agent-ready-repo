@@ -1,50 +1,59 @@
-# Tracker projection — one-way, profile-driven
+# Tracker projection
 
-The canonical intent tree is **deeper than any tracker**. Trackers are **lossy,
-one-way projections** of it, via a per-mode profile that maps `level → tracker
-object`. The tree is the source of truth; the tracker is a render. **Never
-round-trip** status back from the tracker — bidirectional sync across mismatched
-hierarchies silently corrupts data; that's why this is one-way by default.
+A team uses its organization's selected tracker to coordinate work. The canonical
+intent and brief determine the meaning of that work. The profile maps each
+canonical level to the representation its tracker supports.
 
 ## The profiles
 
-| Canonical | `none` | Linear (lean — collapse) | Jira Align (deep — expand) |
-| --- | --- | --- | --- |
-| product-vision intent | markdown | Initiative / label | Theme / Strategy tier |
-| product-strategy intent | markdown | Initiative / label | Theme / Strategy tier |
-| top (capability) intent | markdown | Initiative | Epic (Portfolio) |
-| feature-level intent | markdown | Project | Feature (Program) |
-| extra intervening intents | markdown | labels / sub-issues | (Capability, Solution tier — multi-ART) |
-| **spec / slice (leaf)** | a `core` brief | **Issue** | **Story** (Team) |
-| story-as-trace (optional) | AC checklist | sub-issue / checklist | Story / sub-task |
+Each provider cell has the form `classification:object`. `managed` represents
+an item the team schedules, assigns or counts. `trace` represents a readable
+reference that is outside those measures. `none:none` suppresses projection.
+Object names are stable lowercase tokens. A label preserves a higher rung's
+identity and its relationship to the managed item carrying it.
 
-- **`none`** — stay in `docs/product/`. The intent tree + the leaf brief are the
-  whole record. The right default for a solo dev or a team without a shared
-  tracker.
-- **Linear (lean)** — three native levels (no Epic/Feature type), so the tree
-  **collapses**: top → Initiative, feature → Project, leaf → Issue. Intervening
-  levels flatten to labels.
-- **Jira Align (deep)** — six levels, so the tree **expands** near 1:1: capability
-  → Epic, feature → Feature, leaf → Story. The two product rungs
-  (`product-vision`, `product-strategy`) land **above** the portfolio Epic, at the
-  **Theme / Strategy** tier; in lean Linear they collapse onto the Initiative or a
-  label, like any intervening level. (A Jira Align *Feature* is a Jira Software
-  *Epic* on sync — the same word names different levels in adjacent tools, which
-  is exactly why the model must be canonical.)
+| Canonical | none | Linear | Jira Align | Jira Software |
+| --- | --- | --- | --- | --- |
+| product-vision | managed:markdown | trace:label | managed:theme | trace:description |
+| product-strategy | managed:markdown | trace:label | managed:theme | trace:description |
+| capability | managed:markdown | managed:initiative | managed:epic | trace:description |
+| feature | managed:markdown | managed:project | managed:feature | managed:epic |
+| intervening-intent | managed:markdown | trace:label | managed:capability | trace:description |
+| cross-repository-brief | managed:markdown | managed:issue | managed:story | managed:epic |
+| spec | trace:link | trace:link | trace:link | trace:link |
+| plan | trace:link | trace:link | trace:link | trace:link |
+| wave | trace:link | trace:link | trace:link | trace:link |
+| task | trace:link | trace:link | trace:link | trace:link |
+| retry | trace:link | trace:link | trace:link | trace:link |
+| story-as-trace | trace:link | trace:link | trace:link | trace:link |
 
-## The impedance is the point
+The managed floor is the feature when the work stays within its repository.
+A delivery brief crossing repository boundaries is the component team's managed
+coordination item. A same-repository brief has no tracker representation.
+Specs, plans, waves, tasks and retries remain links or local records. A story
+used to inspect one of these is a trace and is excluded from scheduling,
+assignment, work in progress and flow statistics.
 
-The *same* canonical feature intent lands at a **Project** in Linear and a
-**Feature** in Jira Align; the same leaf spec lands at an **Issue** and a
-**Story**. If you modelled the work in the tracker, the tool's shape would
-corrupt the product model. Model in intents; render to whichever tracker the team
-uses; keep `none` a first-class option.
+Above the floor, preserve every canonical ancestor through native hierarchy or
+readable references with resolvable parent relationships. Extra intervening intents use the
+declared carrier. An unknown level requires an explicit mapping before export.
 
-## What v1 ships — and doesn't
+`none` retains the canonical Markdown record locally. Linear carries capability
+and feature through Initiative and Project. Jira Align carries them through Epic
+and Feature, with Theme and Capability available at the higher and intervening tiers.
+Jira Software uses an Epic for each managed floor and its description for
+higher levels unless a separately verified site profile supplies more depth.
+The Jira Align and Jira Software columns describe independent tracker choices.
 
-v1 ships the **mapping + export shape** (this profile table, applied by hand or by
-a one-shot export). It does **not** ship a **live API integration** — auth, rate
-limits, idempotency, and conflict rules make that infrastructure, not a habit. A
-live Linear/Jira-Align sync is a separate, later pack. Stories are a **traceability
-lens** projected *from* a spec, never the decomposition primitive — the spec/slice
-is the unit; a story is a view of it.
+## Validate a profile
+
+Run `python scripts/check_projection_profiles.py` from this skill directory to
+check the shipped table. Run with `--self-test` to exercise malformed cells,
+object drift, missing carriers and a managed item below the floor. The runner
+discovers provider columns from the table, so a new column must classify every
+row. It checks the declared mapping. Each adapter still verifies its site's
+actual object and hierarchy capabilities before sending a write.
+
+Publishing an item uses the selected provider's approved write path. Keep the
+canonical identity, admitted revision and known remote identity in the durable
+mapping. A projection does not grant credentials or authorize a remote effect.

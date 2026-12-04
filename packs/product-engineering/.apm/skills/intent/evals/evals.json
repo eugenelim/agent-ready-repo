@@ -377,6 +377,19 @@
         "Keeps Buy, Partner, and Adopt capabilities as dependencies the children name, not as child intents",
         "Sends each child through intent frame, intent de-risk, and intent decompose as on the short route"
       ]
+    },
+    {
+      "id": "projection-managed-floor",
+      "mode": "decompose",
+      "prompt": "Project a feature and its same-repository brief, specs and waves to a Jira-only team. Preserve its higher capability and include a separately coordinated cross-repository brief.",
+      "expected_output": "The feature and cross-repository brief are managed Jira work. Higher canonical rungs retain labels and resolvable relationships. The same-repository brief has no tracker representation. Specs and waves remain readable links outside scheduling and flow totals. The shipped classification runner validates every provider column.",
+      "assertions": [
+        "Selects the Jira Software profile independently of any GitHub organization",
+        "Keeps the feature and cross-repository brief managed",
+        "Suppresses the same-repository brief entirely",
+        "Keeps specs and waves outside managed work and flow measures",
+        "Uses the classified tracker-projection table and validates its mapping"
+      ]
     }
   ]
 }

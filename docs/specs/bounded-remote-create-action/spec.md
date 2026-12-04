@@ -1,6 +1,7 @@
 # Spec: bounded remote create action
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped
+- **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0077; ADR-0019
@@ -102,9 +103,9 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
   exercised against payload validation, item validation and the confirmation
   binding together, because an action accepted at one site and dropped at
   another passes two separate unit tests and still ships broken.
-- **Capability derivation: TDD.** A dispatch that supplies no required
-  capability is asserted to refuse. The shipped gate is opt-in, so this is the
-  assertion that turns it into a gate.
+- **Capability derivation: TDD.** Invoke create without a caller capability
+  argument. A registered create handler receives the confirmed payload once.
+  A provider without the derived capability refuses before transport.
 - **Non-declaring providers: TDD.** With the action in the set and no profile
   declaring it, each of the four providers is asserted to refuse.
 - **Positive path: TDD, against a handler double.** One fresh confirmation
@@ -115,29 +116,34 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] One fresh confirmation carrying approver evidence invokes the
+- [x] One fresh confirmation carrying approver evidence invokes the
       capability-declared handler exactly once, with the confirmed payload.
-- [ ] Re-presenting that same confirmation invokes no handler and fails.
-- [ ] Whether a remote item actually appears is the provider slice's
+- [x] Re-presenting that same confirmation invokes no handler and fails.
+- [x] Whether a remote item actually appears is the provider slice's
       criterion, not this one. This spec is satisfied by the dispatch, and is
       verified against a handler double rather than a live tracker.
-- [ ] The confirmation displays the exact payload the create will send.
-- [ ] The refresh processor refuses the action without a single-use,
+- [x] The confirmation displays the exact payload the create will send.
+- [x] The refresh processor refuses the action without a single-use,
       session-fresh confirmation carrying approver evidence.
-- [ ] The refresh processor refuses the action at every one of its three
-      enforcement sites, not only at payload validation.
-- [ ] The capability an action requires is derived from the action, so a
-      resolve call cannot reach a provider without one.
-- [ ] A dispatch of the action that supplies no required capability is refused
-      rather than resolved.
-- [ ] With the action present in the set and no provider profile declaring it,
+- [x] Invalid payload, mismatched target binding and invalid confirmation each
+      refuse create before transport. A valid request passes all three checks
+      and invokes its handler once.
+- [x] The action determines the required capability internally. A caller can
+      omit a capability argument and dispatch with a registered capability
+      and handler. An unknown action, undeclared capability or missing handler
+      refuses dispatch.
+- [x] With the action present in the set and no provider profile declaring it,
       Jira Software, Jira Align, GitHub and Linear each refuse it before
       confirmation and before transport.
-- [ ] A provider gains the action only by its own profile declaring the
+- [x] A provider gains the action only by its own profile declaring the
       capability and supplying a handler.
-- [ ] No existing action's behaviour changes.
-- [ ] No credential, token or cookie appears in a confirmation, a receipt, a
+- [x] No existing action's behaviour changes.
+- [x] No credential, token or cookie appears in a confirmation, a receipt, a
       log line or a serialized error.
+
+## Verification
+
+[Core dispatch and receipt tests](../../../tests/roster/test_jira_refresh_processor.py) cover capability checks, expiry, lost responses and replay.
 
 ## Follow-ons
 

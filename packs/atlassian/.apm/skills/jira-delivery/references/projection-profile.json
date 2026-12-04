@@ -1,0 +1,9 @@
+{
+  "id": "jira-default",
+  "version": "1.0",
+  "capabilities": ["create"],
+  "create_fields": ["project", "issuetype", "summary", "description"],
+  "native_carrier": "Epic",
+  "upper_carrier": "description-rollup",
+  "upper_levels": ["product-vision", "product-strategy", "capability", "intervening-intent"]
+}

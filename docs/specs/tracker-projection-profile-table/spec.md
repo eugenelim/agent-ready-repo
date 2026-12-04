@@ -1,6 +1,7 @@
 # Spec: tracker projection profile table
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped
+- **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0033
@@ -102,20 +103,24 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] Every cell of the profile table carries an explicit classification from
+- [x] Every cell of the profile table carries an explicit classification from
       the closed set `managed | trace | none`, in a form a runner parses
       without interpreting prose.
-- [ ] Each provider-object token appears with exactly one spelling and one
+- [x] Each provider-object token appears with exactly one spelling and one
       classification across the whole table.
-- [ ] Every row resolves against ADR-0127 D1 through D4a by reading those
+- [x] Every row resolves against ADR-0127 D1 through D4a by reading those
       classifications. The runner reads no free text to decide whether an
       object is managed.
-- [ ] No table cell maps a rung below the floor to an object its provider
+- [x] No table cell maps a rung below the floor to an object its provider
       schedules, assigns or counts.
-- [ ] The table carries a canonical rung for a cross-repository delivery brief.
-- [ ] The table carries a Jira Software column.
-- [ ] The runner reads the table file, so a column a later slice adds is
+- [x] The table carries a canonical rung for a cross-repository delivery brief.
+- [x] The table carries a Jira Software column.
+- [x] The runner reads the table file, so a column a later slice adds is
       covered without editing the runner.
+
+## Verification
+
+The [table validator](../../../packs/product-engineering/.apm/skills/intent/scripts/check_projection_profiles.py) passed its shipped table and mutation fixtures.
 
 ## Follow-ons
 

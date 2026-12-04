@@ -1,7 +1,8 @@
 # Intent: a team runs its day on a board it never had to build
 
 - **Slug:** `intent-backed-working-view`
-- **Status:** Accepted
+- **Status:** Fulfilled
+- **Fulfilled:** 2026-12-03 — Jira Software and its two prerequisites are implemented. The [verification ledger](../../specs/tracker-working-view-jira-software/notes/verification-ledger.md) records both feature-entry paths, wave recovery and the confirmed Jira edit.
 - **Accepted:** 2026-09-24 by eugenelim, lifecycle owner. The basis: framed and reviewed clean in intent mode at revision `ce13cf8603d54841`; de-risked over two probes, killed on this repository's corpus and surviving on the enterprise population the owner set as governing; reframed to the projected range ADR-0127 then decided; and decomposed into a delivery brief. The reframe carries a `to-validate` hook — no adopter has run it.
 - **Nonmaterial correction 2026-11-04 by eugenelim, lifecycle owner.** Cross-references to the sibling tracker-projection intents named them by their pre-renumbering ordinals (FEAT-0010, FEAT-0011, FEAT-0012) and linked files that no longer exist; they now name the current files and ordinals. Identity binds to each intent's `Slug:`, so no reference changed meaning. The text decides nothing new. The `tracker-projection.md` citation now names the `intent` skill's reference, which replaced `decompose-intent` (ADR-0140); forward-looking mentions of `de-risk-intent` and `decompose-intent` name `intent de-risk` and `intent decompose`. Dated run records keep the names in force on the day.
 - **Level:** feature
@@ -33,6 +34,14 @@
   to manage stays inside what that person actually manages: **a faithful
   projection that doubles the board is a failure even if every item on it is
   correct.**
+
+## Coordinator handoff
+
+A delivery lead can hand one feature to a fresh coordinator session from the organization's own tracker. The coordinator takes the intent and brief through their applicable slices and waves, using the repository's spec, planning and verification loops. Restarting the session requires no transcript or oral handoff. A Jira organization can complete the journey with Jira alone. A GitHub organization can complete its own journey independently, with its own repository, identities, hierarchy and policies.
+
+The ticket is the coordinator's starting prompt. A repository-backed ticket states the behavioral outcome and describes the work, with resolvable references to the exact feature intent, brief and prior architecture guidance. A ticket authored in Jira can instead carry the equivalent intent, slice boundaries and architectural decisions inline, including the target repository. A link without a description, or a description such as “see previous discussion,” leaves the handoff incomplete.
+
+At pickup, success means the coordinator can identify the outcome, scope, constraints, applicable decisions and first eligible slice. For each implementation slice the loop derives explicit input and output schemas, target files, strict Non-Goals and testable GIVEN/WHEN/THEN criteria before work on that slice begins. The feature ticket remains the unit of coordination. Specs, plans, waves and retries stay in the repository or session records. The [delivery brief](../briefs/intent-backed-working-view.md#coordinating-one-feature) defines how to verify both authoring routes.
 
 ## Opportunity
 
@@ -582,7 +591,7 @@ them decides membership.
 
 ## Readiness
 
-- **Route:** the Ready brief `intent-backed-working-view` and its six Draft specs. None is approved. First wave, in order: `tracker-projection-profile-table`, `bounded-remote-create-action`, `tracker-working-view-jira-software`, then `tracker-working-view-github`.
+- **Route:** The [brief spec map](../briefs/intent-backed-working-view.md#spec-map) owns the per-slice state. The classified profile and bounded create action enable Jira Software. GitHub Issues serves an independent organization in a later adapter release.
 - **Deferred by owner:** `tracker-working-view-linear` and `tracker-working-view-jira-align` become named later work. They add no new rule, and no adopter has asked.
 - **Verified 2026-11-05:** every spec checks against recorded fixtures or handler doubles ("no test reaches a live tracker"). The write-path "manual QA" transcript in each is evidence of a run no test makes. Accept a fixture-derived confirmation transcript as the criterion's evidence and keep the live run as a non-blocking follow-up.
 - **Fixed 2026-11-05:** six specs named `packs/<pack>/CHANGELOG.md`, which no longer exists. The release-history row now names a fragment in `docs/product/changelog.d/`.

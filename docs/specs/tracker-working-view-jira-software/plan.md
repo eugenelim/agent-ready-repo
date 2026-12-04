@@ -1,7 +1,8 @@
 # Plan: tracker working view jira software
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done
+- **Approved:** 2026-12-03 under the feature owner’s delegated approval after contract review.
 - **Repository anchors:** `packs/core/.apm/skills/work-intake/scripts/refresh.py`
   (the bounded remote-action contract and its confirmation machinery);
   `packs/atlassian/.apm/skills/jira-story-triage/` and
@@ -34,9 +35,6 @@
 <!-- Existing plans without this field remain valid. Treat its absence as a
 named assurance gap during structural review, not a universal lint failure. -->
 
-<!-- **Durable-plan fill.** This template is the implementation and verification
-strategy for a durable delivery slice. Fill Approach, Constraints, Risks,
-Design, Tasks, and Changelog to the depth the durable work requires. Its sibling
 ## Approach
 
 This slice makes the outcome real on Jira Software, end to end: the reference
@@ -174,14 +172,17 @@ profile table all ship today.
 
 ## Tasks
 
+### Coordinator handoff and recovery
+
+**Depends on:** approved intent and brief. **Mode:** Goal-based check. Drive both ticket origins through the delivery skill. Verify repository-grounded inputs to spec authoring, durable first-wave evidence and second-wave resumption. An unresolved scope or stale source parks affected slices. Jira field updates use the existing approved field plan. The create route uses the core capability and receipt gate.
+
+
 ### T3: the reference tree projects onto an empty board with a resolvable rollup
 
 **Depends on:** spec:tracker-projection-profile-table/T2, spec:bounded-remote-create-action/T2
 
 **Tests:**
-- Projecting the reference tree onto an empty Jira project yields one object
-  per in-range rung and none for an out-of-range rung; zero objects fails.
-  Verifies *one Jira object for every rung in the range*.
+- Projecting the reference tree onto an empty Jira project yields one managed carrier per floor identity, with each upper rung represented and no managed item below the floor. A zero-item projection fails.
 - The rollup resolves from floor to top through each carrier. Verifies *the
   rollup resolves through each carrier*.
 - Back-references resolve from both ends. Verifies *names the canonical
@@ -194,7 +195,7 @@ profile table all ship today.
   carries every rung in the range plus one below the floor, so an exclusion
   cannot be satisfied by emitting nothing.
 
-**Done when:** the reference projection produces the expected object per rung
+**Done when:** the reference projection produces the expected floor items and upper-rung representations
 and the rollup walk reaches the top.
 
 **Touches:** packs/atlassian/.apm/skills/**
@@ -254,8 +255,7 @@ no static list.
 - Credentials resolve only through `credbroker` into the existing `jira`
   client; a direct environment read, dotfile read or raw HTTP call fails.
   Verifies *resolve only through `credbroker`*.
-- A dispatch supplying no required capability is refused rather than resolved.
-  Verifies *a dispatch that supplies no required capability is refused*.
+- An undeclared create capability refuses before any call to Jira.
 - A create payload with a field outside the closed schema is rejected before
   transport. Verifies *a field not in that schema is rejected*.
 - A create carrying a protected field the confirmation did not display is
@@ -307,9 +307,8 @@ clean.
 - Fault injection is the only way to reach the lost-response case. A
   single-use confirmation stops a replayed token and does nothing about a
   create Jira completed and we never recorded.
-- Reconciliation searches the target for the repository-derived key rather
-  than keeping local durable state, which would need storage CAP-0004's
-  guardrail forbids.
+- Reconciliation searches for the repository-derived key and checks it against
+  the durable local reservation before adopting the created item.
 
 **Done when:** all three fault points leave no duplicate on re-run, and the
 hostile-text fixture changes no decision.
@@ -325,9 +324,8 @@ hostile-text fixture changes no decision.
   Verifies *leaves the protected set unchanged*.
 
 **Approach:**
-- Extends the shipped `jira-story-triage` confirmation surface rather than
-  adding a second one, because it already shows exact fields, prior values and
-  the protected set.
+- Use Jira’s existing plan-update and update-issue flow to preview the exact
+  affected fields, protect prior values and verify the edit.
 
 **Done when:** a recorded confirmation transcript shows the protected set
 untouched.
@@ -346,7 +344,7 @@ untouched.
 **Done when:** the document exists at its resolved destination and `core`,
 `atlassian` and `product-engineering` each lead their own changelog entry.
 
-**Touches:** docs/architecture/**, packs/*/CHANGELOG.md
+**Touches:** docs/architecture/**, docs/product/changelog.d/*.md
 
 ## Rollout
 

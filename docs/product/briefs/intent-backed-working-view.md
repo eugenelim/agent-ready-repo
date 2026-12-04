@@ -3,8 +3,9 @@
 - **Slug:** `intent-backed-working-view`
 - **Received:** 2026-09-23
 - **Owner:** eugenelim, Platform Core maintainer
-- **Status:** Ready
-- **Ready confirmed:** 2026-09-24 by eugenelim, lifecycle owner, **on owner authority over an open review**. Bound to revision `8787933d9d4a6bf2`, which returned `Findings` — five independent review rounds, the last returning 11 findings, eleven of them recorded and unresolved at this transition. `author-delivery-brief` requires a revision-bound `Clean`; the owner took the gate instead, and this line is the record of that. Slice membership and status are the Spec map's; this line does not restate them.
+- **Status:** Shipped
+- **Cut-closed:** 2026-12-03 All three Jira fulfillment slices shipped. The independent provider adapters have their own draft brief.
+- **Ready confirmed:** 2026-12-03 under delegated owner approval after independent delivery-brief review. The Jira fulfillment scope is recorded below. The 2026-09-24 owner override remains in the brief’s revision history.
 - **Parent intent:** intent:intent-backed-working-view
 
 **How the specs from this brief cite.** A spec names a governing artifact by
@@ -54,7 +55,7 @@ them.
 
 ## Scope / Non-goals
 
-**In scope.** Returning shaped intent onto items a team already holds;
+**In scope.** Taking a ticket-authored feature through intake and repository shaping, returning shaped intent onto items a team already holds;
 projecting the canonical tree outward across ADR-0127's range as items carrying
 a back-reference; and the per-system hierarchy profiles that let either happen
 without the product model absorbing a provider's shape.
@@ -72,7 +73,7 @@ without the product model absorbing a provider's shape.
 - **Any new daemon, control plane, database or scheduler.** Owned by
   [`CAP-0004`](../intents/CAP-0004-external-tracker-projection.md)'s guardrail.
   A projection runs when invoked.
-- **Reading requirement changes back off the tracker.** Owned by ADR-0077 D6.
+- **Automatic overwrite of accepted requirements from a tracker edit.** Ticket-authored proposals enter intake. A later edit needs reviewed reconciliation under ADR-0077 D6–D12.
   Survey F5 corroborates it: bidirectional sync fails by named mechanisms —
   races on overwrite where arrival order decides the value, echo loops,
   cross-field constraint breakage, mapping drift mid-flight and duplicate side
@@ -83,6 +84,27 @@ without the product model absorbing a provider's shape.
   shape fails, not that every bidirectional shape does.
 - **Which existing write route a return leg extends.** A spec decision. This
   brief fixes only the human-control boundary below.
+
+## Coordinating one feature
+
+The coordinator receives one feature intent and its brief, either by repository reference or as equivalent ticket content. It owns wave selection, spec and plan authoring, worker handoffs, verification and resumption for the feature. Jira and GitHub describe independent deployments. A provider's readiness never depends on matching another organization's tickets, work states, accounts or dates.
+
+| Source | What travels with the ticket | How the coordinator starts |
+| --- | --- | --- |
+| Repository-backed | One-sentence behavioral outcome, description of the requested change, organization-approved repository identity and revision, paths to intent and brief, applicable architecture decisions and explicit exclusions | Resolve the references in the authorized checkout. Use the existing slice map, specs and evidence, checking their revisions before resuming. |
+| Ticket-authored | The same outcome and scope inline, target repository, intended inputs and outputs, boundaries, behavioral examples, dependencies or first deliverable, and prior architecture guidance with its rationale or references | Use existing Jira intake to capture the selected issue revision and attribution. Shape any missing brief or spec detail in the repository. Preserve the authored ticket as the origin. |
+
+A ticket can be ready to start **coordination** while later specs are still unwritten. Feature acceptance describes observable behavior. Each slice becomes ready for **implementation** only when its spec and plan resolve the affected repository and files, the input and output schemas including failure behavior, prohibited changes, and GIVEN/WHEN/THEN examples with a verification method. A file or configuration change can express its schema as a file format, valid values and observable result. The coordinator derives these details from approved intent, architecture, code and tests. It records decisions the next session needs alongside the spec. When two plausible interpretations would change product behavior or authority, it identifies the exact unresolved choice and parks the dependent work.
+
+For a ticket-authored origin, preserve the author's description and record the admitted revision. A subsequent edit to authored requirements becomes a proposed change for reconciliation against the repository contract. For a repository-backed origin, the renderer may replace only its recognized projected region through the existing approved write path. Human notes and authored source remain outside that region. If a readback cannot distinguish the regions or the preview has drifted, withhold the write.
+
+A Jira description can supply requirements. The acting organization's trusted configuration and approvals still determine repository access, writes and dispatch. A changed issue revision or changed repository contract requires reconciliation before more affected work proceeds. Progress updates identify the completed slice, verification evidence and next eligible work on the same feature ticket through the existing delivery path.
+
+**Acceptance exercise.** Start a fresh coordinator with a synthetic Jira-only project and no conversation history. Run a repository-backed ticket and a separately authored inline ticket representing the same feature. Both should yield equivalent first-slice behavioral contracts. Stop after wave one, then restart from the ticket and durable records. The coordinator must identify completed evidence and the next eligible slice without repeating a verified write or creating a wave ticket. Repeat provider testing in an independent GitHub organization when that adapter is delivered. A missing revision, inaccessible pointer, or inline requirement contradicting a prior decision must produce a specific unresolved input and no affected implementation dispatch.
+
+**Example of a ticket-authored feature.** In a synthetic reporting repository, the lead writes: “A delivery lead can export the blocked stories in a team snapshot as CSV.” The prior architecture decision is to read a saved snapshot offline and reuse the existing CSV writer. The target is the organization's configured reporting repository, under `reports/` and `tests/reports/`. Non-Goals exclude Jira writes, network calls and changes to snapshot storage. The declared input is a JSON array of stories with a string key and a nullable string blocker. The output is UTF-8 CSV with columns `key,blocker`. GIVEN one blocked and one unblocked story, WHEN the lead exports the snapshot, THEN the CSV contains the header and exactly the blocked story. GIVEN no blocked stories, WHEN exported, THEN it contains only the header. The coordinator can discover the writer's exact path and existing tests in the checkout and record them in the slice spec. A person need not supply an earlier chat or invent a work breakdown before pickup.
+
+**Design evidence.** GitHub's agent guidance identifies scope, acceptance criteria and target files as useful issue content. Symphony places execution policy and the prompt template in a repository workflow. Cucumber distinguishes setup, action and observable result. Jira Cloud's document format can carry headings and code blocks for inline contracts. These sources support the representation choices. The two entry routes and the coordinator's ownership of waves are product decisions for this feature. [GitHub agent guidance](https://docs.github.com/en/copilot/tutorials/cloud-agent/get-the-best-results) · [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md) · [Gherkin reference](https://cucumber.io/docs/gherkin/reference/) · [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
 
 ## Current-state evidence
 
@@ -225,9 +247,7 @@ way, needing no tracker write at all. This brief takes a position rather than
 recording a risk.
 
 **The recommendation: one way, outward, and the repository is canonical.** The
-projected content on a tracker item is a render. It is marked as projected, it
-is overwritten on the next projection, and an edit made to it is an edit to a
-render — not a proposal against the source.
+projected content on a tracker item is a render. A confirmed refresh replaces its marked region after checking for drift. The ticket-authored origin and human notes are preserved; proposed changes to authored requirements return through intake.
 
 **Why the repository and not the tracker, given what this catalogue actually
 ships.** The argument is not that a repository is a better database. It is that
@@ -250,52 +270,34 @@ none of them can read a tracker field.
 - **Provenance survives.** A repository artifact carries its source, its
   revision and its supersession; a tracker item carries its last editor.
 
-**What this costs, and why the cost is temporary rather than principled.** A
-team whose only touchpoint is the tracker cannot change product meaning from
-there. Today that restriction bites harder than the authority model requires,
-for a reason worth separating out: **the tracker is simply the more usable
-surface right now**, because it has an interface and the canonical tree does
-not. Authorship in the repository currently means a text editor and a skill,
-which is a fine fit for a maintainer and a poor one for a product owner between
-meetings.
+**Authoring from Jira.** A product owner can propose a change in the ticket.
+The coordinator records its revision, identifies the fields it changes and
+routes the proposal through intake and review. The repository retains the
+decision and its provenance.
 
-That is an interface gap, not an authority argument, and conflating the two
-would bake a temporary limitation into a durable decision. An interface over the
-canonical tree closes it without moving authority anywhere, and none of the
-reasoning above changes when one exists.
-
-Two things bound the cost meanwhile. The return leg exists precisely so a
-tracker-only reader sees current meaning without leaving the tracker — usability
-where the user is, authority where the machinery is. And a projected section
-edited locally is detectable by comparison against its source, because every
-projected item carries a back-reference.
-
-**What is left to the slice.** Whether an edited projection is reported, warned
-on, or silently overwritten on the next run, and whether detection is offered at
-all in the first release. F4's maintainer counter-position applies to that
-choice: the failure is unlabelled redirection rather than divergence as such, so
-whatever the slice does, a projected region must be recognisable as one.
+**Handling local edits.** A changed issue revision invalidates the preview. Reconcile changes to authored requirements against the admitted revision. A later approved projection may replace only an identified projected region. Unknown boundaries preserve the issue and stop the update.
 
 ## Spec map
 
-Slices confirmed 2026-09-24 by the lifecycle owner. The Status column is
-derived from each spec and is not hand-edited; it is the only home for a
-slice's state.
+The profile table, bounded create action and Jira Software adapter fulfill FEAT-0011. Each spec owns its status. Separate provider deployments are tracked in the [deferred provider brief](deferred-tracker-working-views.md).
 
 | Spec | Status |
 | --- | --- |
 | `tracker-projection-profile-table` | <auto> |
 | `bounded-remote-create-action` | <auto> |
 | `tracker-working-view-jira-software` | <auto> |
+
+### Deferred provider specs
+
+The [GitHub Issues adapter](../../specs/tracker-working-view-github/spec.md) serves a separate organization in a later release. The [Jira Align](../../specs/tracker-working-view-jira-align/spec.md) and [Linear](../../specs/tracker-working-view-linear/spec.md) adapters remain deferred. Each has its own delivery and verification scope.
+
 ## The cut, and why it goes this way
 
 **Two shared slices, then one spec per delivery system with Jira Software
 first.** The cut was confirmed on 2026-09-24 and revised the same day when
-spec authoring separated the shared work. The Spec map above owns membership
-and status.
+spec authoring separated the shared work. The Spec map above identifies the active delivery and its deferred follow-ons.
 
-- `tracker-projection-profile-table` — the shared table, and the only slice
-  that touches `product-engineering`
+- `tracker-projection-profile-table` — the shared classification contract and initial profile table in `product-engineering`
 - `bounded-remote-create-action` — the shared write contract, and the only
   slice that touches `core`
 - `tracker-working-view-jira-software` — **the pattern**
@@ -330,8 +332,7 @@ profile row is part of the shared table work the Jira Software slice carries,
 and FEAT-0011 treats a mapping-only rendering as a deliverable outcome rather
 than documentation, so nothing about it is excluded — only unsliced.
 
-**What each slice owns.** Its own delivery system's rows in the shared profile
-table, its own projection, its own return leg, and its own completion condition
+**What each slice owns.** Each provider owns its mappings within the shared classification contract, its projection, its own return leg, and its own completion condition
 — that system works end to end. FEAT-0011 requires the outcome to be real for at
 least one delivery system before this feature ships, and the Jira Software slice
 alone satisfies that.

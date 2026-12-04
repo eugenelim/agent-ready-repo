@@ -707,6 +707,8 @@ class JiraClient:
         target = receipt.target
         if not isinstance(target, str) or not target:
             return False
+        if receipt.action == "create":
+            return path == f"{self._api}/issue"
         if receipt.action == "comment":
             return path == f"{self._api}/issue/{target}/comment"
         return (
@@ -1077,6 +1079,43 @@ class JiraClient:
             single_origin_once=True,
         )
         return self._json(response)
+
+    async def create_projection_issue(
+        self, project: str, body: Mapping[str, Any], *, guarded_write: RemoteActionReceipt
+    ) -> dict:
+        """Send one closed, receipt-bound projection create without following redirects."""
+        import hashlib
+
+        fields = body.get("fields")
+        canonical = json.dumps(body, ensure_ascii=False, allow_nan=False,
+                               sort_keys=True, separators=(",", ":")).encode()
+        if (
+            set(body) != {"fields"}
+            or not isinstance(fields, dict)
+            or set(fields) != {"project", "issuetype", "summary", "description"}
+            or fields.get("project") != {"key": project}
+            or guarded_write is None
+            or guarded_write.action != "create"
+            or guarded_write.status != "pending"
+            or guarded_write.target != project
+            or guarded_write.payload_digest != hashlib.sha256(canonical).hexdigest()
+        ):
+            raise JiraError("projection create is not bound to the reviewed payload")
+        response = await self._request(
+            "POST", f"{self._api}/issue", json_body=_adf_wrap_fields(body),
+            single_origin_once=True, guarded_write=guarded_write,
+        )
+        created = self._json(response)
+        key = created.get("key")
+        if (
+            not isinstance(key, str)
+            or re.fullmatch(re.escape(project) + r"-[1-9][0-9]*", key) is None
+        ):
+            raise JiraError("projection create has no usable identity")
+        observed = await self.get_cluster_issue(key)
+        if observed.get("id") != created.get("id"):
+            raise JiraError("projection identity differs on readback")
+        return observed
 
     async def get_cluster_issue(self, key: str) -> dict:
         """Read back issue fields on the same origin without following a move or redirect."""
