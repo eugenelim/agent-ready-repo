@@ -14,5 +14,6 @@
   {"query": "Intake a Jira epic", "should_trigger": false},
   {"query": "Review an existing product brief", "should_trigger": false},
   {"query": "Write a standalone spec from prose", "should_trigger": false},
-  {"query": "Publish a status report", "should_trigger": false}
+  {"query": "Publish a status report", "should_trigger": false},
+  {"query": "Report the selected epic team within its value team, including AI-assisted stories from a cached observation", "should_trigger": true}
 ]

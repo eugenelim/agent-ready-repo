@@ -4,11 +4,7 @@ Distribution, defect ratio, rework rate, flow efficiency.
 :func:`aggregate` consumes an :class:`Iterator[PerIssueRow]` exactly
 once. Per-metric float lists accumulate as rows stream through; scalar
 counters and per-day WIP samples update inline. After the stream is
-drained, percentiles are computed via :func:`statistics.quantiles` (n=
-100, ``method="exclusive"``) at indices 49 / 74 / 89 for p50 / p75 / p90
-— full-precision floats in, one :func:`_round` call per percentile per
-metric on the way out (the round-once contract, locked in by
-``test_percentile_computed_at_full_precision``).
+drained, qualifying nearest ranks are rounded once at output.
 
 The aggregator owns the zero-denominator / unmapped-issuetype /
 delivered-without-commitment counters that the notes collector turns
@@ -19,12 +15,12 @@ Stdlib only. Python >= 3.10.
 """
 from __future__ import annotations
 
-import statistics
+import math
 from dataclasses import dataclass
 from typing import Any, Iterator, Mapping
 
 from .config import StateConfig
-from .per_issue import PerIssueRow
+from .per_issue import NO_TEAM, PerIssueRow
 
 PERCENTILE_DECIMALS = 4
 
@@ -41,10 +37,7 @@ _round = round  # rebound here so percentile-rounding can be monkey-patched
 class PercentileStat:
     """Median / p75 / p90 + sample count.
 
-    Percentile values are ``None`` when ``n < 2`` (the smallest sample
-    that :func:`statistics.quantiles` will accept). Aggregates over the
-    empty-throughput case therefore carry ``PercentileStat(None, None,
-    None, 0)`` rather than raising.
+    Each unsupported tail stays null while the sample count remains visible.
     """
     p50: float | None
     p75: float | None
@@ -81,24 +74,21 @@ class AggregateBlock:
     flow_load_sample_count: int
 
 
-def _percentiles(values: list[float]) -> PercentileStat:
-    """Compute p50 / p75 / p90 of ``values`` via the exclusive method.
+def _percentiles(values: list[float], teams: set[str] | None = None) -> PercentileStat:
+    """Publish a nearest rank only when the observed sample can support its tail."""
+    ordered = sorted(values)
+    n = len(ordered)
 
-    statistics.quantiles requires at least two data points. For
-    ``len(values) < 2`` we return percentile-``None`` with the actual
-    count, so the downstream serializer can emit ``null`` percentiles
-    without re-deriving ``n``.
-    """
-    n = len(values)
-    if n < 2:
-        return PercentileStat(p50=None, p75=None, p90=None, n=n)
-    q = statistics.quantiles(values, n=100, method="exclusive")
-    return PercentileStat(
-        p50=_round(q[49], PERCENTILE_DECIMALS),
-        p75=_round(q[74], PERCENTILE_DECIMALS),
-        p90=_round(q[89], PERCENTILE_DECIMALS),
-        n=n,
-    )
+    if teams is not None and (len(teams) != 1 or NO_TEAM in teams):
+        return PercentileStat(None, None, None, n)
+
+    def rank(p: float) -> float | None:
+        minimum = math.ceil(math.log1p(-0.95) / math.log(p))
+        if n < minimum:
+            return None
+        return _round(ordered[math.ceil(p * n) - 1], PERCENTILE_DECIMALS)
+
+    return PercentileStat(p50=rank(0.5), p75=rank(0.75), p90=rank(0.9), n=n)
 
 
 def aggregate(
@@ -107,6 +97,7 @@ def aggregate(
     config: StateConfig,
     *,
     include_subtasks: bool = False,
+    team_scope: str | None = None,
 ) -> AggregateBlock:
     """Single-pass aggregation over ``rows``.
 
@@ -132,6 +123,9 @@ def aggregate(
     lead_times: list[float] = []
     flow_effs: list[float] = []
 
+    cycle_teams: set[str] = set()
+    lead_teams: set[str] = set()
+    efficiency_teams: set[str] = set()
     throughput = 0
     wip = 0
     cancelled = 0
@@ -164,12 +158,16 @@ def aggregate(
             is_subtask = bucket == SUBTASK_BUCKET
             if include_subtasks or not is_subtask:
                 throughput += 1
+                members = (team_scope,) if team_scope else row.teams or (row.team,)
                 if row.lead_time_hours is not None:
+                    lead_teams.update(members)
                     lead_times.append(row.lead_time_hours)
                 if row.cycle_eligible:
                     if row.cycle_time_hours is not None:
+                        cycle_teams.update(members)
                         cycle_times.append(row.cycle_time_hours)
                     if row.flow_efficiency is not None:
+                        efficiency_teams.update(members)
                         flow_effs.append(row.flow_efficiency)
                     else:
                         # Cycle-eligible but ``(active_t + wait_t) == 0``
@@ -195,9 +193,9 @@ def aggregate(
             if sample:
                 per_day_wip[i] += 1
 
-    cycle_stat = _percentiles(cycle_times)
-    lead_stat = _percentiles(lead_times)
-    flow_eff_stat = _percentiles(flow_effs)
+    cycle_stat = _percentiles(cycle_times, cycle_teams)
+    lead_stat = _percentiles(lead_times, lead_teams)
+    flow_eff_stat = _percentiles(flow_effs, efficiency_teams)
     # Flow Time aliases Lead Time byte-for-byte; the spec is explicit
     # that flow_time_hours is the same value, not a separate computation.
     flow_time_stat = lead_stat

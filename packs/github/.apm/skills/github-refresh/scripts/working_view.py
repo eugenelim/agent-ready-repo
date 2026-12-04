@@ -761,12 +761,12 @@ def main(argv: list[str] | None = None, *, runner: Callable | None = None) -> in
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("preview", "apply"))
+    parser.add_argument("command", choices=("preview", "apply", "report-evidence"))
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--source", action="append", required=True)
     parser.add_argument("--source-repository", type=Path, action="append")
     parser.add_argument("--tree", type=Path)
-    parser.add_argument("--item", required=True)
+    parser.add_argument("--item")
     parser.add_argument("--operation", choices=sorted(OPERATIONS), default="issue")
     parser.add_argument("--link", type=int)
     parser.add_argument("--project-id")
@@ -786,6 +786,27 @@ def main(argv: list[str] | None = None, *, runner: Callable | None = None) -> in
                 root, args.tree.as_posix()).read_text())
             if supplied != tree:
                 raise Refusal("tree differs from canonical records")
+        if args.command == "report-evidence":
+            repo = tree["repository"]
+            mappings = {}
+            with ledger(root) as (state, _):
+                for row in tree["items"]:
+                    record = state.get(marker(repo, row["identity"]), {})
+                    linked = (record.get("state") == "linked"
+                              and record.get("projection_version") in record.get("comments", {}))
+                    if record.get("state") != "verified" and not linked:
+                        continue
+                    key = f"github:{repo}#{record['number']}"
+                    if key in mappings:
+                        raise Refusal("ambiguous verified mapping")
+                    mappings[key] = {"canonical_id": row["identity"],
+                                     "issue_id": record["issue_id"],
+                                     "disposition": "at-or-above", "intent_backed": True}
+            print(json.dumps({"scope": {"provider": "github", "repository": repo},
+                              "items": mappings}, sort_keys=True))
+            return 0
+        if not args.item:
+            raise Refusal("select a canonical item")
         item = next(i for i in tree["items"] if i["identity"] == args.item)
         board = Github(tree["repository"], runner)
         with ledger(root) as (state, persist):

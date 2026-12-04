@@ -201,3 +201,18 @@ def test_inert_mode_creates_no_cache_directory(fm, tmp_path, monkeypatch):
     assert not (tmp_path / ".context").exists(), (
         "an inert run must not materialise the cache directory"
     )
+
+
+def test_cached_acquisition_is_independent_of_render_time(fm_cache, tmp_path):
+    """An empty, cached scope keeps its acquisition moment after the cache is reread."""
+    when = "2026-06-01T10:00:00+00:00"
+    assert list(fm_cache.write_cache_tee(tmp_path, "sample", iter(()), acquired_at=when)) == []
+    meta = {}
+    assert list(fm_cache.read_cache(tmp_path, "sample", metadata=meta)) == []
+    assert meta == {"acquired_at": when}
+
+
+def test_legacy_percentile_wire_keys_keep_sample_gates(fm):
+    """Old mode preserves the result type and publishes only supported nearest ranks."""
+    aggregate = importlib.import_module(f"{_FM_NAME}.aggregate")
+    assert aggregate._percentiles(list(range(1, 12))) == aggregate.PercentileStat(6, 9, None, 11)

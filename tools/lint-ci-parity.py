@@ -754,6 +754,10 @@ _LOCAL_STEP_DISPOSITION: dict[str, tuple[str, str]] = {
         LOCAL("test-after-build-check"),
     "pytest registry upgrade notes (roster-owned)":
         LOCAL("test-after-build-check"),
+    "pytest delivery flow report (roster-owned)":
+        LOCAL("test-after-build-check"),
+    "pytest delivery provider agreement (roster-owned)":
+        LOCAL("test-after-build-check"),
     "pytest header-readiness source-authority parity (roster-owned)":
         LOCAL("test-after-build-check"),
     "pytest installed-skill supervisor run (roster-owned)":
@@ -1214,6 +1218,8 @@ _GATE_MAIN_CHECKS = (
     "pytest work-loop cooling mirror (roster-owned)",
     "pytest repair-only workspace-status text (roster-owned)",
     "pytest registry upgrade notes (roster-owned)",
+    "pytest delivery flow report (roster-owned)",
+    "pytest delivery provider agreement (roster-owned)",
     "pytest header-readiness source-authority parity (roster-owned)",
     "pytest installed-skill supervisor run (roster-owned)",
     "pytest promotion drain decide (roster-owned)",

@@ -1,6 +1,6 @@
 # Spec: delivery state observation
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0077; ADR-0019
@@ -123,60 +123,60 @@ Use a populated-board fixture with a managed feature, an open prerequisite, a wo
 
 ## Acceptance Criteria
 
-- [ ] Every vocabulary term is defined without naming a provider's field.
-- [ ] Over a non-empty scope containing only provider-native work, every
+- [x] Every vocabulary term is defined without naming a provider's field.
+- [x] Over a non-empty scope containing only provider-native work, every
       reading returns a populated result with no repository artifact present.
       An empty scope does not satisfy this.
-- [ ] Both filter runs derive from one recorded provider response with one
+- [x] Both filter runs derive from one recorded provider response with one
       recorded acquisition moment, and nothing but the filter varies between
       them.
-- [ ] Over a mixed scope, the omitted-filter reading's item set is the whole
+- [x] Over a mixed scope, the omitted-filter reading's item set is the whole
       scope and the supplied-filter reading's is exactly the intent-backed
       subset, both asserted by identity and by observation value rather than
       by the two readings differing.
-- [ ] Resolving intent linkage happens in a skill the pack declares as a
+- [x] Resolving intent linkage happens in a skill the pack declares as a
       bridge, never in these readings.
-- [ ] No vocabulary term's truth depends on a provider-specific semantic or
+- [x] No vocabulary term's truth depends on a provider-specific semantic or
       capability. A term that cannot be evaluated against a delivery system
       neither pack supports fails.
-- [ ] Each term carries at least one worked positive and one worked negative
+- [x] Each term carries at least one worked positive and one worked negative
       example, both stated in provider-neutral language.
-- [ ] Jira Software reports state, assignment, blocking and elapsed time
+- [x] Jira Software reports state, assignment, blocking and elapsed time
       against the vocabulary.
-- [ ] GitHub Issues + Projects reports the same four against the same
+- [x] GitHub Issues + Projects reports the same four against the same
       vocabulary.
-- [ ] Both provider representations in the agreement fixture derive from one
+- [x] Both provider representations in the agreement fixture derive from one
       canonical work record, and each carries the identity of that record.
-- [ ] The expected vocabulary values for that record are declared outside both
+- [x] The expected vocabulary values for that record are declared outside both
       provider fixtures.
-- [ ] Each reading matches those independently declared expected values.
-- [ ] A representation that cannot prove it is that canonical record fails
+- [x] Each reading matches those independently declared expected values.
+- [x] A representation that cannot prove it is that canonical record fails
       rather than being compared.
-- [ ] A reading taken when no item has completed still returns all four
+- [x] A reading taken when no item has completed still returns all four
       observations.
-- [ ] Every rendered reading states the moment it was taken.
-- [ ] Every item is classified into exactly one of four dispositions:
+- [x] Every rendered reading states the moment it was taken.
+- [x] Every item is classified into exactly one of four dispositions:
       provider-native and non-projected; projected with a resolved floor and
       at or above it; projected with a resolved floor and below it; or origin
       or floor unresolved.
-- [ ] A provider-native item and a projected item at or above its resolved
+- [x] A provider-native item and a projected item at or above its resolved
       floor are both read. Absence of intent linkage is not by itself proof
       of provider-native origin: ADR-0127 D5 resolves a floor from whether
       work crosses a repository boundary.
-- [ ] No reading returns a value for a projected item below its resolved
+- [x] No reading returns a value for a projected item below its resolved
       floor.
-- [ ] An item whose origin or floor cannot be resolved is excluded and named
+- [x] An item whose origin or floor cannot be resolved is excluded and named
       in the output, never silently dropped.
-- [ ] No item falls outside the four dispositions. A fixture containing one
+- [x] No item falls outside the four dispositions. A fixture containing one
       of each, plus one contrived to escape them, fails on the last.
-- [ ] Nothing read from a delivery system updates a canonical artifact.
-- [ ] Neither provider pack imports from the other, and neither declares the
+- [x] Nothing read from a delivery system updates a canonical artifact.
+- [x] Neither provider pack imports from the other, and neither declares the
       other as a dependency.
-- [ ] A reading runs only when invoked and leaves no resident process.
+- [x] A reading runs only when invoked and leaves no resident process.
 
-- [ ] GIVEN Backlog board status and a dated waiting note, WHEN the reader has evidence of an open prerequisite, THEN it shows the board status, the blocker and the evidence time separately. An uncorroborated note is attributed as reported waiting.
-- [ ] GIVEN a merged worker PR, two Project memberships and no accepted feature completion, WHEN the reader counts the managed feature, THEN the denominator contains one feature and zero completions.
-- [ ] GIVEN issue access and unavailable Project fields, WHEN the reader reports, THEN it states the board-coverage gap and retains the observable issue state without guessing a board status.
+- [x] GIVEN Backlog board status and a dated waiting note, WHEN the reader has evidence of an open prerequisite, THEN it shows the board status, the blocker and the evidence time separately. An uncorroborated note is attributed as reported waiting.
+- [x] GIVEN a merged worker PR, two Project memberships and no accepted feature completion, WHEN the reader counts the managed feature, THEN the denominator contains one feature and zero completions.
+- [x] GIVEN established membership and unavailable Project fields, WHEN the reader reports, THEN it retains issue state and names the missing board coverage. Unavailable membership cannot widen the selection. An explicit repository fallback labels the effective scope.
 
 ## Follow-ons
 

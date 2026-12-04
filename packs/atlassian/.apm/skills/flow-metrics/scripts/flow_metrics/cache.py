@@ -34,7 +34,7 @@ import os
 import time
 import types
 from dataclasses import asdict, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import (
     Any,
@@ -48,7 +48,7 @@ from typing import (
 
 from .per_issue import PerIssueRow
 
-CACHE_SCHEMA_VERSION = "1.1"  # 1.1: PerIssueRow grew the `teams` tuple field
+CACHE_SCHEMA_VERSION = "1.2"  # Cache acquisition metadata and rows together.
 STALE_TMP_AGE_SECONDS = 3600
 TMP_GLOB = "*.tmp"
 _PROGRAM_SCOPE_KINDS = frozenset({"program", "portfolio"})
@@ -204,7 +204,9 @@ def _json_to_row(line: str) -> PerIssueRow:
     return PerIssueRow(**kwargs)
 
 
-def read_cache(cache_dir: Path, key: str) -> Iterator[PerIssueRow] | None:
+def read_cache(
+    cache_dir: Path, key: str, *, metadata: dict[str, str] | None = None
+) -> Iterator[PerIssueRow] | None:
     """Stream cached rows for ``key`` if a finalised file exists.
 
     Returns None on miss (no ``<key>.jsonl`` in ``cache_dir``). The
@@ -217,6 +219,11 @@ def read_cache(cache_dir: Path, key: str) -> Iterator[PerIssueRow] | None:
 
     def _iter() -> Iterator[PerIssueRow]:
         with path.open(encoding="utf-8") as f:
+            header = json.loads(f.readline())
+            if set(header) != {"acquired_at"}:
+                raise ValueError("invalid cache acquisition header")
+            if metadata is not None:
+                metadata.update(header)
             for line in f:
                 line = line.rstrip("\n")
                 if not line:
@@ -230,6 +237,7 @@ def write_cache_tee(
     cache_dir: Path,
     key: str,
     source: Iterator[PerIssueRow],
+    *, acquired_at: str | None = None,
 ) -> Iterator[PerIssueRow]:
     """Tee ``source`` to ``<key>.jsonl.<pid>.tmp`` while yielding each row.
 
@@ -254,6 +262,8 @@ def write_cache_tee(
     f = tmp_path.open("w", encoding="utf-8")  # noqa: SIM115
     drained = False
     try:
+        stamp = acquired_at or datetime.now(UTC).isoformat()
+        f.write(json.dumps({"acquired_at": stamp}) + "\n")
         for row in source:
             f.write(_row_to_json(row))
             f.write("\n")

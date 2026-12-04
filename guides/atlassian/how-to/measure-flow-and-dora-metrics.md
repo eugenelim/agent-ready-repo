@@ -63,3 +63,15 @@ The agent runs `flow-metrics` for each window and pairs the results with `ai-ado
 Results are cached under `.context/flow-metrics/cache/`, so ask for a fresh run when your Jira data has changed. To measure the build loop itself, [export loop telemetry](../../core/how-to/export-loop-telemetry.md) from `core`.
 
 Next, [report AI adoption as a delivery lead](report-ai-adoption-as-a-delivery-lead.md). [The `atlassian` skills reference](../atlassian-skills.md) lists every flag.
+
+## Read current delivery and one window of flow
+
+Ask the agent to run the **delivery observation** mode of `flow-metrics`. Select the Jira site and project, the reporting window with a time zone, and the fields your organization uses for value team, team and epic.
+
+> Show the Payments project's delivery state as of acquisition. For June 1 through June 29 UTC, give me completed work, cycle times and an HTML report grouped by value team, team and epic. Show the AI-assisted tag on each story. This is a native-only project.
+
+The end of the window is exclusive. For June 1 through June 29, use June 30 at 00:00 UTC as the end. Use the native-only declaration only when you know the project contains native work. In a mixed project, supply verified counting and intent evidence. The report lists unresolved units separately.
+
+![Synthetic Jira delivery report showing progress by epic and the AI-assisted story cohorts.](images/jira-delivery-flow.png)
+
+Read **Done / scope** as the current state and **completed in window** as a count of dated deliveries. Missing active-start evidence can leave a completed item without a cycle time. Median, p75 and p90 appear at 5, 11 and 29 valid durations respectively within the same team and cohort. A thin sample still shows its count and range. Compare tag coverage and observed durations with their denominators. An assistance tag alone cannot measure time saved.

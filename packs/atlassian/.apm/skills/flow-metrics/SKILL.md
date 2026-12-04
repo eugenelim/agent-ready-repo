@@ -272,8 +272,7 @@ JSONL on disk, one row per in-scope issue. Downstream consumers
   to any upstream skill. A contract test wraps the upstream skills
   and fails on any out-of-allowlist call.
 - **Don't add `numpy` or any other pip dependency.** v1 is stdlib
-  only — percentiles use `statistics.quantiles(..., method="exclusive")`
-  at indices 49 / 74 / 89 for p50 / p75 / p90. The schema validator
+  only. Sample-qualified p50, p75 and p90 use nearest ranks. The schema validator
   used by the contract test is the same stdlib-only posture; do not
   add `jsonschema` to satisfy it.
 - **Don't infer the `align_join_field`.** Instances vary; silently
@@ -391,3 +390,12 @@ The module docstrings in `scripts/flow_metrics/` cover:
 - canonicalisation rules and output rendering (`output.py`),
 - cache-key derivation (`cache.py`),
 - edge-case handling (`per_issue.py`, `notes.py`).
+
+
+## Delivery report
+
+Run `python -m flow_metrics delivery-report --project EX --site https://jira.example.test --from 2026-01-01T00:00:00Z --to 2026-02-01T00:00:00Z --native-scope` to read the selected project into a delivery report. Use `--format html` for the offline HTML report. `--snapshot response.json` reads a saved response with its original `acquired_at` timestamp.
+
+Declare `--native-scope` only when the operator has verified that every selected item is native work. For a mixed scope, use `--provenance bridge.json`. Its scope names provider `jira`, the exact site and project. Its `items` map keys Jira issue keys to `disposition` (native, at-or-above, below or unresolved), `intent_backed` and optional `canonical_id`. The bridge resolves those fields from approved projection evidence. Unknown origin is excluded and named.
+
+Use `--fields fields.json` to map `value_team`, `team` and `epic` to configured Jira field IDs. Story type and the exact `ai-assisted` label supply the story cohorts. Missing label access stays unknown. State, confirmed dependencies and dated waiting notes remain separate facts. Each report states one window and its acquisition moment. The report reads only and carries no tracker mutation authority.

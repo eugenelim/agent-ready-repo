@@ -118,3 +118,8 @@ Build an array of rows for `scripts/frontier.py` from verified sources. Use Jira
 ```
 
 Pass the JSON on standard input to `python3 scripts/frontier.py`. It selects ready candidates and identifies cycles, unknown edges, held issues and stale evidence. For each row, report the Jira key, verified owner, proof, blocker and next action. Immediately before release, reacquire the candidate and its prerequisite evidence and rerun the selection. Use the launch admission procedure for each still-ready item within the authorized selection. An eligible row grants no launch or Jira write by itself.
+
+For read-only reporting, run the projection command with `report-evidence`
+and the same repository, source, site, project, actor and issue type as
+`export`. Pass its JSON output to the delivery report as provenance.
+Only verified mappings supply a counting floor. No issue or mapping changes.

@@ -113,3 +113,19 @@ A described repository pointer appears in the admitted evidence as `intent: docs
 - `filesystem_read_untrusted` covers candidate and tracker-derived data.
 - `filesystem_write` is limited to the confined temporary candidate.
 - Repository writes remain exclusively owned by `work-intake`.
+
+
+## Delivery report
+
+Run `python scripts/intake_adapter.py delivery-report --repository example/repo --project-id PVT_example --from 2026-01-01T00:00:00Z --to 2026-02-01T00:00:00Z --native-scope`. Read issue state and selected Project fields independently. Use `--snapshot response.json` for a saved response and `--format html` for an offline HTML report. The response preserves `acquired_at` when replayed.
+
+Use `--native-scope` only with the operator's explicit verification of the selected scope's origin. For mixed work, `--provenance bridge.json` binds `scope` to provider `github` and repository `example/repo`. Its `items` map keys such as `github:example/repo#8` to a resolved `disposition`, `intent_backed` and optional `canonical_id`. Unresolved origin is reported and excluded.
+
+Map Project field names through `--fields fields.json` with keys `value_team`, `team`, `epic` and `status`. A configured `story_label` or explicit Story issue type classifies stories. The exact `ai-assisted` label identifies assisted stories. Missing labels remain unknown. A merged worker PR supplies worker evidence. Feature completion requires the selected issue's own completion evidence. A Project permission gap names the missing board coverage and applies the explicit fallback choice described below. Reporting acquires no write authority.
+
+The configured `started_at` Project field (default `Started at`) may hold an ISO timestamp with its UTC offset in a text field. A calendar date lacks enough time detail for a cycle duration and produces a named coverage gap. Read completion from the issue's explicit completed reason. A cancelled issue or an unresolved first completion after repeated reopening contributes no guessed completion time.
+
+When the selected Project is inaccessible, the report preserves the coverage gap and yields no unverified Project members. Supply `--repository-fallback` only when you explicitly choose the full repository as the fallback scope. The output names that effective scope. Live acquisition uses a 180-second whole-request deadline, 200 API calls and 16 MiB of responses.
+
+
+A configured commitment_label supplies an alternative start source. The reader takes the first matching labeled event timestamp from the issue timeline. It verifies a single completed closure against that same history. Missing or ambiguous history stays a named timing gap. Waiting-note time and blocker-observation time are retained separately.

@@ -67,7 +67,9 @@ def _identity(parent: int, name: str, fd: int) -> None:
 
 
 @contextlib.contextmanager
-def _transaction(common: Path, *, clustered: bool = False) -> Generator[dict, None, None]:
+def _transaction(
+    common: Path, *, clustered: bool = False, read_only: bool = False
+) -> Generator[dict, None, None]:
     """Lock the Git directory, read via a pinned fd and publish by relative atomic rename."""
     store = "clusters.json" if clustered else "claims.json"
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
@@ -99,9 +101,16 @@ def _transaction(common: Path, *, clustered: bool = False) -> Generator[dict, No
                 if remaining <= 0:
                     raise ClaimBusy("claim store busy; retry with the same request ID") from None
                 time.sleep(min(remaining, 0.05))
-        with contextlib.suppress(FileExistsError):
-            os.mkdir("jira-delivery", 0o700, dir_fd=common_fd)
-        directory = open_fd("jira-delivery", flags, common_fd)
+        if not read_only:
+            with contextlib.suppress(FileExistsError):
+                os.mkdir("jira-delivery", 0o700, dir_fd=common_fd)
+        try:
+            directory = open_fd("jira-delivery", flags, common_fd)
+        except FileNotFoundError:
+            if not read_only:
+                raise
+            yield {}
+            return
         ancestry.append((common_fd, "jira-delivery", directory))
         info = os.fstat(directory)
         if info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -139,6 +148,8 @@ def _transaction(common: Path, *, clustered: bool = False) -> Generator[dict, No
         verify_ancestry()
         if old is not None:
             _identity(directory, store, old)
+        if read_only:
+            return
         payload = json.dumps(data, separators=(",", ":")).encode()
         if payload == original:
             return
