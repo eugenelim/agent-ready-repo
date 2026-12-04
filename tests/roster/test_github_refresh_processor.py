@@ -874,8 +874,12 @@ def test_github_refuses_body_rewrite_with_no_recorded_effect(
     assert calls == []
 
 
-@pytest.mark.parametrize("existing,stale", [(False, False), (True, False), (True, True)])
-def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys, existing, stale):
+@pytest.mark.parametrize("existing,stale,lost", [
+    (False, False, False), (True, False, False), (True, True, False), (True, False, True),
+])
+def test_normal_cli_uses_core_grant_then_readback(
+    tmp_path, monkeypatch, capsys, existing, stale, lost,
+):
     """Drive source export, exact approval, core receipt, gh transport and replay."""
     import json
     import os
@@ -927,7 +931,10 @@ def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys,
                        "user": {"node_id": "U_human"},
                        "repository_url": "https://api.github.com/repos/fixture/repo"})
 
+    lose_response = lost
+
     def runner(argv, **kwargs):
+        nonlocal lose_response
         path = argv[argv.index("--method") + 2]
         method = argv[argv.index("--method") + 1]
         payload = json.loads(kwargs["input"]) if kwargs.get("input") else None
@@ -947,6 +954,9 @@ def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys,
                              "issue_url": "https://api.github.com/repos/fixture/repo/issues/1",
                            "repository_url": "https://api.github.com/repos/fixture/repo"})
             response = comments[0]
+            if lose_response:
+                lose_response = False
+                raise subprocess.TimeoutExpired(argv, 30)
         elif "comments?" in path:
             response = [comments]
         elif method == "POST":
@@ -1008,11 +1018,17 @@ def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys,
         assert comments == []
         approval["confirmation_id"] = "fixture-after-stale"
         (tmp_path / "approval.json").write_text(json.dumps(approval))
+    if lost:
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert len(comments) == 1
+        assert 'status = "pending"' in authority.read_text()
     assert module.main(apply, runner=runner) == 0, capsys.readouterr().out
     assert json.loads(capsys.readouterr().out)["issue_id"] == "I_1"
     assert module.main(apply, runner=runner) == 0
     assert len([c for c in calls if c[0] == "POST"]) == 1
-    assert 'status = "succeeded"' in authority.read_text()
+    expected_receipt = 'status = "pending"' if lost else 'status = "succeeded"'
+    assert expected_receipt in authority.read_text()
 
     if existing:
         assert issues[0]["body"] == "Human notes"

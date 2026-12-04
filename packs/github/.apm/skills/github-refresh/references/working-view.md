@@ -72,7 +72,7 @@ before using any projected requirement.
 The mapping lives in common Git metadata and is shared by worktrees. Pending
 creates can adopt exactly one matching issue with the reserved author and exact
 approved content. Versioned comments require the reserved issue, author and
-operation identity. An unknown effect with no matching readback stays pending.
+operation identity. Recovery verifies the originally approved content even when the canonical source has moved on. A refusal before transport consumes the approval and releases the reservation for a fresh preview. An unknown effect with no matching readback stays pending.
 
 Project membership and parent relationships reconcile independently. Empty
 search results grant no permission to repeat an uncertain write. Preserve the
