@@ -77,7 +77,10 @@ Work moves through four stages, and most work skips one or two. Find your stage,
 **Shape it**
 
 - [Shape an idea](product-engineering/how-to/frame-the-intent.md) turns a rough idea into a plan ready to build.
-- [Design the architecture](architect/how-to/shape-an-architecture-concept.md) agrees a design on half a page.
+- [Prepare requirements for release sign-off](product-engineering/how-to/run-a-discovery.md#prepare-requirements-for-release-sign-off) to trace each requirement to a test and review the handoff in HTML.
+- [Model a business domain](product-engineering/how-to/model-a-domain.md) to agree on ownership, events and rules.
+- [Specify an application release](architect/how-to/shape-an-architecture-concept.md#specify-a-release) to review component dependencies, sequence diagrams and event flows.
+- [Review the physical platform design](architect/how-to/get-a-physical-architecture-and-bom.md#review-the-platform-design) to see where components run and what they cost.
 - [Design the experience](experience-design/how-to/map-the-customer-journey.md) goes from a customer's goal to reviewed screens.
 - [Design an API contract](contracts/how-to/generate-an-api-contract.md) gives you a checked contract.
 

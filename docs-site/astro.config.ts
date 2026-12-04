@@ -158,7 +158,10 @@ export default defineConfig({
               label: 'Shape it',
               items: [
                 { label: 'Shape an idea', slug: 'guides/product-engineering/how-to/frame-the-intent' },
-                { label: 'Design the architecture', slug: 'guides/architect/how-to/shape-an-architecture-concept' },
+                { label: 'Model a business domain', slug: 'guides/product-engineering/how-to/model-a-domain' },
+                { label: 'Prepare requirements for release sign-off', slug: 'guides/product-engineering/how-to/run-a-discovery' },
+                { label: 'Specify an application release', slug: 'guides/architect/how-to/shape-an-architecture-concept' },
+                { label: 'Review the physical platform design', slug: 'guides/architect/how-to/get-a-physical-architecture-and-bom' },
                 { label: 'Design the experience', slug: 'guides/experience-design/how-to/map-the-customer-journey' },
                 { label: 'Design an API contract', slug: 'guides/contracts/how-to/generate-an-api-contract' },
               ],

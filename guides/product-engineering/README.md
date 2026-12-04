@@ -13,6 +13,12 @@ These guides help you turn a product problem into a bet you approved, then hand 
 
 - [Shape an idea](how-to/frame-the-intent.md) — Turn a rough idea into a chosen, de-risked plan that is ready to build.
 
+## Domain and release specifications
+
+- [Frame the domain during discovery](how-to/model-a-domain.md#sketch-the-domain-during-discovery) to agree on terms, ownership and open questions.
+- [Review the detailed domain model](how-to/model-a-domain.md#refine-the-model-for-a-release) for context maps, events and business rules.
+- [Prepare requirements for release sign-off](how-to/run-a-discovery.md#prepare-requirements-for-release-sign-off), then [specify the application components and flows](../architect/how-to/shape-an-architecture-concept.md#specify-a-release).
+
 ## More
 
 ### Tutorials
