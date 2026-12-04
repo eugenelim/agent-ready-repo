@@ -75,3 +75,17 @@ The end of the window is exclusive. For June 1 through June 29, use June 30 at 0
 ![Synthetic Jira delivery report showing progress by epic and the AI-assisted story cohorts.](images/jira-delivery-flow.png)
 
 Read **Done / scope** as the current state and **completed in window** as a count of dated deliveries. Missing active-start evidence can leave a completed item without a cycle time. Median, p75 and p90 appear at 5, 11 and 29 valid durations respectively within the same team and cohort. A thin sample still shows its count and range. Compare tag coverage and observed durations with their denominators. An assistance tag alone cannot measure time saved.
+
+## Forecast one unit from comparable completions
+
+Save the delivery report as JSON and select one target in the same provider scope. In the target file, identify the comparable units from the same team and kind, document the comparison assumption and account for exclusions. The installed skill documents the target fields. Run the command from the reporting skill's scripts directory with paths to your files.
+
+```sh
+python -m flow_metrics forecast --report report.json --target target.json --format html > forecast.html
+```
+
+The two dates correspond to the median and 75th percentile of historical cycle times. The forecast needs 11 comparable completions with measurable durations. It preserves the sample's acquisition time and shows a fixed business date separately. A request for an initiative finish date or remaining time on active work returns the reason a range is unavailable.
+
+![Single-unit forecast from a synthetic Jira delivery report.](images/jira-forecast.png)
+
+When a request includes multiple units, the [unavailable forecast example](images/jira-forecast-unavailable.png) shows the reason and the evidence required. Choose `--format json` to supply the result to a [strategic progress review](../../product-engineering/how-to/review-delivery-and-outcomes.md).

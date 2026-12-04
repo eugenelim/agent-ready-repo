@@ -698,6 +698,9 @@ def _run_pipeline(args: argparse.Namespace, window: Window) -> int:
 # ---------------------------------------------------------------------------
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "forecast":
+        from delivery_forecast import main as forecast_main
+        return forecast_main(arguments[1:], expected_provider="jira")
     if arguments and arguments[0] == "delivery-report":
         from delivery_observation import main as report_main
         return report_main(arguments[1:])

@@ -812,3 +812,9 @@ reason = "Deprecated alias of author-delivery-brief."
 
 [exclude.new-guide]
 reason = "Deprecated; the user-guide-diataxis pack replaces it."
+
+[skills.strategic-progress-review]
+job = "Ship it"
+want = "Review delivery and outcome evidence"
+ask = "Render our delivery forecast, deadline, risks and sourced outcome readings as an HTML review."
+gets = "An offline progress review showing each intent and any missing outcome evidence."

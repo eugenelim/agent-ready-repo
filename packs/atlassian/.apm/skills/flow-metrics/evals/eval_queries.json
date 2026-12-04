@@ -18,5 +18,6 @@
   {"query": "Fix the defect PROJ-123", "should_trigger": false},
   {"query": "Turn this epic into specs", "should_trigger": false},
   {"query": "What's our change failure rate and MTTR from deploy events?", "should_trigger": false},
-  {"query": "Report the selected epic team within its value team, including AI-assisted stories from a cached observation", "should_trigger": true}
+  {"query": "Report the selected epic team within its value team, including AI-assisted stories from a cached observation", "should_trigger": true},
+  {"query": "Produce an offline HTML forecast for one managed unit from a saved delivery report and explicit comparable history", "should_trigger": true}
 ]

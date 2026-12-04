@@ -3,7 +3,8 @@
 - **Slug:** `timeline-and-strategic-progress-review`
 - **Received:** 2026-09-23
 - **Owner:** eugenelim, Platform Core maintainer
-- **Status:** Ready
+- **Status:** Shipped
+- **Cut-closed:** 2026-12-04 — both independent provider forecasts and the strategic review passed [installed verification](../../specs/progress-review-two-answers/notes/verification-ledger.md).
 - **Ready confirmed:** 2026-09-24 by eugenelim, lifecycle owner, **on owner authority over an open review**. Bound to revision `d32f24b3bdf7c8b8`, which returned `Findings` — one independent review round returning 8 findings, eight of them recorded and unresolved at this transition. `author-delivery-brief` requires a revision-bound `Clean`; the owner took the gate instead, and this line is the record of that. Slice membership and status are the Spec map's; this line does not restate them.
 - **Parent intent:** intent:timeline-and-strategic-progress-review
 

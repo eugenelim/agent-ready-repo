@@ -1,6 +1,6 @@
 [pack]
 name = "github"
-version = "0.3.7"
+version = "0.3.8"
 description = "Start repository work from a GitHub Issue or Milestone and keep it in step with GitHub. Create clear pull requests, work through reviews, and coordinate dependent PR owners across supported agent sessions. Nothing changes on GitHub until you approve the exact step."
 readme = "README.md"
 display_name = "GitHub"

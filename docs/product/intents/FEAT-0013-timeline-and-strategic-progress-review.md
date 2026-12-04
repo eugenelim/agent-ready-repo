@@ -381,3 +381,5 @@ The [AI-assistance reporting intent](FEAT-0038-jira-ai-assistance-and-delivery-i
 ## Readiness
 
 Use the forecast slice once the flow distribution is available. Check that a reviewer can recover the sample and uncertainty from a rendered forecast. Run the review slice with both an observed outcome and a missing reading.
+
+The [installed verification record](../../specs/progress-review-two-answers/notes/verification-ledger.md) demonstrates the one-unit range and observed and absent outcome readings. Initiative finish forecasting, remaining-time estimation and the sponsor comprehension measure remain open.

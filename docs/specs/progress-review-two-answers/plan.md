@@ -1,7 +1,7 @@
 # Plan: progress review two answers
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:**
   `packs/product-engineering/.apm/skills/intent/references/frame.md` (the
   `[product] output_dir` resolution, anchored to the layout file's own
@@ -263,3 +263,5 @@ contract fixtures and reject unknown versions.
 - 2026-09-24 — plan drafted.
 - 2026-12-04 — design reconciled with supplied observations and the independent
   provider report boundary.
+
+- 2026-12-04 — installed commands and output verified in the [delivery evidence](../progress-review-two-answers/notes/verification-ledger.md).

@@ -67,8 +67,7 @@ def test_thresholds(n, percentiles):
 def test_distinct_cycle_times_select_the_nearest_rank(path):
     """The 15th, 22nd and 27th ordered observations determine the three ranks."""
     items = [
-        dict(row(day), completed_at=f"2026-06-{day + 1:02}T00:00:00Z")
-        for day in range(29, 0, -1)
+        dict(row(day), completed_at=f"2026-06-{day + 1:02}T00:00:00Z") for day in range(29, 0, -1)
     ]
     cycle = engine(path).build_report(items, **WINDOW)["cycle_days"]
     assert cycle["percentiles"] == {"p50": 15, "p75": 22, "p90": 27}
@@ -156,3 +155,210 @@ def test_empty_project_keeps_coverage_and_scope():
     assert result["items"] == 0
     html = mod.render_html(result)
     assert "Membership unavailable" in html and "Project A" in html
+
+
+def forecast_fixture(n=11):
+    """Create a historical window and an independently evidenced target start."""
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 6, 1, tzinfo=UTC)
+    rows = [
+        dict(
+            row(i),
+            value_team="Value",
+            started_at=start.isoformat(),
+            completed_at=(start + timedelta(days=i)).isoformat(),
+        )
+        for i in range(n, 0, -1)
+    ]
+    target_row = dict(
+        row("target"),
+        value_team="Value",
+        state="active",
+        started_at="2026-07-01T00:00:00Z",
+        completed_at=None,
+    )
+    report = {
+        **WINDOW,
+        "acquired_at": "2026-07-02T00:00:00Z",
+        "scope": {
+            "provider": "jira",
+            "site": "https://example.invalid",
+            "project": "DEMO",
+            "effective_scope": "project",
+        },
+        "rows": rows + [target_row],
+        "excluded": [],
+        "coverage_gaps": [],
+        "intent_only": False,
+    }
+    target = {
+        "target_id": "target",
+        "remaining_units": 1,
+        "scope": report["scope"],
+        "value_team": "Value",
+        "team": "East",
+        "item_kind": "story",
+        "disposition": "native",
+        "intent_backed": False,
+        "request_kind": "as_of_start",
+        "active_start_at": target_row["started_at"],
+        "comparison_class": "Same team and delivery policy",
+        "comparable_ids": [r["id"] for r in rows],
+        "comparison_complete": True,
+        "comparison_exclusions": {},
+    }
+    return report, target
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
+def test_forecast_rank_dates_and_refusals(path):
+    """Both provider copies derive dates and retain unsupported requests."""
+    mod = engine(path.with_name("delivery_forecast.py"))
+    report, target = forecast_fixture()
+    result = mod.build_forecast(report, target)
+    assert result["earlier_at"] == "2026-07-07T00:00:00+00:00"
+    assert result["later_at"] == "2026-07-10T00:00:00+00:00"
+    assert result["n"] == 11 and result["envelope_version"] == 1
+    for n in (0, 4, 5, 10):
+        report, target = forecast_fixture(n)
+        result = mod.build_forecast(report, target)
+        assert result["reason"] == "insufficient_sample" and "earlier_at" not in result
+    report, target = forecast_fixture()
+    for changes, reason in [
+        ({"remaining_units": 2}, "multiple_units"),
+        (
+            {"request_kind": "remaining_time", "as_of_at": report["acquired_at"]},
+            "in_progress_requires_residual_model",
+        ),
+        ({"comparison_complete": False}, "incomplete_history"),
+        ({"team": None}, "unknown_grouping"),
+    ]:
+        if changes == {"team": None}:
+            report["rows"][-1]["team"] = None
+        result = mod.build_forecast(report, dict(target, **changes))
+        assert result["reason"] == reason and "earlier_at" not in result
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
+def test_forecast_rejects_contradictions_and_preserves_html(path):
+    """Boundary failures never become empty successful samples."""
+    import copy
+
+    mod = engine(path.with_name("delivery_forecast.py"))
+    report, target = forecast_fixture()
+    for changed in (
+        dict(target, scope={"provider": "other"}),
+        dict(target, target_id="absent"),
+        dict(target, active_start_at="2026-07-02T00:00:00Z"),
+        dict(target, comparable_ids=["absent"]),
+    ):
+        with pytest.raises(ValueError):
+            mod.build_forecast(report, changed)
+    duplicate = copy.deepcopy(report)
+    duplicate["rows"].append(dict(report["rows"][0], completed_at="2026-06-14T00:00:00Z"))
+    with pytest.raises(ValueError):
+        mod.build_forecast(duplicate, target)
+    target["comparison_class"] = "<script>alert(1)</script>"
+    result = mod.build_forecast(report, target)
+    html = mod.render_html(result)
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "2026-07-07" in html and "2026-07-10" in html
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
+def test_forecast_membership_planned_start_and_fractional_time(path):
+    """Deduplication, provenance and elapsed-second arithmetic affect the real sample."""
+    mod = engine(path.with_name("delivery_forecast.py"))
+    report, target = forecast_fixture()
+    report["rows"].append(dict(report["rows"][0]))
+    result = mod.build_forecast(report, target)
+    assert result["n"] == 11
+    target["comparable_ids"].pop()
+    assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
+    report, target = forecast_fixture()
+    report["rows"][-1].update(started_at=None, state="open")
+    target.pop("active_start_at")
+    target.update(request_kind="planned_start", planned_start_at="2026-07-03T03:00:00+03:00")
+    assert mod.build_forecast(report, target)["earlier_at"] == "2026-07-09T00:00:00+00:00"
+    report, target = forecast_fixture()
+    for r in report["rows"][:-1]:
+        r["started_at"] = "2026-06-01T12:00:00Z"
+    assert mod.build_forecast(report, target)["earlier_at"] == "2026-07-06T12:00:00+00:00"
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
+def test_forecast_public_entrypoint(path, tmp_path):
+    """Saved artifacts run through each provider's actual normal command."""
+    import json
+    import subprocess
+    import sys
+
+    report, target = forecast_fixture()
+    if path.parts[-6] == "github":
+        report["scope"] = target["scope"] = {
+            "provider": "github",
+            "repository": "example/demo",
+            "project_id": None,
+            "effective_scope": "repository",
+        }
+    for name, value in (("report", report), ("target", target)):
+        (tmp_path / f"{name}.json").write_text(json.dumps(value))
+    script = path.parent / "intake_adapter.py"
+    argv = (
+        [sys.executable, str(script)]
+        if script.exists()
+        else [sys.executable, "-m", "flow_metrics"]
+    )
+    args = [
+        "forecast",
+        "--report",
+        str(tmp_path / "report.json"),
+        "--target",
+        str(tmp_path / "target.json"),
+    ]
+    output = subprocess.run(argv + args, cwd=path.parent, capture_output=True, text=True)
+    assert output.returncode == 0, output.stderr
+    assert json.loads(output.stdout)["n"] == 11
+    output = subprocess.run(
+        argv + args + ["--format", "html"], cwd=path.parent, capture_output=True, text=True
+    )
+    assert output.returncode == 0 and "<h1>2026-07-07" in output.stdout
+    (tmp_path / "target.json").write_text("{")
+    output = subprocess.run(argv + args, cwd=path.parent, capture_output=True, text=True)
+    assert output.returncode == 2 and "Traceback" not in output.stderr and not output.stdout
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
+def test_forecast_floor_filter_and_support_boundaries(path):
+    """Usable accepted units determine the sample after provenance and duration checks."""
+    mod = engine(path.with_name("delivery_forecast.py"))
+    for n in (11, 28, 29):
+        report, target = forecast_fixture(n)
+        result = mod.build_forecast(report, target)
+        assert result["n"] == n and result["status"] == "available"
+    report, target = forecast_fixture()
+    report["rows"][0]["disposition"] = "below"
+    result = mod.build_forecast(report, target)
+    assert result["n"] == 10
+    assert result["excluded"] == [{"id": "11", "reason": "below"}]
+    report, target = forecast_fixture()
+    report["rows"][0].update(disposition="at-or-above", intent_backed=True)
+    report["rows"][-1].update(disposition="at-or-above", intent_backed=True)
+    target.update(disposition="at-or-above", intent_backed=True)
+    report["intent_only"] = True
+    result = mod.build_forecast(report, target)
+    assert result["included_ids"] == ["11"] and result["n"] == 1
+    report, target = forecast_fixture()
+    report["rows"][0]["started_at"] = None
+    assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
+    report, target = forecast_fixture()
+    report["coverage_gaps"] = ["Project fields unavailable"]
+    for member in report["rows"]:
+        member["coverage_gaps"] = list(report["coverage_gaps"])
+    assert mod.build_forecast(report, target)["status"] == "available"
+    report["rows"][0]["coverage_gaps"].append("Acceptance history is incomplete")
+    assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
+    report["rows"][0]["coverage_gaps"] = ["Project fields unavailable"]
+    report["coverage_gaps"] = ["Acceptance history is incomplete"]
+    assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
