@@ -21,6 +21,7 @@ These guides help you turn a product problem into a bet you approved, then hand 
 
 ### How-to guides
 
+- [Review delivery and outcome evidence](how-to/review-delivery-and-outcomes.md)
 - [How to shape a feature intent in an app repo](how-to/shape-a-feature-intent.md)
 - [Hand an intent to build](how-to/hand-an-intent-to-build.md)
 - [Fix a refused intent](how-to/fix-a-refused-intent.md)

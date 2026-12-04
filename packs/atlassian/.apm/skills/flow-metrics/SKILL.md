@@ -399,3 +399,35 @@ Run `python -m flow_metrics delivery-report --project EX --site https://jira.exa
 Declare `--native-scope` only when the operator has verified that every selected item is native work. For a mixed scope, use `--provenance bridge.json`. Its scope names provider `jira`, the exact site and project. Its `items` map keys Jira issue keys to `disposition` (native, at-or-above, below or unresolved), `intent_backed` and optional `canonical_id`. The bridge resolves those fields from approved projection evidence. Unknown origin is excluded and named.
 
 Use `--fields fields.json` to map `value_team`, `team` and `epic` to configured Jira field IDs. Story type and the exact `ai-assisted` label supply the story cohorts. Missing label access stays unknown. State, confirmed dependencies and dated waiting notes remain separate facts. Each report states one window and its acquisition moment. The report reads only and carries no tracker mutation authority.
+
+## One-unit forecast
+
+Run `python -m flow_metrics forecast --report delivery.json --target target.json --format html > forecast.html` from this skill's scripts directory. The JSON mode is `--format json`. It reads saved delivery-report output and makes no tracker request. A range needs eleven measurable comparable completions from one team and kind. It uses the historical p50 and p75 full-cycle ranks. Those ranks carry unvalidated future coverage.
+
+A target file uses this shape. Copy the exact `scope` object and stable target identity from the saved report. Use the target row's observed grouping, kind, disposition and intent backing.
+
+```json
+{
+  "target_id": "TARGET_ID_FROM_REPORT",
+  "remaining_units": 1,
+  "scope": {"COPY": "EXACT_REPORT_SCOPE"},
+  "value_team": "Value",
+  "team": "East",
+  "item_kind": "story",
+  "disposition": "native",
+  "intent_backed": false,
+  "request_kind": "as_of_start",
+  "active_start_at": "2026-07-01T00:00:00Z",
+  "comparison_class": "Same team, unit size and delivery policy",
+  "comparable_ids": ["HISTORICAL_ID_1", "HISTORICAL_ID_2"],
+  "comparison_complete": true,
+  "comparison_exclusions": {},
+  "fixed_business_date": "2026-07-15"
+}
+```
+
+Enumerate every matching historical class member through `comparable_ids` or a `comparison_exclusions` identity-to-reason map. The two example IDs above require replacement with the full observed class. Missing class members or timestamp coverage produce an unavailable result. Matching team and kind alone require the supplied comparison assumption.
+
+An `as_of_start` request needs the target's observed start. Its historical completion window ends at or before that start. A later render preserves the dates. A `planned_start` request uses `planned_start_at` instead and requires an unstarted target with an anchor at or after acquisition. A `remaining_time` request carries `as_of_at` and returns the residual-model requirement. Several remaining units produce `multiple_units`.
+
+The portable result has `envelope_version: 1`, exact selection and target identity, grouping, sample identities, exclusions, evidence times, assumptions and coverage. Available results carry both dated endpoints. Unavailable results carry `reason` and `remedy` with no endpoints. A fixed business date has its own label. Invalid files, scope contradictions or conflicting duplicates produce a controlled failure.

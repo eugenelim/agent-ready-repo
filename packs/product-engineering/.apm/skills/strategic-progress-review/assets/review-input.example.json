@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "intent_slugs": ["improve-onboarding", "reduce-support-waits"],
+  "delivery_scope": {
+    "target_id": "work-12",
+    "scope": {
+      "provider": "jira",
+      "site": "https://tracker.example",
+      "project": "DEMO",
+      "effective_scope": "project"
+    }
+  },
+  "fixed_business_date": "2026-07-12",
+  "risks": ["Approval is pending from the receiving team."],
+  "observations": {
+    "improve-onboarding": {
+      "measure": "First-week activation",
+      "baseline": "20% in the baseline cohort",
+      "observed_value": "20% in the observed cohort",
+      "source": "Existing activation dashboard, June cohort",
+      "observed_at": "2026-06-29T12:00:00Z",
+      "owner": "Product team"
+    }
+  }
+}
