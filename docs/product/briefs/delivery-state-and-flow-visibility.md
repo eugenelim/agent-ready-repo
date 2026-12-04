@@ -59,7 +59,7 @@ the reading itself.
 **Out of scope, each with an owner.**
 
 - **Making work intent-backed in the first place.** Owned by
-  [FEAT-0011](../intents/FEAT-0011-intent-backed-working-view.md) and its brief.
+  [FEAT-0011 for Jira](../intents/FEAT-0011-intent-backed-working-view.md) and the [GitHub working view](github-intent-working-view.md) own their respective mappings. A read-only selection can run before a write adapter ships.
 - **Forecast and outcome review.** Owned by
   [FEAT-0013](../intents/FEAT-0013-timeline-and-strategic-progress-review.md).
 - **Where the floor sits.** Owned by ADR-0127. This brief consumes it.
@@ -67,7 +67,7 @@ the reading itself.
   [CAP-0004](../intents/CAP-0004-external-tracker-projection.md)'s guardrail. A
   reading is computed when asked and is as of a stated moment.
 - **Writing to a tracker.** This brief reads. The write surfaces belong to
-  FEAT-0011's brief.
+  each provider’s working-view or coordination contract.
 
 ## Current-state evidence
 
@@ -232,7 +232,7 @@ so a spec can cite into it rather than restate the source.
   spike that closed the thin-sample question.
 - **[FEAT-0011](../intents/FEAT-0011-intent-backed-working-view.md) and
   [FEAT-0013](../intents/FEAT-0013-timeline-and-strategic-progress-review.md)** —
-  siblings. FEAT-0011 makes work intent-backed and owns every write surface;
+  siblings. FEAT-0011 supplies verified Jira mappings;
   FEAT-0013 reads this brief's observations into a forecast.
 - **[CAP-0004](../intents/CAP-0004-external-tracker-projection.md)** — the
   capability. It owns the no-new-runtime guardrail.
