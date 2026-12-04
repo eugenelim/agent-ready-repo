@@ -20,6 +20,47 @@
       th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
       th { background: #eef4ff; color: #203f74; }
       @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+
+      nav { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 1rem 0; border-bottom: 1px solid #e3e7ee; }
+      a { color: #224caa; text-underline-offset: .2em; }
+      h2 { font-size: 1.45rem; }
+      h3 { margin: 1rem 0 .45rem; font-size: 1rem; }
+      figure { margin: .85rem 0; }
+      .flow { display: grid; grid-template-columns: minmax(0,1fr) minmax(6rem,.7fr) minmax(0,1fr); align-items: center; }
+      .node { padding: 1rem; border: 1px solid #93adce; border-top: 3px solid #3768ae; border-radius: .4rem; background: #f4f8fd; }
+      .peer { border-color: #77aa9e; background: #f0f8f5; }
+      .node strong, .node small { display: block; }
+      .edge { text-align: center; padding: .5rem .25rem; font-size: .8rem; color: #34536c; }
+      .edge span { display: block; font-size: 1.6rem; line-height: 1.1; }
+      figcaption { margin: .5rem 0; color: #4b5468; font-size: .88rem; }
+      .detail { padding-top: .4rem; }
+      .chain { display: flex; gap: 1rem; flex-wrap: wrap; padding: 0; list-style: none; counter-reset: stage; }
+      .chain li { position: relative; flex: 1 1 10rem; border-left: 3px solid #3768ae; padding: .6rem .8rem; background: #f4f8fd; counter-increment: stage; }
+      .chain li small, .chain li strong, .chain li span { display: block; }
+      .chain li small::before { content: counter(stage) " · "; }
+      .chain li span { margin-top: .25rem; font-size: .9rem; }
+      @media (max-width: 44rem) {
+        .flow { grid-template-columns: 1fr; }
+        .edge span { transform: rotate(90deg); }
+        main { margin: 0; }
+      }
+
+      .model { margin: 1rem 0 1.5rem; break-inside: avoid; }
+      .drawing { overflow-x: auto; border: 1px solid #d5dfe9; border-radius: .4rem; background: #fbfcfe; }
+      .drawing svg { display: block; width: 100%; min-width: 38rem; height: auto; }
+      .drawing text { font-family: Inter, system-ui, sans-serif; fill: #23394f; font-size: 14px; }
+      .drawing .name { font-size: 16px; font-weight: 650; }
+      .drawing .group-label { font-weight: 650; }
+      .drawing .key, .drawing .edge-label { font-size: 13px; }
+      .drawing .edge-label { paint-order: stroke; stroke: #fbfcfe; stroke-width: 4px; stroke-linejoin: round; }
+      .drawing .boundary { fill: none; stroke: #8495a9; stroke-dasharray: 6 4; }
+      .drawing .service { fill: #eef4ff; stroke: #5c80ac; }
+      .drawing .data { fill: #eaf6f2; stroke: #578c80; }
+      .drawing .external { fill: #f1f1f5; stroke: #88859a; }
+      .drawing .exception { fill: #fff6df; stroke: #aa892f; }
+      .drawing .wire { fill: none; stroke: #3a5875; stroke-width: 1.8px; }
+      .drawing .message, .drawing .response { stroke-dasharray: 7 4; }
+      .drawing .life { stroke: #8495a9; stroke-dasharray: 3 4; }
     </style>
   </head>
   <body>
@@ -30,94 +71,360 @@
         <p>Delivery records a send. Receipts owns the acknowledgement of that send.</p>
         <p class="meta">Domain owner · Notifications team &nbsp; <span class="state">Draft</span></p>
       </header>
-      <section>
-        <h2>Context boundaries</h2>
+      <nav aria-label="Review sections">
+        <a href="#contexts">Boundaries and language</a>
+        <a href="#aggregates">Aggregates and invariants</a>
+        <a href="#events">Business events and coverage</a>
+        <a href="#model-diagrams">Model diagrams</a>
+      </nav>
+      <section class="detail" id="contexts">
+        <h2>Boundaries and language</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>SD-1 · Dispatch</small><strong>BC-1 · Delivery</strong><p>Decides whether a send completed.</p></div>
+            <div class="edge">CR-1 · event<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>SD-2 · Evidence</small><strong>BC-2 · Receipts</strong><p>Decides whether a receipt already exists.</p></div>
+          </div>
+          <figcaption>Delivery supplies a business fact. Receipts translates it into its own acknowledgement model.</figcaption>
+        </figure>
+        <h3>Capability and boundary decisions</h3>
         <div class="table-wrap">
-          <table aria-label="Context boundaries">
+          <table aria-label="Capability and boundary decisions">
             <thead>
               <tr>
-                <th scope="col">Context</th>
-                <th scope="col">Owns</th>
-                <th scope="col">System owner</th>
+                <th scope="col">Capability</th>
+                <th scope="col">Accountable owner</th>
+                <th scope="col">Outside this boundary</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Delivery</td>
-                <td>Send outcome</td>
-                <td>Delivery team</td>
+                <td>CAP-1 · Complete a send</td>
+                <td>Delivery team · core dispatch</td>
+                <td>Receipt identity belongs to Receipts.</td>
               </tr>
               <tr>
-                <td>Receipts</td>
-                <td>Receipt identity</td>
-                <td>Receipts team</td>
+                <td>CAP-2 · Acknowledge completion</td>
+                <td>Receipts team · supporting evidence</td>
+                <td>The neighbouring Records domain owns archival policy.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Language changes at the boundary</h3>
+        <div class="table-wrap">
+          <table aria-label="Language changes at the boundary">
+            <thead>
+              <tr>
+                <th scope="col">Term</th>
+                <th scope="col">Delivery meaning</th>
+                <th scope="col">Receipts meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Completion</td>
+                <td>The send reached its terminal outcome.</td>
+                <td>Evidence that a receipt may be issued.</td>
+              </tr>
+              <tr>
+                <td>Retry</td>
+                <td>A new delivery attempt may occur.</td>
+                <td>A replay of the same fact preserves receipt identity.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Business events</h2>
+      <section class="detail" id="aggregates">
+        <h2>Aggregates and invariants</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>BC-1 · aggregate root</small><strong>ENT-1 · Send</strong><p>Identity: send_id. States: open → completed.</p></div>
+            <div class="edge">one send · zero or one receipt<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>BC-2 · aggregate root</small><strong>ENT-2 · Receipt</strong><p>Identity: receipt_id. References send_id.</p></div>
+          </div>
+          <figcaption>ER-1 is a cross-context reference. Each aggregate changes within its own context.</figcaption>
+        </figure>
+        <h3>Business decisions and observable outcomes</h3>
         <div class="table-wrap">
-          <table aria-label="Business events">
+          <table aria-label="Business decisions and observable outcomes">
             <thead>
               <tr>
                 <th scope="col">Key</th>
-                <th scope="col">Fact</th>
-                <th scope="col">Publisher</th>
-                <th scope="col">Consumer</th>
+                <th scope="col">Condition</th>
+                <th scope="col">Outcome</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>EV-1</td>
-                <td>DeliveryCompleted</td>
-                <td>Delivery</td>
-                <td>Receipts</td>
+                <td>BR-1 · Invariant</td>
+                <td>A receipt already exists for send_id.</td>
+                <td>Return the existing receipt. Its identity stays the same.</td>
+              </tr>
+              <tr>
+                <td>BR-2 · Validation</td>
+                <td>The completion fact has no send_id.</td>
+                <td>Record the rejection. No receipt is created.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Authoritative records and permitted copies</h3>
+        <div class="table-wrap">
+          <table aria-label="Authoritative records and permitted copies">
+            <thead>
+              <tr>
+                <th scope="col">Data subject</th>
+                <th scope="col">Authority and steward</th>
+                <th scope="col">Other use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DA-1 · Send outcome</td>
+                <td>Delivery ledger · Delivery team</td>
+                <td>Receipts keeps the completion key as evidence.</td>
+              </tr>
+              <tr>
+                <td>DA-2 · Receipt identity</td>
+                <td>Receipt register · Receipts team</td>
+                <td>Records receives an archival copy.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Data and invariants</h2>
+      <section class="detail" id="events">
+        <h2>Business events and coverage</h2>
+        <figure>
+          <h3>Event path across the domain boundary</h3>
+          <ol class="chain">
+            <li>
+              <small>BC-1 · Delivery</small>
+              <strong>Send completes</strong>
+              <span>The Delivery ledger records the terminal send outcome.</span>
+            </li>
+            <li>
+              <small>EV-1 · Completion</small>
+              <strong>Receipts consumes</strong>
+              <span>Use send_id to find or issue the acknowledgement.</span>
+            </li>
+            <li>
+              <small>External · Records</small>
+              <strong>Archive requested</strong>
+              <span>IF-3 files a copy with the neighbouring domain.</span>
+            </li>
+          </ol>
+          <figcaption>The internal event has one publisher. Archival is a separate request to the external domain.</figcaption>
+        </figure>
+        <h3>Event catalogue and lineage</h3>
         <div class="table-wrap">
-          <table aria-label="Data and invariants">
+          <table aria-label="Event catalogue and lineage">
+            <thead>
+              <tr>
+                <th scope="col">Event and meaning</th>
+                <th scope="col">Publisher → consumer</th>
+                <th scope="col">Implementation reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>EV-1 · DeliveryCompleted</td>
+                <td>Delivery → Receipts</td>
+                <td>IF-2 · DeliverySent v1 carries the completion fact.</td>
+              </tr>
+              <tr>
+                <td>Receipt archival request</td>
+                <td>Receipts → Records</td>
+                <td>IF-3 · Synchronous request to file the receipt. This interaction is not a published domain event.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Context coverage</h3>
+        <div class="table-wrap">
+          <table aria-label="Context coverage">
             <thead>
               <tr>
                 <th scope="col">Context</th>
-                <th scope="col">Authoritative record</th>
-                <th scope="col">Rule</th>
+                <th scope="col">Defines / owns</th>
+                <th scope="col">Consumes / enforces</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Receipts</td>
-                <td>Receipt register</td>
-                <td>At most one receipt per completed send</td>
+                <td>BC-1 · Delivery</td>
+                <td>ENT-1, DA-1, EV-1 publisher</td>
+                <td>CAP-1 · decides completion</td>
+              </tr>
+              <tr>
+                <td>BC-2 · Receipts</td>
+                <td>ENT-2, DA-2</td>
+                <td>EV-1, DA-1 reference, BR-1 and BR-2</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </section>
-      <section>
-        <h2>Review questions</h2>
+        <h3>Release 2 review</h3>
         <div class="table-wrap">
-          <table aria-label="Review questions">
+          <table aria-label="Release 2 review">
             <thead>
               <tr>
-                <th scope="col">Question</th>
-                <th scope="col">Decider</th>
+                <th scope="col">Discovery proposition</th>
+                <th scope="col">Disposition</th>
+                <th scope="col">Decision owner</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Does a retry reuse the same send identity?</td>
+                <td>A replay might create another receipt.</td>
+                <td>Revised · BR-1 preserves receipt identity.</td>
+                <td>Receipts owner</td>
+              </tr>
+              <tr>
+                <td>A new send attempt may have a different identity.</td>
+                <td>Open · clarify when an attempt becomes a distinct send.</td>
                 <td>Domain owner</td>
               </tr>
             </tbody>
           </table>
         </div>
+      </section>
+      <section id="model-diagrams">
+        <h2>Model diagrams</h2>
+        <figure class="model">
+          <h3>Domain context</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="domain-context-title domain-context-desc">
+              <title id="domain-context-title">Domain context</title>
+              <desc id="domain-context-desc">A sender requests a notification. Notifications owns dispatch and receipt identity. Records, a neighbouring domain, owns archival policy.</desc>
+              <defs><marker id="domain-context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="248" y="12" width="382" height="134" rx="5" class="boundary"/>
+              <text x="260" y="32" class="group-label" text-anchor="start">Notifications domain</text>
+              <rect x="12" y="67" width="136" height="48" rx="5" class="external"/>
+              <text x="80.0" y="86" class="name" text-anchor="middle">Sender</text>
+              <text x="80.0" y="104" class="key" text-anchor="middle">Actor</text>
+              <rect x="287" y="65" width="296" height="48" rx="5" class="service"/>
+              <text x="435.0" y="84" class="name" text-anchor="middle">Dispatch and acknowledgement</text>
+              <text x="435.0" y="102" class="key" text-anchor="middle">SD-1 · Dispatch / SD-2 · Evidence</text>
+              <rect x="749" y="67" width="137" height="48" rx="5" class="external"/>
+              <text x="817.5" y="86" class="name" text-anchor="middle">Records</text>
+              <text x="817.5" y="104" class="key" text-anchor="middle">Neighbour</text>
+              <path d="M 148 91 L 286 91" class="wire call" marker-end="url(#domain-context-arrow)"/>
+              <text x="217.0" y="82.0" class="edge-label" text-anchor="middle">send request</text>
+              <path d="M 584 91 L 747 91" class="wire call" marker-end="url(#domain-context-arrow)"/>
+              <text x="665.5" y="82.0" class="edge-label" text-anchor="middle">archive copy</text>
+            </svg>
+          </div>
+          <figcaption>A sender requests a notification. Notifications owns dispatch and receipt identity. Records, a neighbouring domain, owns archival policy.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Subdomain map</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="subdomains-title subdomains-desc">
+              <title id="subdomains-title">Subdomain map</title>
+              <desc id="subdomains-desc">Evidence depends on a completion fact from Dispatch. The arrow points to the capability that Evidence needs.</desc>
+              <defs><marker id="subdomains-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="16" y="8" width="868" height="136" rx="5" class="boundary"/>
+              <text x="28" y="28" class="group-label" text-anchor="start">Notifications · business capabilities</text>
+              <rect x="46" y="62" width="250" height="48" rx="5" class="data"/>
+              <text x="171.0" y="81" class="name" text-anchor="middle">Evidence · supporting</text>
+              <text x="171.0" y="99" class="key" text-anchor="middle">SD-2 · acknowledge completion</text>
+              <rect x="580" y="62" width="260" height="48" rx="5" class="service"/>
+              <text x="710.0" y="81" class="name" text-anchor="middle">Dispatch · core</text>
+              <text x="710.0" y="99" class="key" text-anchor="middle">SD-1 · complete a send</text>
+              <path d="M 297 86 L 578 86" class="wire call" marker-end="url(#subdomains-arrow)"/>
+              <text x="437.5" y="77.0" class="edge-label" text-anchor="middle">depends on completion</text>
+            </svg>
+          </div>
+          <figcaption>Evidence depends on a completion fact from Dispatch. The arrow points to the capability that Evidence needs.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Bounded context map</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="contexts-title contexts-desc">
+              <title id="contexts-title">Bounded context map</title>
+              <desc id="contexts-desc">Delivery is upstream. Receipts translates the upstream completion into its own model. Each boundary has a distinct system owner.</desc>
+              <defs><marker id="contexts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="14" y="12" width="270" height="134" rx="5" class="boundary"/>
+              <text x="26" y="32" class="group-label" text-anchor="start">SD-1 · Dispatch</text>
+              <rect x="610" y="12" width="276" height="134" rx="5" class="boundary"/>
+              <text x="622" y="32" class="group-label" text-anchor="start">SD-2 · Evidence</text>
+              <rect x="38" y="65" width="223" height="48" rx="5" class="service"/>
+              <text x="149.5" y="84" class="name" text-anchor="middle">BC-1 · Delivery</text>
+              <text x="149.5" y="102" class="key" text-anchor="middle">Delivery team</text>
+              <rect x="635" y="65" width="226" height="48" rx="5" class="data"/>
+              <text x="748.0" y="84" class="name" text-anchor="middle">BC-2 · Receipts</text>
+              <text x="748.0" y="102" class="key" text-anchor="middle">Receipts team</text>
+              <path d="M 262 89 L 633 89" class="wire call" marker-end="url(#contexts-arrow)"/>
+              <text x="447.5" y="80.0" class="edge-label" text-anchor="middle">CR-1 · upstream → downstream</text>
+            </svg>
+          </div>
+          <figcaption>Delivery is upstream. Receipts translates the upstream completion into its own model. Each boundary has a distinct system owner.</figcaption>
+        </figure>
+      </section>
+      <section id="model-detail">
+        <h2>Detailed model diagrams</h2>
+        <figure class="model">
+          <h3>Logical domain model</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 224" role="img" aria-labelledby="aggregates-er-title aggregates-er-desc">
+              <title id="aggregates-er-title">Logical domain model</title>
+              <desc id="aggregates-er-desc">One completed send may have zero or one receipt. Each receipt references exactly one send by send_id. The link crosses aggregate and context boundaries.</desc>
+              <defs><marker id="aggregates-er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="16" y="12" width="318" height="196" rx="5" class="boundary"/>
+              <text x="28" y="32" class="group-label" text-anchor="start">BC-1 · Delivery</text>
+              <rect x="36" y="52" width="278" height="130" rx="5" class="service"/>
+              <text x="175" y="76" class="key" text-anchor="middle">«aggregate root»</text>
+              <text x="175" y="101" class="name" text-anchor="middle">ENT-1 · Send</text>
+              <path d="M 36 112 L 314 112" class="wire assoc"/>
+              <text x="175" y="139" class="label" text-anchor="middle">send_id · identity</text>
+              <text x="175" y="162" class="key" text-anchor="middle">state · open / completed</text>
+              <rect x="565" y="12" width="318" height="196" rx="5" class="boundary"/>
+              <text x="577" y="32" class="group-label" text-anchor="start">BC-2 · Receipts</text>
+              <rect x="585" y="52" width="278" height="130" rx="5" class="data"/>
+              <text x="724" y="76" class="key" text-anchor="middle">«aggregate root»</text>
+              <text x="724" y="101" class="name" text-anchor="middle">ENT-2 · Receipt</text>
+              <path d="M 585 112 L 863 112" class="wire assoc"/>
+              <text x="724" y="139" class="label" text-anchor="middle">receipt_id · identity</text>
+              <text x="724" y="162" class="key" text-anchor="middle">send_id · external reference</text>
+              <path d="M 314 114 L 585 114" class="wire assoc"/>
+              <text x="449.5" y="105.0" class="edge-label" text-anchor="middle">references by send_id</text>
+              <text x="338" y="139" class="name" text-anchor="middle">1</text>
+              <text x="548" y="139" class="name" text-anchor="middle">0..1</text>
+            </svg>
+          </div>
+          <figcaption>One completed send may have zero or one receipt. Each receipt references exactly one send by send_id. The link crosses aggregate and context boundaries.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Domain event flow</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="event-context-title event-context-desc">
+              <title id="event-context-title">Domain event flow</title>
+              <desc id="event-context-desc">Delivery publishes EV-1. Receipts consumes it and guards receipt uniqueness. The later archival call crosses into Records and is a synchronous request.</desc>
+              <defs><marker id="event-context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="10" y="10" width="586" height="138" rx="5" class="boundary"/>
+              <text x="22" y="30" class="group-label" text-anchor="start">Notifications</text>
+              <rect x="664" y="10" width="224" height="138" rx="5" class="boundary"/>
+              <text x="676" y="30" class="group-label" text-anchor="start">Neighbouring domain</text>
+              <rect x="26" y="69" width="170" height="48" rx="5" class="service"/>
+              <text x="111.0" y="88" class="name" text-anchor="middle">Delivery</text>
+              <text x="111.0" y="106" class="key" text-anchor="middle">BC-1</text>
+              <rect x="375" y="69" width="199" height="48" rx="5" class="data"/>
+              <text x="474.5" y="88" class="name" text-anchor="middle">Receipts</text>
+              <text x="474.5" y="106" class="key" text-anchor="middle">BC-2 · BR-1</text>
+              <rect x="683" y="69" width="183" height="48" rx="5" class="external"/>
+              <text x="774.5" y="88" class="name" text-anchor="middle">Records</text>
+              <text x="774.5" y="106" class="key" text-anchor="middle">External owner</text>
+              <path d="M 197 93 L 373 93" class="wire message" marker-end="url(#event-context-arrow)"/>
+              <text x="285.0" y="84.0" class="edge-label" text-anchor="middle">EV-1 · completed</text>
+              <path d="M 575 93 L 681 93" class="wire call" marker-end="url(#event-context-arrow)"/>
+              <text x="628.0" y="84.0" class="edge-label" text-anchor="middle">IF-3 · file</text>
+            </svg>
+          </div>
+          <figcaption>Delivery publishes EV-1. Receipts consumes it and guards receipt uniqueness. The later archival call crosses into Records and is a synchronous request.</figcaption>
+        </figure>
       </section>
     </main>
   </body>

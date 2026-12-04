@@ -20,6 +20,47 @@
       th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
       th { background: #eef4ff; color: #203f74; }
       @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+
+      nav { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 1rem 0; border-bottom: 1px solid #e3e7ee; }
+      a { color: #224caa; text-underline-offset: .2em; }
+      h2 { font-size: 1.45rem; }
+      h3 { margin: 1rem 0 .45rem; font-size: 1rem; }
+      figure { margin: .85rem 0; }
+      .flow { display: grid; grid-template-columns: minmax(0,1fr) minmax(6rem,.7fr) minmax(0,1fr); align-items: center; }
+      .node { padding: 1rem; border: 1px solid #93adce; border-top: 3px solid #3768ae; border-radius: .4rem; background: #f4f8fd; }
+      .peer { border-color: #77aa9e; background: #f0f8f5; }
+      .node strong, .node small { display: block; }
+      .edge { text-align: center; padding: .5rem .25rem; font-size: .8rem; color: #34536c; }
+      .edge span { display: block; font-size: 1.6rem; line-height: 1.1; }
+      figcaption { margin: .5rem 0; color: #4b5468; font-size: .88rem; }
+      .detail { padding-top: .4rem; }
+      .chain { display: flex; gap: 1rem; flex-wrap: wrap; padding: 0; list-style: none; counter-reset: stage; }
+      .chain li { position: relative; flex: 1 1 10rem; border-left: 3px solid #3768ae; padding: .6rem .8rem; background: #f4f8fd; counter-increment: stage; }
+      .chain li small, .chain li strong, .chain li span { display: block; }
+      .chain li small::before { content: counter(stage) " · "; }
+      .chain li span { margin-top: .25rem; font-size: .9rem; }
+      @media (max-width: 44rem) {
+        .flow { grid-template-columns: 1fr; }
+        .edge span { transform: rotate(90deg); }
+        main { margin: 0; }
+      }
+
+      .model { margin: 1rem 0 1.5rem; break-inside: avoid; }
+      .drawing { overflow-x: auto; border: 1px solid #d5dfe9; border-radius: .4rem; background: #fbfcfe; }
+      .drawing svg { display: block; width: 100%; min-width: 38rem; height: auto; }
+      .drawing text { font-family: Inter, system-ui, sans-serif; fill: #23394f; font-size: 14px; }
+      .drawing .name { font-size: 16px; font-weight: 650; }
+      .drawing .group-label { font-weight: 650; }
+      .drawing .key, .drawing .edge-label { font-size: 13px; }
+      .drawing .edge-label { paint-order: stroke; stroke: #fbfcfe; stroke-width: 4px; stroke-linejoin: round; }
+      .drawing .boundary { fill: none; stroke: #8495a9; stroke-dasharray: 6 4; }
+      .drawing .service { fill: #eef4ff; stroke: #5c80ac; }
+      .drawing .data { fill: #eaf6f2; stroke: #578c80; }
+      .drawing .external { fill: #f1f1f5; stroke: #88859a; }
+      .drawing .exception { fill: #fff6df; stroke: #aa892f; }
+      .drawing .wire { fill: none; stroke: #3a5875; stroke-width: 1.8px; }
+      .drawing .message, .drawing .response { stroke-dasharray: 7 4; }
+      .drawing .life { stroke: #8495a9; stroke-dasharray: 3 4; }
     </style>
   </head>
   <body>
@@ -30,106 +71,344 @@
         <p>File a receipt when a notification is sent.</p>
         <p class="meta">Release owner · Delivery team &nbsp; <span class="state">Draft</span></p>
       </header>
-      <section>
-        <h2>External systems</h2>
+      <nav aria-label="Review sections">
+        <a href="#components">Components and contracts</a>
+        <a href="#validation">Runtime and validation</a>
+        <a href="#dependencies">Dependencies and review</a>
+        <a href="#model-diagrams">Model diagrams</a>
+      </nav>
+      <section class="detail" id="components">
+        <h2>Components and contracts</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>COMP-1 · producer</small><strong>Notification service</strong><p>Publishes the confirmed send outcome.</p></div>
+            <div class="edge">IF-2 · delivery.sent<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>COMP-2 · consumer</small><strong>Receipt worker</strong><p>Validates the payload and files the receipt.</p></div>
+          </div>
+          <figcaption>The asynchronous event implements EV-1. The worker calls EXT-1 synchronously through IF-3.</figcaption>
+        </figure>
+        <h3>Release inventory and responsibility</h3>
         <div class="table-wrap">
-          <table aria-label="External systems">
+          <table aria-label="Release inventory and responsibility">
             <thead>
               <tr>
-                <th scope="col">Key</th>
-                <th scope="col">System</th>
+                <th scope="col">Key and change</th>
                 <th scope="col">Owner</th>
-                <th scope="col">Interaction</th>
+                <th scope="col">Release responsibility</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>EXT-1</td>
-                <td>Records service</td>
+                <td>COMP-1 · Changed</td>
+                <td>Delivery team</td>
+                <td>Publish DeliverySent v1 for completed sends.</td>
+              </tr>
+              <tr>
+                <td>COMP-2 · New</td>
+                <td>Receipts team</td>
+                <td>Enforce receipt uniqueness and handle invalid events.</td>
+              </tr>
+              <tr>
+                <td>EXT-1 · External system</td>
                 <td>Records team</td>
-                <td>Outbound HTTPS</td>
+                <td>Provide Receipt API v1 for outbound filing requests.</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </section>
-      <section>
-        <h2>Interfaces</h2>
+        <h3>Interface and data contracts</h3>
         <div class="table-wrap">
-          <table aria-label="Interfaces">
+          <table aria-label="Interface and data contracts">
             <thead>
               <tr>
-                <th scope="col">Key</th>
-                <th scope="col">Contract</th>
-                <th scope="col">Provider or producer</th>
-                <th scope="col">Consumer</th>
+                <th scope="col">Interface</th>
+                <th scope="col">Provider → consumer</th>
+                <th scope="col">Contract and data</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>IF-2</td>
-                <td>DeliverySent v1</td>
-                <td>Notification service</td>
-                <td>Receipt worker</td>
+                <td>IF-2 · Message</td>
+                <td>Notification service → Receipt worker</td>
+                <td>DeliverySent v1 · DATA-3 on delivery.sent</td>
               </tr>
               <tr>
-                <td>IF-3</td>
-                <td>Receipt API v1</td>
-                <td>EXT-1 · Records service</td>
-                <td>Receipt worker</td>
+                <td>IF-3 · HTTPS API</td>
+                <td>Records service provides API to Receipt worker</td>
+                <td>Receipt API v1 · POST /receipts</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Data structures</h2>
+      <section class="detail" id="validation">
+        <h2>Runtime and validation</h2>
+        <figure>
+          <h3>Receipt processing sequence</h3>
+          <ol class="chain">
+            <li>
+              <small>IF-2 · async</small>
+              <strong>Deliver completion</strong>
+              <span>Notification service publishes the event.</span>
+            </li>
+            <li>
+              <small>COMP-2 · decision</small>
+              <strong>Check receipt key</strong>
+              <span>Reject malformed data or reuse the receipt on replay.</span>
+            </li>
+            <li>
+              <small>IF-3 · sync</small>
+              <strong>File receipt</strong>
+              <span>Records accepts the request and returns its outcome.</span>
+            </li>
+          </ol>
+          <figcaption>Sequence for REQ-7. Only validated input reaches the partner interface.</figcaption>
+        </figure>
+        <h3>REQ-7 · Receipt sequence</h3>
         <div class="table-wrap">
-          <table aria-label="Data structures">
+          <table aria-label="REQ-7 · Receipt sequence">
             <thead>
               <tr>
-                <th scope="col">Key</th>
-                <th scope="col">Payload</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Required field</th>
+                <th scope="col">Step</th>
+                <th scope="col">Interaction</th>
+                <th scope="col">Observable result</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>DATA-3</td>
-                <td>DeliverySent v1</td>
-                <td>Notification service</td>
-                <td>batch_code · string</td>
+                <td>1 · Publish</td>
+                <td>COMP-1 emits IF-2 after completion.</td>
+                <td>DATA-3 carries send_id and batch_code.</td>
+              </tr>
+              <tr>
+                <td>2 · Validate</td>
+                <td>COMP-2 checks required fields and existing receipt.</td>
+                <td>An invalid payload records a rejection. A replay reuses the receipt.</td>
+              </tr>
+              <tr>
+                <td>3 · File</td>
+                <td>COMP-2 calls EXT-1 through IF-3.</td>
+                <td>Records acknowledges the archival request.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Requirement trace</h3>
+        <div class="table-wrap">
+          <table aria-label="Requirement trace">
+            <thead>
+              <tr>
+                <th scope="col">Requirement</th>
+                <th scope="col">Implementation</th>
+                <th scope="col">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>REQ-7 · Issue a receipt</td>
+                <td>Primary COMP-2, supporting COMP-1 · IF-2, IF-3 · DATA-3 · BR-1, BR-2</td>
+                <td>TEST-4 · integration · pending</td>
+              </tr>
+              <tr>
+                <td>NFR-2 · Filing latency</td>
+                <td>COMP-2 · IF-3 · target p95 ≤ 2 s at 20 requests/s in staging</td>
+                <td>PERF-2 · performance · pending</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>DATA-3 · Completion payload</h3>
+        <div class="table-wrap">
+          <table aria-label="DATA-3 · Completion payload">
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                <th scope="col">Constraint</th>
+                <th scope="col">Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>send_id</td>
+                <td>Required, stable identifier</td>
+                <td>Receipt uniqueness uses this key.</td>
+              </tr>
+              <tr>
+                <td>batch_code</td>
+                <td>Required string</td>
+                <td>Identifies the synthetic batch. No personal data in this example.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Component dependencies</h2>
+      <section class="detail" id="dependencies">
+        <h2>Dependencies and review</h2>
+        <h3>Component profiles</h3>
         <div class="table-wrap">
-          <table aria-label="Component dependencies">
+          <table aria-label="Component profiles">
             <thead>
               <tr>
                 <th scope="col">Component</th>
-                <th scope="col">Depends on</th>
-                <th scope="col">Interface</th>
+                <th scope="col">Provides / consumes</th>
+                <th scope="col">Budget or dependency</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Receipt worker</td>
-                <td>Notification service event contract</td>
-                <td>IF-2</td>
+                <td>Notification service</td>
+                <td>Produces IF-2, owns DATA-3</td>
+                <td>Receipts depends on its event contract.</td>
               </tr>
               <tr>
                 <td>Receipt worker</td>
-                <td>Records service API</td>
-                <td>IF-3</td>
+                <td>Consumes IF-2, calls IF-3</td>
+                <td>Depends on EXT-1 and uses DATA-3. Measure NFR-2 before approval.</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <h3>Release evidence</h3>
+        <div class="table-wrap">
+          <table aria-label="Release evidence">
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col">Snapshot</th>
+                <th scope="col">Owner action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Receipt API v1</td>
+                <td>Contract linked by IF-3</td>
+                <td>Records team confirms endpoint compatibility.</td>
+              </tr>
+              <tr>
+                <td>TEST-4 and PERF-2</td>
+                <td>Execution pending in release 2</td>
+                <td>Test lead supplies dated execution evidence.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="model-diagrams">
+        <h2>Model diagrams</h2>
+        <figure class="model">
+          <h3>Application context</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 130" role="img" aria-labelledby="app-context-title app-context-desc">
+              <title id="app-context-title">Application context</title>
+              <desc id="app-context-desc">The sender initiates a notification. The application files the resulting receipt with the external Records service via IF-3.</desc>
+              <defs><marker id="app-context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="14" y="59" width="170" height="48" rx="5" class="external"/>
+              <text x="99.0" y="78" class="name" text-anchor="middle">Sender</text>
+              <text x="99.0" y="96" class="key" text-anchor="middle">Person</text>
+              <rect x="340" y="59" width="220" height="48" rx="5" class="service"/>
+              <text x="450.0" y="78" class="name" text-anchor="middle">Notifications</text>
+              <text x="450.0" y="96" class="key" text-anchor="middle">Application</text>
+              <rect x="715" y="59" width="170" height="48" rx="5" class="external"/>
+              <text x="800.0" y="78" class="name" text-anchor="middle">Records service</text>
+              <text x="800.0" y="96" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 185 83 L 338 83" class="wire call" marker-end="url(#app-context-arrow)"/>
+              <text x="261.5" y="74.0" class="edge-label" text-anchor="middle">send request</text>
+              <path d="M 561 83 L 713 83" class="wire call" marker-end="url(#app-context-arrow)"/>
+              <text x="637.0" y="74.0" class="edge-label" text-anchor="middle">IF-3 · HTTPS</text>
+            </svg>
+          </div>
+          <figcaption>The sender initiates a notification. The application files the resulting receipt with the external Records service via IF-3.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Logical component architecture</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="app-components-title app-components-desc">
+              <title id="app-components-title">Logical component architecture</title>
+              <desc id="app-components-desc">COMP-1 publishes DeliverySent v1. COMP-2 consumes the event, enforces the receipt rule and files through the partner API. Dashed lines carry events and solid arrows show calls.</desc>
+              <defs><marker id="app-components-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="10" y="10" width="605" height="139" rx="5" class="boundary"/>
+              <text x="22" y="30" class="group-label" text-anchor="start">Notifications · application boundary</text>
+              <rect x="26" y="73" width="195" height="48" rx="5" class="service"/>
+              <text x="123.5" y="92" class="name" text-anchor="middle">Notification service</text>
+              <text x="123.5" y="110" class="key" text-anchor="middle">COMP-1 · Delivery</text>
+              <rect x="385" y="73" width="205" height="48" rx="5" class="data"/>
+              <text x="487.5" y="92" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="487.5" y="110" class="key" text-anchor="middle">COMP-2 · Receipts</text>
+              <rect x="740" y="73" width="148" height="48" rx="5" class="external"/>
+              <text x="814.0" y="92" class="name" text-anchor="middle">Records</text>
+              <text x="814.0" y="110" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 222 97 L 383 97" class="wire message" marker-end="url(#app-components-arrow)"/>
+              <text x="302.5" y="88.0" class="edge-label" text-anchor="middle">IF-2 · event</text>
+              <path d="M 591 97 L 738 97" class="wire call" marker-end="url(#app-components-arrow)"/>
+              <text x="664.5" y="88.0" class="edge-label" text-anchor="middle">IF-3 · call</text>
+            </svg>
+          </div>
+          <figcaption>COMP-1 publishes DeliverySent v1. COMP-2 consumes the event, enforces the receipt rule and files through the partner API. Dashed lines carry events and solid arrows show calls.</figcaption>
+        </figure>
+      </section>
+      <section id="model-detail">
+        <h2>Detailed model diagrams</h2>
+        <figure class="model">
+          <h3>Asynchronous event flow</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 136" role="img" aria-labelledby="app-event-title app-event-desc">
+              <title id="app-event-title">Asynchronous event flow</title>
+              <desc id="app-event-desc">IF-2 carries the business completion fact. Missing required data records a validation failure at the worker. No partner call is made on that path.</desc>
+              <defs><marker id="app-event-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="14" y="60" width="198" height="48" rx="5" class="service"/>
+              <text x="113.0" y="79" class="name" text-anchor="middle">Notification service</text>
+              <text x="113.0" y="97" class="key" text-anchor="middle">Producer · COMP-1</text>
+              <rect x="346" y="60" width="204" height="48" rx="5" class="data"/>
+              <text x="448.0" y="79" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="448.0" y="97" class="key" text-anchor="middle">Consumer · COMP-2</text>
+              <rect x="700" y="60" width="185" height="48" rx="5" class="exception"/>
+              <text x="792.5" y="79" class="name" text-anchor="middle">Validation failure</text>
+              <text x="792.5" y="97" class="key" text-anchor="middle">Missing required field</text>
+              <path d="M 213 84 L 344 84" class="wire message" marker-end="url(#app-event-arrow)"/>
+              <text x="278.5" y="75.0" class="edge-label" text-anchor="middle">IF-2 · DATA-3</text>
+              <path d="M 551 84 L 698 84" class="wire call" marker-end="url(#app-event-arrow)"/>
+              <text x="624.5" y="75.0" class="edge-label" text-anchor="middle">invalid payload</text>
+            </svg>
+          </div>
+          <figcaption>IF-2 carries the business completion fact. Missing required data records a validation failure at the worker. No partner call is made on that path.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Receipt processing sequence</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 397" role="img" aria-labelledby="app-sequence-title app-sequence-desc">
+              <title id="app-sequence-title">Receipt processing sequence</title>
+              <desc id="app-sequence-desc">COMP-2 validates the completion. A new valid receipt is filed through IF-3. A valid replay returns the existing receipt without another filing. An invalid payload records a rejection.</desc>
+              <defs><marker id="app-sequence-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="34" y="8" width="192" height="48" rx="5" class="service"/>
+              <text x="130.0" y="27" class="name" text-anchor="middle">Notification service</text>
+              <text x="130.0" y="45" class="key" text-anchor="middle">COMP-1</text>
+              <path d="M 130 56 L 130 385" class="wire life"/>
+              <rect x="354" y="8" width="192" height="48" rx="5" class="service"/>
+              <text x="450.0" y="27" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="450.0" y="45" class="key" text-anchor="middle">COMP-2</text>
+              <path d="M 450 56 L 450 385" class="wire life"/>
+              <rect x="674" y="8" width="192" height="48" rx="5" class="service"/>
+              <text x="770.0" y="27" class="name" text-anchor="middle">Records service</text>
+              <text x="770.0" y="45" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 770 56 L 770 385" class="wire life"/>
+              <path d="M 130 94 L 450 94" class="wire message" marker-end="url(#app-sequence-arrow)"/>
+              <text x="290.0" y="85.0" class="edge-label" text-anchor="middle">1 · IF-2 · completion</text>
+              <rect x="376" y="119" width="480" height="252" rx="5" class="boundary"/>
+              <text x="388" y="139" class="group-label" text-anchor="start">alt · valid payload / no prior receipt</text>
+              <path d="M 450 176 L 770 176" class="wire call" marker-end="url(#app-sequence-arrow)"/>
+              <text x="610.0" y="167.0" class="edge-label" text-anchor="middle">2 · IF-3 · file receipt</text>
+              <path d="M 770 212 L 450 212" class="wire response" marker-end="url(#app-sequence-arrow)"/>
+              <text x="610.0" y="203.0" class="edge-label" text-anchor="middle">3 · acknowledgement</text>
+              <path d="M 376 235 L 856 235" class="wire life"/>
+              <text x="390" y="256" class="group-label" text-anchor="start">else · valid replay (BR-1)</text>
+              <text x="631" y="282" class="key" text-anchor="middle">Reuse the existing receipt. No IF-3 call.</text>
+              <path d="M 376 305 L 856 305" class="wire life"/>
+              <text x="390" y="327" class="group-label" text-anchor="start">else · invalid payload (BR-2)</text>
+              <text x="619" y="351" class="key" text-anchor="middle">Record rejection at COMP-2. End flow.</text>
+            </svg>
+          </div>
+          <figcaption>COMP-2 validates the completion. A new valid receipt is filed through IF-3. A valid replay returns the existing receipt without another filing. An invalid payload records a rejection.</figcaption>
+        </figure>
       </section>
     </main>
   </body>

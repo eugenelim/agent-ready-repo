@@ -20,6 +20,47 @@
       th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
       th { background: #eef4ff; color: #203f74; }
       @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+
+      nav { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 1rem 0; border-bottom: 1px solid #e3e7ee; }
+      a { color: #224caa; text-underline-offset: .2em; }
+      h2 { font-size: 1.45rem; }
+      h3 { margin: 1rem 0 .45rem; font-size: 1rem; }
+      figure { margin: .85rem 0; }
+      .flow { display: grid; grid-template-columns: minmax(0,1fr) minmax(6rem,.7fr) minmax(0,1fr); align-items: center; }
+      .node { padding: 1rem; border: 1px solid #93adce; border-top: 3px solid #3768ae; border-radius: .4rem; background: #f4f8fd; }
+      .peer { border-color: #77aa9e; background: #f0f8f5; }
+      .node strong, .node small { display: block; }
+      .edge { text-align: center; padding: .5rem .25rem; font-size: .8rem; color: #34536c; }
+      .edge span { display: block; font-size: 1.6rem; line-height: 1.1; }
+      figcaption { margin: .5rem 0; color: #4b5468; font-size: .88rem; }
+      .detail { padding-top: .4rem; }
+      .chain { display: flex; gap: 1rem; flex-wrap: wrap; padding: 0; list-style: none; counter-reset: stage; }
+      .chain li { position: relative; flex: 1 1 10rem; border-left: 3px solid #3768ae; padding: .6rem .8rem; background: #f4f8fd; counter-increment: stage; }
+      .chain li small, .chain li strong, .chain li span { display: block; }
+      .chain li small::before { content: counter(stage) " · "; }
+      .chain li span { margin-top: .25rem; font-size: .9rem; }
+      @media (max-width: 44rem) {
+        .flow { grid-template-columns: 1fr; }
+        .edge span { transform: rotate(90deg); }
+        main { margin: 0; }
+      }
+
+      .model { margin: 1rem 0 1.5rem; break-inside: avoid; }
+      .drawing { overflow-x: auto; border: 1px solid #d5dfe9; border-radius: .4rem; background: #fbfcfe; }
+      .drawing svg { display: block; width: 100%; min-width: 38rem; height: auto; }
+      .drawing text { font-family: Inter, system-ui, sans-serif; fill: #23394f; font-size: 14px; }
+      .drawing .name { font-size: 16px; font-weight: 650; }
+      .drawing .group-label { font-weight: 650; }
+      .drawing .key, .drawing .edge-label { font-size: 13px; }
+      .drawing .edge-label { paint-order: stroke; stroke: #fbfcfe; stroke-width: 4px; stroke-linejoin: round; }
+      .drawing .boundary { fill: none; stroke: #8495a9; stroke-dasharray: 6 4; }
+      .drawing .service { fill: #eef4ff; stroke: #5c80ac; }
+      .drawing .data { fill: #eaf6f2; stroke: #578c80; }
+      .drawing .external { fill: #f1f1f5; stroke: #88859a; }
+      .drawing .exception { fill: #fff6df; stroke: #aa892f; }
+      .drawing .wire { fill: none; stroke: #3a5875; stroke-width: 1.8px; }
+      .drawing .message, .drawing .response { stroke-dasharray: 7 4; }
+      .drawing .life { stroke: #8495a9; stroke-dasharray: 3 4; }
     </style>
   </head>
   <body>
@@ -30,97 +71,355 @@
         <p>Place the receipt worker and review the controls on its outbound call.</p>
         <p class="meta">Architecture owner · Platform team &nbsp; <span class="state">Draft</span></p>
       </header>
-      <section>
+      <nav aria-label="Review sections">
+        <a href="#placement">Deployment and capacity</a>
+        <a href="#controls">Trust and integration controls</a>
+        <a href="#review">Coverage and readiness</a>
+        <a href="#model-diagrams">Model diagrams</a>
+      </nav>
+      <section class="detail" id="placement">
         <h2>Deployment and capacity</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>ZONE-1 · application</small><strong>UNIT-1 · Receipt worker</strong><p>Production runtime consumes IF-2 from the broker.</p></div>
+            <div class="edge">FLOW-1 · HTTPS 443<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>ZONE-2 · partner</small><strong>EXT-1 · Records service</strong><p>Accepts IF-3 only for the scoped workload identity.</p></div>
+          </div>
+          <figcaption>The network flow crosses a trust boundary. The partner enforces PERM-1 on the receipt collection.</figcaption>
+        </figure>
+        <h3>Deployment units and failure domains</h3>
         <div class="table-wrap">
-          <table aria-label="Deployment and capacity">
+          <table aria-label="Deployment units and failure domains">
             <thead>
               <tr>
-                <th scope="col">Unit</th>
-                <th scope="col">Environment</th>
                 <th scope="col">Placement</th>
-                <th scope="col">Sizing evidence</th>
+                <th scope="col">Production design</th>
+                <th scope="col">Basis or open decision</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>UNIT-1 · Receipt worker</td>
+                <td>UNIT-1 · Worker pool</td>
+                <td>Distribute replicas across two failure domains.</td>
+                <td>Replica limits and CPU requests await the NFR-2 load test.</td>
+              </tr>
+              <tr>
+                <td>RES-1 · Event broker</td>
+                <td>Replicate the delivery.sent stream across failure domains.</td>
+                <td>Operations must confirm retention against the replay window.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Environment differences</h3>
+        <div class="table-wrap">
+          <table aria-label="Environment differences">
+            <thead>
+              <tr>
+                <th scope="col">Environment</th>
+                <th scope="col">Isolation</th>
+                <th scope="col">Promotion evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Staging</td>
+                <td>Synthetic receipt traffic and separate partner credentials</td>
+                <td>Exercise retries and run PERF-2.</td>
+              </tr>
+              <tr>
                 <td>Production</td>
-                <td>ZONE-1 · Application</td>
-                <td>Capacity target awaiting load test</td>
+                <td>Scoped workload identity and controlled egress</td>
+                <td>Platform owner reviews load and recovery evidence.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Network and trust</h2>
+      <section class="detail" id="controls">
+        <h2>Trust and integration controls</h2>
+        <figure>
+          <h3>One request across the trust boundary</h3>
+          <ol class="chain">
+            <li>
+              <small>UNIT-1 · principal</small>
+              <strong>Receipt worker</strong>
+              <span>Presents the workload identity.</span>
+            </li>
+            <li>
+              <small>FLOW-1 · route</small>
+              <strong>Egress policy</strong>
+              <span>Allows the partner route over HTTPS 443.</span>
+            </li>
+            <li>
+              <small>PERM-1 · grant</small>
+              <strong>Records policy</strong>
+              <span>Authorizes create on the receipt collection.</span>
+            </li>
+          </ol>
+          <figcaption>Network access enables the connection. The partner checks the workload identity and the resource-scoped grant.</figcaption>
+        </figure>
+        <h3>FLOW-1 · Enforcement chain</h3>
         <div class="table-wrap">
-          <table aria-label="Network and trust">
+          <table aria-label="FLOW-1 · Enforcement chain">
             <thead>
               <tr>
-                <th scope="col">Flow</th>
-                <th scope="col">Source</th>
-                <th scope="col">Destination</th>
-                <th scope="col">Control</th>
+                <th scope="col">Boundary</th>
+                <th scope="col">Enforcement point</th>
+                <th scope="col">Decision</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>FLOW-1 · IF-3</td>
-                <td>ZONE-1 · Application</td>
-                <td>ZONE-2 · Partner</td>
-                <td>HTTPS · workload identity</td>
+                <td>Network · ZONE-1 → ZONE-2</td>
+                <td>Egress policy</td>
+                <td>Allow only the Records service route on HTTPS 443.</td>
+              </tr>
+              <tr>
+                <td>Identity · workload → resource</td>
+                <td>Partner gateway and Records service policy</td>
+                <td>Authenticate the worker and permit only receipt creation.</td>
+              </tr>
+              <tr>
+                <td>Data · outbound filing</td>
+                <td>Records audit log</td>
+                <td>Record request outcome and correlation key. Exclude credential values.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Physical settings for IF-3</h3>
+        <div class="table-wrap">
+          <table aria-label="Physical settings for IF-3">
+            <thead>
+              <tr>
+                <th scope="col">Concern</th>
+                <th scope="col">Design response</th>
+                <th scope="col">Review evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Timeout and retry</td>
+                <td>Bound the request deadline. Retry transient failures with the same receipt key.</td>
+                <td>Operations owns the deadline and retry envelope.</td>
+              </tr>
+              <tr>
+                <td>Access grant · PERM-1</td>
+                <td>UNIT-1 may create a receipt in the partner collection.</td>
+                <td>Security owner reviews the grant before promotion.</td>
+              </tr>
+              <tr>
+                <td>Recovery</td>
+                <td>Replay retained completions against BR-1 after worker recovery.</td>
+                <td>Confirm recovery time and acceptable data-loss objectives.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Permission boundaries</h2>
+      <section class="detail" id="review">
+        <h2>Coverage and readiness</h2>
+        <h3>Logical-to-physical trace</h3>
         <div class="table-wrap">
-          <table aria-label="Permission boundaries">
+          <table aria-label="Logical-to-physical trace">
             <thead>
               <tr>
-                <th scope="col">Key</th>
-                <th scope="col">Principal</th>
-                <th scope="col">Allowed action</th>
-                <th scope="col">Enforced by</th>
+                <th scope="col">Component and interface</th>
+                <th scope="col">Placement / resource</th>
+                <th scope="col">Boundary and quality target</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>PERM-1</td>
-                <td>Receipt worker identity</td>
-                <td>Create receipt</td>
-                <td>Records service policy</td>
+                <td>COMP-2 · IF-2, IF-3</td>
+                <td>UNIT-1 · ZONE-1 · RES-1</td>
+                <td>FLOW-1 → ZONE-2 · PERM-1 · NFR-2</td>
+              </tr>
+              <tr>
+                <td>COMP-1 · IF-2</td>
+                <td>Delivery runtime maintained by the Delivery team</td>
+                <td>Existing placement evidence requested for this release.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Approval evidence</h3>
+        <div class="table-wrap">
+          <table aria-label="Approval evidence">
+            <thead>
+              <tr>
+                <th scope="col">Decision</th>
+                <th scope="col">Owner</th>
+                <th scope="col">State</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Set worker scaling and limits</td>
+                <td>Platform team</td>
+                <td>Open pending PERF-2 measurements.</td>
+              </tr>
+              <tr>
+                <td>Confirm recovery objectives and restore proof</td>
+                <td>Operations owner</td>
+                <td>Open pending recovery exercise.</td>
+              </tr>
+              <tr>
+                <td>Approve workload permission</td>
+                <td>Security owner</td>
+                <td>Proposed scope documented. Approval pending.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Coverage and review</h2>
-        <div class="table-wrap">
-          <table aria-label="Coverage and review">
-            <thead>
-              <tr>
-                <th scope="col">Component</th>
-                <th scope="col">Runtime</th>
-                <th scope="col">Interface</th>
-                <th scope="col">Open item</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Receipt worker</td>
-                <td>UNIT-1</td>
-                <td>IF-3 · Receipt API</td>
-                <td>Platform team to verify capacity</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <section id="model-diagrams">
+        <h2>Model diagrams</h2>
+        <figure class="model">
+          <h3>Target architecture overview</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="sys-target-title sys-target-desc">
+              <title id="sys-target-title">Target architecture overview</title>
+              <desc id="sys-target-desc">The notification producer publishes through RES-1 to UNIT-1 on IF-2. The worker calls the external Records API on IF-3. Dashed arrows show messages and the solid arrow shows the API call.</desc>
+              <defs><marker id="sys-target-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="8" y="9" width="644" height="143" rx="5" class="boundary"/>
+              <text x="20" y="29" class="group-label" text-anchor="start">Notifications · production</text>
+              <rect x="699" y="9" width="191" height="143" rx="5" class="boundary"/>
+              <text x="711" y="29" class="group-label" text-anchor="start">Partner · external</text>
+              <rect x="24" y="69" width="139" height="48" rx="5" class="service"/>
+              <text x="93.5" y="88" class="name" text-anchor="middle">Notification svc</text>
+              <text x="93.5" y="106" class="key" text-anchor="middle">COMP-1</text>
+              <rect x="222" y="69" width="162" height="48" rx="5" class="data"/>
+              <text x="303.0" y="88" class="name" text-anchor="middle">Event broker</text>
+              <text x="303.0" y="106" class="key" text-anchor="middle">RES-1 · delivery.sent</text>
+              <rect x="450" y="69" width="180" height="48" rx="5" class="service"/>
+              <text x="540.0" y="88" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="540.0" y="106" class="key" text-anchor="middle">COMP-2 · UNIT-1</text>
+              <rect x="711" y="69" width="166" height="48" rx="5" class="external"/>
+              <text x="794.0" y="88" class="name" text-anchor="middle">Records API</text>
+              <text x="794.0" y="106" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 164 93 L 220 93" class="wire message" marker-end="url(#sys-target-arrow)"/>
+              <text x="192.0" y="84.0" class="edge-label" text-anchor="middle">IF-2</text>
+              <path d="M 385 93 L 448 93" class="wire message" marker-end="url(#sys-target-arrow)"/>
+              <text x="416.5" y="84.0" class="edge-label" text-anchor="middle">IF-2</text>
+              <path d="M 631 93 L 709 93" class="wire call" marker-end="url(#sys-target-arrow)"/>
+              <text x="670.0" y="84.0" class="edge-label" text-anchor="middle">IF-3</text>
+            </svg>
+          </div>
+          <figcaption>The notification producer publishes through RES-1 to UNIT-1 on IF-2. The worker calls the external Records API on IF-3. Dashed arrows show messages and the solid arrow shows the API call.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Production deployment</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 180" role="img" aria-labelledby="deployment-title deployment-desc">
+              <title id="deployment-title">Production deployment</title>
+              <desc id="deployment-desc">Two planned failure domains each host an instance of UNIT-1. The replicated broker retains completion events. Exact requests and scaling limits await load evidence.</desc>
+              <defs><marker id="deployment-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="9" y="8" width="881" height="159" rx="5" class="boundary"/>
+              <text x="21" y="28" class="group-label" text-anchor="start">Production · ZONE-1 application</text>
+              <rect x="29" y="43" width="222" height="108" rx="5" class="boundary"/>
+              <text x="41" y="63" class="group-label" text-anchor="start">Failure domain A</text>
+              <rect x="268" y="43" width="222" height="108" rx="5" class="boundary"/>
+              <text x="280" y="63" class="group-label" text-anchor="start">Failure domain B</text>
+              <rect x="528" y="43" width="337" height="108" rx="5" class="boundary"/>
+              <text x="540" y="63" class="group-label" text-anchor="start">Managed messaging</text>
+              <rect x="46" y="83" width="185" height="48" rx="5" class="service"/>
+              <text x="138.5" y="102" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="138.5" y="120" class="key" text-anchor="middle">UNIT-1 · instance A</text>
+              <rect x="286" y="83" width="185" height="48" rx="5" class="service"/>
+              <text x="378.5" y="102" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="378.5" y="120" class="key" text-anchor="middle">UNIT-1 · instance B</text>
+              <rect x="554" y="83" width="283" height="48" rx="5" class="data"/>
+              <text x="695.5" y="102" class="name" text-anchor="middle">Replicated completion stream</text>
+              <text x="695.5" y="120" class="key" text-anchor="middle">RES-1 · retention under review</text>
+            </svg>
+          </div>
+          <figcaption>Two planned failure domains each host an instance of UNIT-1. The replicated broker retains completion events. Exact requests and scaling limits await load evidence.</figcaption>
+        </figure>
+      </section>
+      <section id="model-detail">
+        <h2>Detailed model diagrams</h2>
+        <figure class="model">
+          <h3>Network topology</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="network-title network-desc">
+              <title id="network-title">Network topology</title>
+              <desc id="network-desc">FLOW-1 leaves the application zone through the egress control and enters the partner zone over HTTPS port 443.</desc>
+              <defs><marker id="network-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="10" y="10" width="528" height="138" rx="5" class="boundary"/>
+              <text x="22" y="30" class="group-label" text-anchor="start">ZONE-1 · application</text>
+              <rect x="628" y="10" width="261" height="138" rx="5" class="boundary"/>
+              <text x="640" y="30" class="group-label" text-anchor="start">ZONE-2 · partner</text>
+              <rect x="27" y="71" width="174" height="48" rx="5" class="service"/>
+              <text x="114.0" y="90" class="name" text-anchor="middle">Worker</text>
+              <text x="114.0" y="108" class="key" text-anchor="middle">UNIT-1</text>
+              <rect x="338" y="71" width="178" height="48" rx="5" class="data"/>
+              <text x="427.0" y="90" class="name" text-anchor="middle">Egress control</text>
+              <text x="427.0" y="108" class="key" text-anchor="middle">Route policy</text>
+              <rect x="664" y="71" width="190" height="48" rx="5" class="external"/>
+              <text x="759.0" y="90" class="name" text-anchor="middle">Records API</text>
+              <text x="759.0" y="108" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 202 95 L 336 95" class="wire call" marker-end="url(#network-arrow)"/>
+              <text x="269.0" y="86.0" class="edge-label" text-anchor="middle">outbound</text>
+              <path d="M 517 95 L 662 95" class="wire call" marker-end="url(#network-arrow)"/>
+              <text x="589.5" y="86.0" class="edge-label" text-anchor="middle">HTTPS · 443</text>
+            </svg>
+          </div>
+          <figcaption>FLOW-1 leaves the application zone through the egress control and enters the partner zone over HTTPS port 443.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Trust and permission boundaries</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="trust-title trust-desc">
+              <title id="trust-title">Trust and permission boundaries</title>
+              <desc id="trust-desc">The partner authenticates the workload identity and enforces PERM-1 on the receipt collection. Network connectivity alone grants no resource access.</desc>
+              <defs><marker id="trust-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="10" y="10" width="281" height="136" rx="5" class="boundary"/>
+              <text x="22" y="30" class="group-label" text-anchor="start">Workload trust boundary</text>
+              <rect x="418" y="10" width="470" height="136" rx="5" class="boundary"/>
+              <text x="430" y="30" class="group-label" text-anchor="start">Partner trust boundary</text>
+              <rect x="28" y="66" width="240" height="48" rx="5" class="service"/>
+              <text x="148.0" y="85" class="name" text-anchor="middle">Worker identity</text>
+              <text x="148.0" y="103" class="key" text-anchor="middle">Principal · UNIT-1</text>
+              <rect x="441" y="66" width="170" height="48" rx="5" class="data"/>
+              <text x="526.0" y="85" class="name" text-anchor="middle">Policy check</text>
+              <text x="526.0" y="103" class="key" text-anchor="middle">PERM-1</text>
+              <rect x="686" y="66" width="180" height="48" rx="5" class="external"/>
+              <text x="776.0" y="85" class="name" text-anchor="middle">Receipts</text>
+              <text x="776.0" y="103" class="key" text-anchor="middle">Resource scope</text>
+              <path d="M 269 90 L 439 90" class="wire call" marker-end="url(#trust-arrow)"/>
+              <text x="354.0" y="81.0" class="edge-label" text-anchor="middle">authenticate</text>
+              <path d="M 612 90 L 684 90" class="wire call" marker-end="url(#trust-arrow)"/>
+              <text x="648.0" y="81.0" class="edge-label" text-anchor="middle">create</text>
+            </svg>
+          </div>
+          <figcaption>The partner authenticates the workload identity and enforces PERM-1 on the receipt collection. Network connectivity alone grants no resource access.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Integration architecture</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 130" role="img" aria-labelledby="integration-title integration-desc">
+              <title id="integration-title">Integration architecture</title>
+              <desc id="integration-desc">RES-1 supplies versioned events to UNIT-1. UNIT-1 calls the partner API with a stable receipt key. Timeout and retry limits require operations review.</desc>
+              <defs><marker id="integration-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="14" y="58" width="210" height="48" rx="5" class="data"/>
+              <text x="119.0" y="77" class="name" text-anchor="middle">Completion broker</text>
+              <text x="119.0" y="95" class="key" text-anchor="middle">RES-1 · DeliverySent v1</text>
+              <rect x="349" y="58" width="202" height="48" rx="5" class="service"/>
+              <text x="450.0" y="77" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="450.0" y="95" class="key" text-anchor="middle">UNIT-1 · ZONE-1</text>
+              <rect x="692" y="58" width="194" height="48" rx="5" class="external"/>
+              <text x="789.0" y="77" class="name" text-anchor="middle">Records API</text>
+              <text x="789.0" y="95" class="key" text-anchor="middle">EXT-1 · ZONE-2</text>
+              <path d="M 225 82 L 347 82" class="wire message" marker-end="url(#integration-arrow)"/>
+              <text x="286.0" y="73.0" class="edge-label" text-anchor="middle">IF-2 · message</text>
+              <path d="M 552 82 L 690 82" class="wire call" marker-end="url(#integration-arrow)"/>
+              <text x="621.0" y="73.0" class="edge-label" text-anchor="middle">IF-3 · HTTPS</text>
+            </svg>
+          </div>
+          <figcaption>RES-1 supplies versioned events to UNIT-1. UNIT-1 calls the partner API with a stable receipt key. Timeout and retry limits require operations review.</figcaption>
+        </figure>
       </section>
     </main>
   </body>

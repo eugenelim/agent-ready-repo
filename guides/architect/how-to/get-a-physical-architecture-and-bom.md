@@ -41,7 +41,7 @@ The platform owner confirms placement, the security owner reviews permitted acti
 
 ### Worked example
 
-Suppose the receipt worker files a receipt through `IF-3`. The platform owner places runtime unit `UNIT-1` in the application zone. The records service sits in the partner zone. Security confirms that the workload identity may create receipts. The records service enforces that grant. Throughput remains open until the platform team supplies a load test.
+Suppose the receipt worker files a receipt through `IF-3`. The platform owner places runtime unit `UNIT-1` in the application zone. The records service sits in the partner zone. The proposed grant lets the workload identity create receipts, with enforcement by the records service. The security owner still needs to approve that scope before production promotion. Throughput remains open until the platform team supplies a load test.
 
 | Component | Unit | Zone crossing | Permission | Evidence still due |
 |---|---|---|---|---|
@@ -49,7 +49,19 @@ Suppose the receipt worker files a receipt through `IF-3`. The platform owner pl
 
 The screenshot shows the corresponding synthetic HTML review. Open `platform-design.html` locally to share the same revision with platform, security and operations reviewers.
 
-![Platform design for the receipt worker showing deployment, network and trust, permission boundaries and an open capacity check.](images/platform-design.png)
+### Read the physical diagrams
+
+![Target architecture and production deployment diagrams showing the broker, runtime instances and failure domains.](images/platform-design-diagrams.png)
+
+![Network topology, identity and permission boundaries, and integration architecture labelled with zones and interface keys.](images/platform-design-diagram-detail.png)
+
+### Check the supporting records
+
+![Deployment view placing the receipt worker and partner service in separate zones, with failure domains, sizing evidence and environment differences.](images/platform-design.png)
+
+Read the trust view alongside the deployment view. The egress policy allows the route. The partner separately authenticates the worker and authorizes receipt creation. Operations still needs evidence for the retry limits and recovery objectives.
+
+![Trust boundary enforcement, scoped create permission, retry behavior, and outstanding recovery evidence for IF-3.](images/platform-design-detail.png)
 
 ## Read the bill of materials
 

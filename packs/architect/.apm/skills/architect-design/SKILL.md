@@ -56,8 +56,9 @@ When the user asks for HTML mode, produce a standalone HTML companion to the
 current Markdown artifact using [the HTML layout](assets/release-review.html).
 Replace every example value and repeat the semantic tables for all applicable
 sections. Preserve keys, evidence gaps, review state and snapshot dates.
-Represent diagrams with numbered steps or edge tables and readable captions
-so the full flow remains available offline. Keep the template's inline styles,
+Draw the applicable model diagrams in the offline HTML with the shipped static
+diagram shapes. Include captions and retain the supporting sequence or edge
+records. Use source labels only as escaped text in trusted shapes. Keep the template's inline styles,
 content security policy and script-free structure. Escape supplied text in
 text nodes, including source locators. Save beside the Markdown artifact
 with the same basename and an HTML extension, or return both inline when

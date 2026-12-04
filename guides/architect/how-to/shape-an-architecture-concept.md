@@ -124,7 +124,19 @@ Use release-specification mode with HTML output. Save a standalone HTML copy bes
 
 Open the HTML file locally. This screenshot shows the shipped layout with the synthetic receipt example.
 
-![Notifications release-specification review with draft status and the receipt example’s evidence tables.](images/release-specification.png)
+### Read the application diagrams
+
+![Application context and logical component views showing the event interface and the Records API.](images/release-specification-diagrams.png)
+
+![Event flow and numbered sequence diagram with lifelines, a partner response and the invalid-payload branch.](images/release-specification-diagram-detail.png)
+
+### Check the supporting records
+
+![Application view showing the producer and consumer, changed and new components, external owner and interface contracts.](images/release-specification.png)
+
+Follow the same interface into the runtime view. The worker checks the payload before filing a receipt. The trace links the requirement to its implementing components, rules and pending integration test. The latency target has a separate performance test.
+
+![Runtime steps, replay and rejection paths, functional and latency requirements, and payload field constraints.](images/release-specification-detail.png)
 
 For hosting, network, capacity and access decisions, use the separate [platform design review](get-a-physical-architecture-and-bom.md#review-the-platform-design).
 
