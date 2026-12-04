@@ -10,6 +10,12 @@ Describe the business outcome, users, realizing systems, audience, scope and exc
 |---|---|---|---|---|---|
 | <release> | <revision> | <section> | <keys> | <driver> | <decision or pending> |
 
+## From discovery to release
+
+| Framing revision and concept or hypothesis | Confirmed, revised or open | Supporting evidence and decider | Resulting domain key or open item |
+|---|---|---|---|
+| <source and proposition> | <disposition> | <evidence and role> | <key> |
+
 ## Capabilities and neighbours
 
 | Capability | Function and business outcome | Owning domain | In scope | Realizing subdomains |

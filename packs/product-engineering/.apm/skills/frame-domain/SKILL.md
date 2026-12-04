@@ -66,6 +66,12 @@ produces its two grounding artifacts.
 4. Keep one `domain-model.md` per domain in its agreed location. On revision, append to the release log and preserve retired identities. Return the review checks and open items. Record approval only when the approver supplies it.
 5. On an HTML request, use the [domain HTML layout](assets/domain-model.html) for a separate `domain-model.html` beside the Markdown. Replace all synthetic values, preserve every applicable section, and give diagrams readable flow or relationship equivalents. Keep the inline style, script-free structure and content security policy. Escape all supplied values as text, including source locators. Return inline when requested.
 
+Choose model detail from the decision the reader needs:
+
+- **Explore the problem.** Fill the [conceptual sketch](assets/conceptual-domain.md) inside the existing domain framing artifact. A few terms, one transaction and a disputed boundary are sufficient. Use practitioner evidence and visibly mark hypotheses. If HTML is requested, use the [conceptual HTML layout](assets/conceptual-domain.html) for `domain-framing.html`, including the rest of the framing alongside the sketch. Apply the same text escaping and offline controls as the release view.
+- **Refine a candidate boundary.** Update that sketch with competing meanings, candidate events, example exceptions and the proposed owner. Show what changed and ask the responsible practitioner to confirm or revise it. Expand the areas that affect the open decision.
+- **Baseline a release.** Enter domain-model mode. Carry forward the framing revision and give each material hypothesis a disposition, owner and evidence. Complete the applicable release registers and trace checks. On subsequent releases update the existing domain model and retain prior decisions.
+
 For the ordinary discovery framing pass, confirm:
 
 1. The ask is *grounding-and-bounding a domain*, not shaping or breaking down an

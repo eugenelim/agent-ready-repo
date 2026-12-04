@@ -19,6 +19,14 @@ Use frame-domain to sketch the Notifications domain. Walk through a completed se
 
 The agent adds the conceptual sketch to the initiative’s `domain-framing.md` and records scope exclusions in `scope-boundary.md`. For example, “a completed send can lead to a receipt” captures a business relationship early. Whether a retry counts as another send is a question for the domain owner.
 
+To see that first discussion as HTML, ask for the conceptual view of the framing. Its working terms and questions stay visible even when the owners are undecided.
+
+![Early Notifications sketch showing a tentative receipt definition, a single transaction and an ownership question.](images/conceptual-domain.png)
+
+## Refine a candidate boundary
+
+Ask, “Show what changes if a retry represents a new send. Mark which meaning the Delivery and Receipts teams use, and who can settle it.” The agent updates the sketch with the exception and the owner’s answer. At release review, carry that answer into the model as confirmed, revised or still open.
+
 ## Refine the model for a release
 
 Give the agent the framing sketch, any prior domain revision, the release scope and available contracts. Ask:
