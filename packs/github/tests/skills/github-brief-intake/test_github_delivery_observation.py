@@ -2,6 +2,9 @@
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from uuid import uuid4
+
+import pytest
 
 PATH = (
     Path(__file__).resolve().parents[3]
@@ -10,7 +13,7 @@ PATH = (
 
 
 def load():
-    spec = spec_from_file_location("github_delivery_observation", PATH)
+    spec = spec_from_file_location("github_delivery_observation_" + uuid4().hex, PATH)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -94,18 +97,44 @@ def test_unknown_origins_require_attestation_and_story_label_is_configured():
     assert row["disposition"] == "native"
 
 
+@pytest.mark.parametrize("project_start", [True, False])
 def test_live_project_scope_uses_bounded_read_commands_and_preserves_permissions(
-    tmp_path, monkeypatch
+    tmp_path, project_start
 ):
     """Drive real bounded gh subprocesses and filter before issue enrichment."""
     import json
     import os
+    import subprocess
     import sys
 
-    module = load()
-    monkeypatch.syspath_prepend(str(PATH.parent))
     executable = tmp_path / "gh"
     calls = tmp_path / "calls.jsonl"
+    project_response = {
+        "data": {
+            "node": {
+                "id": "PVT_1",
+                "items": {
+                    "nodes": [
+                        {
+                            "id": "PVTI_1",
+                            "content": {"id": "I_1"},
+                            "fieldValues": {
+                                "nodes": [
+                                    {
+                                        "text": "2026-01-02T00:00:00Z",
+                                        "field": {"name": "Started at"},
+                                    }
+                                ]
+                                if project_start
+                                else []
+                            },
+                        }
+                    ],
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                },
+            }
+        }
+    }
     executable.write_text(
         "#!" + sys.executable + "\n"
         "import json,sys\n"
@@ -114,10 +143,7 @@ def test_live_project_scope_uses_bounded_read_commands_and_preserves_permissions
         "if path=='graphql':\n"
         " payload=json.load(sys.stdin)\n"
         " assert payload['query'].startswith('query(')\n"
-        " result={'data':{'node':{'id':'PVT_1','items':{'nodes':[{'id':'PVTI_1',"
-        "'content':{'id':'I_1'},'fieldValues':{'nodes':[{'text':'2026-01-02T00:00:00Z',"
-        "'field':{'name':'Started at'}}]}}],"
-        "'pageInfo':{'hasNextPage':False,'endCursor':None}}}}}\n"
+        f" result=json.loads({json.dumps(project_response)!r})\n"
         "elif path.endswith('/dependencies/blocked_by?per_page=100'):\n"
         " print('HTTP 403: Resource not accessible',file=sys.stderr);sys.exit(1)\n"
         "elif path.endswith('/comments?per_page=100'): result=[[]]\n"
@@ -130,24 +156,39 @@ def test_live_project_scope_uses_bounded_read_commands_and_preserves_permissions
         "print(json.dumps(result))\n"
     )
     executable.chmod(0o700)
-    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
-    snapshot = module.acquire("example/repo", "PVT_1", fields={"commitment_label": "committed"})
-    assert snapshot["issues"][0]["started_at"] == "2026-01-02T00:00:00Z"
-    rows = module.normalize(snapshot, native_scope=True)
+    field_config = tmp_path / "fields.json"
+    field_config.write_text(json.dumps({"commitment_label": "committed"}))
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(PATH.parent / "intake_adapter.py"),
+            "delivery-report",
+            "--repository",
+            "example/repo",
+            "--project-id",
+            "PVT_1",
+            "--fields",
+            str(field_config),
+            "--native-scope",
+            "--from",
+            "2026-01-01T00:00:00Z",
+            "--to",
+            "2026-01-10T00:00:00Z",
+        ],
+        env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"]},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    report = json.loads(result.stdout)
+    rows = report["rows"]
     assert len(rows) == 1 and rows[0]["started_at"] == "2026-01-02T00:00:00Z"
     assert rows[0]["completed_at"] == "2026-01-04T00:00:00Z"
     assert rows[0]["blocked"] is None
-    from delivery_report import build_report
-
-    report = build_report(
-        rows,
-        acquired_at=snapshot["acquired_at"],
-        window_start="2026-01-01T00:00:00Z",
-        window_end="2026-01-10T00:00:00Z",
-    )
     assert report["cycle_days"]["n"] == 1
     assert report["cycle_days"]["range"] == [2.0, 2.0]
-    assert "Blocker access unavailable for issue 1" in snapshot["coverage_gaps"]
+    assert "Blocker access unavailable for issue 1" in report["coverage_gaps"]
     requests = [json.loads(line) for line in calls.read_text().splitlines()]
     assert all("/issues/2/" not in str(args) for args in requests)
     assert all(args[args.index("--method") + 1] in {"GET", "POST"} for args in requests)

@@ -11,13 +11,20 @@ from typing import Any
 Row = dict[str, Any]
 
 
+class ReportError(ValueError):
+    """Safe diagnostic for a known report validation failure."""
+
+
 def _instant(value: str) -> datetime:
     """Require an unambiguous acquisition or event instant."""
     if not isinstance(value, str):
-        raise ValueError("expected an offset-aware timestamp")
-    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        raise ReportError("expected an offset-aware timestamp")
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ReportError("expected an offset-aware timestamp") from None
     if stamp.utcoffset() is None:
-        raise ValueError("expected an offset-aware timestamp")
+        raise ReportError("expected an offset-aware timestamp")
     return stamp
 
 
@@ -39,7 +46,7 @@ def _distribution(values: list[float]) -> Row:
 def _cohort(item: Row) -> str:
     value = item.get("ai_assisted")
     if value is not None and type(value) is not bool:
-        raise ValueError("invalid assistance evidence")
+        raise ReportError("invalid assistance evidence")
     return "unknown" if value is None else ("tagged" if value else "untagged")
 
 
@@ -91,7 +98,7 @@ def build_report(
     """Report a deduplicated scope as of acquisition and completions in one window."""
     acquired, start, end = map(_instant, (acquired_at, window_start, window_end))
     if start >= end or end > acquired:
-        raise ValueError("window must end at or before acquisition and follow its start")
+        raise ReportError("window must end at or before acquisition and follow its start")
     seen: dict[str, Row] = {}
     rows: list[Row] = []
     excluded: list[Row] = []
@@ -99,15 +106,15 @@ def build_report(
     for item in items:
         identity = item["id"]
         if not isinstance(identity, str) or not identity:
-            raise ValueError("missing work identity")
+            raise ReportError("missing work identity")
         if identity in seen:
             if seen[identity] != item:
-                raise ValueError("conflicting observations for one identity")
+                raise ReportError("conflicting observations for one identity")
             continue
         seen[identity] = item
         origin = item["disposition"]
         if origin not in {"native", "at-or-above", "below", "unresolved"}:
-            raise ValueError("unknown counting disposition")
+            raise ReportError("unknown counting disposition")
         if origin in {"unresolved", "below"} or (
             intent_only and item.get("intent_backed") is not True
         ):
@@ -118,7 +125,7 @@ def build_report(
             continue
         state = item["state"]
         if state not in {"open", "active", "done", "unknown"}:
-            raise ValueError("unknown lifecycle state")
+            raise ReportError("unknown lifecycle state")
         began = _instant(item["started_at"]) if item.get("started_at") else None
         finished = _instant(item["completed_at"]) if item.get("completed_at") else None
         if (
@@ -126,7 +133,7 @@ def build_report(
             or (began and began > acquired)
             or (began and finished and began > finished)
         ):
-            raise ValueError("event chronology contradicts acquisition")
+            raise ReportError("event chronology contradicts acquisition")
         stop = finished if state == "done" else acquired
         elapsed = (stop - began).total_seconds() / 86400 if began and stop else None
         row = {
@@ -257,6 +264,11 @@ def render_html(report: Row) -> str:
     for r in report["rows"]:
         owners = r.get("assignees")
         block = {True: "Blocked", False: "Clear", None: "Unknown"}[r.get("blocked")]
+        if r.get("blocked"):
+            parts = [block, *r.get("blocker_ids", [])]
+            if r.get("blocker_evidence_at"):
+                parts.append(f"observed {r['blocker_evidence_at']}")
+            block = " · ".join(parts)
         details.append([
             r["id"],
             r["state"],
@@ -277,7 +289,7 @@ def render_html(report: Row) -> str:
             "Assignment",
             "Blocking",
             "Reported waiting",
-            "Evidence time",
+            "Waiting note time",
             "Elapsed",
             "AI tag",
             "Coverage gaps",

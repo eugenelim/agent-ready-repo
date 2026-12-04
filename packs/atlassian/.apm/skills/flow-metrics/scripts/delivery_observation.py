@@ -10,10 +10,15 @@ import sys
 import tempfile
 import time
 from datetime import UTC, datetime
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
 MAX_BYTES = 16 * 1024 * 1024
+
+
+class ObservationError(ValueError):
+    """Safe diagnostic selected by the provider adapter."""
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -26,14 +31,14 @@ def read_json(path: Path) -> dict[str, Any]:
     )
     spec = spec_from_file_location("jira_delivery_file_safety", helper)
     if spec is None or spec.loader is None:
-        raise ValueError("installed filesystem helper unavailable")
+        raise ObservationError("installed filesystem helper unavailable")
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     read_confined_regular_file = module.read_confined_regular_file
     path = path.absolute()
     value = json.loads(read_confined_regular_file(Path(path.anchor), path, max_bytes=MAX_BYTES))
     if not isinstance(value, dict):
-        raise ValueError("report input must be an object")
+        raise ObservationError("report input must be an object")
     return value
 
 
@@ -46,31 +51,31 @@ def normalize(
 ) -> list[dict[str, Any]]:
     """Map Jira facts, retaining unknown state and absent coverage explicitly."""
     if not isinstance(snapshot.get("issues"), list):
-        raise ValueError("invalid issue collection")
+        raise ObservationError("invalid issue collection")
     scope = {"provider": "jira", "site": snapshot.get("site"), "project": snapshot.get("project")}
     if provenance and provenance.get("scope") != scope:
-        raise ValueError("provenance scope differs")
+        raise ObservationError("provenance scope differs")
     origins = (provenance or {}).get("items", {})
     fields = fields or {}
     rows = []
     for issue in snapshot["issues"]:
         if not isinstance(issue, dict) or not isinstance(issue.get("fields"), dict):
-            raise ValueError("invalid Jira issue")
+            raise ObservationError("invalid Jira issue")
         key = issue["key"]
         if not re.fullmatch(r"[A-Z][A-Z0-9_]*-[1-9][0-9]*", key):
-            raise ValueError("invalid Jira issue key")
+            raise ObservationError("invalid Jira issue key")
         if snapshot.get("project") and not key.startswith(snapshot["project"] + "-"):
-            raise ValueError("issue belongs to another project")
+            raise ObservationError("issue belongs to another project")
         value = issue["fields"]
         origin = origins.get(key, {})
         if origin.get("issue_id") and str(origin["issue_id"]) != str(issue.get("id")):
-            raise ValueError("immutable issue identity differs")
+            raise ObservationError("immutable issue identity differs")
         projected = "<!-- agent-projection:" in json.dumps(value.get("description"))
         disposition = origin.get(
             "disposition", "native" if native_scope and not projected else "unresolved"
         )
         if disposition not in {"native", "at-or-above", "below", "unresolved"}:
-            raise ValueError("invalid projection disposition")
+            raise ObservationError("invalid projection disposition")
         category = value.get("status", {}).get("statusCategory", {}).get("key")
         state = {"new": "open", "indeterminate": "active", "done": "done"}.get(category, "unknown")
         non_delivery = value.get("_non_delivery") or str(
@@ -80,6 +85,7 @@ def normalize(
             state = "unknown"
         assignee = value.get("assignee")
         blocked = None
+        blocker_ids = []
         links = value.get("issuelinks")
         if isinstance(links, list):
             dependencies = [
@@ -92,6 +98,11 @@ def normalize(
                 d.get("fields", {}).get("status", {}).get("statusCategory", {}).get("key")
                 for d in dependencies
             ]
+            blocker_ids = [
+                d["key"]
+                for d, category in zip(dependencies, categories, strict=True)
+                if category in {"new", "indeterminate"} and isinstance(d.get("key"), str)
+            ]
             blocked = (
                 True
                 if any(c in {"new", "indeterminate"} for c in categories)
@@ -101,7 +112,7 @@ def normalize(
         if labels is not None and (
             not isinstance(labels, list) or any(not isinstance(label, str) for label in labels)
         ):
-            raise ValueError("invalid label evidence")
+            raise ObservationError("invalid label evidence")
         started = value.get(fields.get("started_at", "started_at"))
         kind = value.get("issuetype", {}).get("name", "").casefold()
         item_kind = {"story": "story", "epic": "feature"}.get(kind, "other" if kind else "unknown")
@@ -116,6 +127,8 @@ def normalize(
             if "assignee" in value
             else None,
             "blocked": blocked,
+            "blocker_ids": blocker_ids,
+            "blocker_evidence_at": snapshot.get("acquired_at") if blocked is not None else None,
             "created_at": value.get("created"),
             "started_at": started,
             "completed_at": value.get("first_completed_at")
@@ -140,13 +153,13 @@ def normalize(
 def acquire(project: str, site: str) -> dict[str, Any]:
     """Read the Jira search stream through the installed read-only wrapper."""
     from flow_metrics.changelog import iter_issue_changelog
-    from flow_metrics.config import load_state_config
+    from flow_metrics.config import ConfigError, load_state_config
     from flow_metrics.upstream import JiraClient, discover_skill_path
 
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*", project):
-        raise ValueError("invalid project key")
+        raise ObservationError("invalid project key")
     if not re.fullmatch(r"https://[A-Za-z0-9.-]+", site):
-        raise ValueError("invalid Jira site identity")
+        raise ObservationError("invalid Jira site identity")
     deadline = time.monotonic() + 180
     requests = 0
     captured_bytes = 0
@@ -158,7 +171,7 @@ def acquire(project: str, site: str) -> dict[str, Any]:
             nonlocal requests, captured_bytes
             requests += 1
             if requests > 200 or time.monotonic() >= deadline:
-                raise ValueError("Jira report acquisition budget exceeded")
+                raise ObservationError("Jira report acquisition budget exceeded")
             with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
                 process = subprocess.Popen(arguments, stdout=output, stderr=errors)
                 try:
@@ -167,13 +180,13 @@ def acquire(project: str, site: str) -> dict[str, Any]:
                             time.monotonic() >= deadline
                             or output.tell() + errors.tell() > MAX_BYTES
                         ):
-                            raise ValueError("Jira report acquisition budget exceeded")
+                            raise ObservationError("Jira report acquisition budget exceeded")
                         time.sleep(0.02)
                     if process.returncode or output.tell() > MAX_BYTES:
-                        raise ValueError("Jira acquisition failed")
+                        raise ObservationError("Jira acquisition failed")
                     captured_bytes += output.tell() + errors.tell()
                     if captured_bytes > MAX_BYTES:
-                        raise ValueError("Jira report byte budget exceeded")
+                        raise ObservationError("Jira report byte budget exceeded")
                     output.seek(0)
                     return output.read(MAX_BYTES + 1)
                 finally:
@@ -192,11 +205,14 @@ def acquire(project: str, site: str) -> dict[str, Any]:
                 if line.strip():
                     yield json.loads(line)
 
+    try:
+        config = load_state_config()
+    except ConfigError:
+        raise ObservationError("Jira state configuration unavailable or invalid") from None
     client = BoundedJiraClient(discover_skill_path("jira"))
     project_info = client.get_project(project)
     if not str(project_info.get("self", "")).startswith(site + "/rest/"):
-        raise ValueError("Jira credential site differs from selected site")
-    config = load_state_config()
+        raise ObservationError("Jira credential site differs from selected site")
     issues = []
     acquired_bytes = 0
     for issue in client.search(f'project = "{project}"', fields="*all", expand="changelog"):
@@ -205,27 +221,54 @@ def acquire(project: str, site: str) -> dict[str, Any]:
             issue["fields"]["_non_delivery"] = True
         acquired_bytes += len(json.dumps(issue).encode())
         if acquired_bytes > MAX_BYTES or time.monotonic() >= deadline:
-            raise ValueError("Jira report acquisition budget exceeded")
-        history = list(iter_issue_changelog(client, issue["key"], issue.get("changelog")))
+            raise ObservationError("Jira report acquisition budget exceeded")
+        history = list(
+            iter_issue_changelog(
+                client,
+                issue["key"],
+                issue.get("changelog"),
+                kept_fields=frozenset({"status", "resolution"}),
+            )
+        )
         starts = [
             entry.timestamp.isoformat()
             for entry in history
             if entry.field == "status"
             and config.canonical_for(entry.to_value) == config.commitment_state
         ]
-        completed = [
-            entry.timestamp.isoformat()
-            for entry in history
-            if entry.field == "status"
-            and config.canonical_for(entry.to_value) == config.delivery_state
-        ]
+        resolution_events = sorted(
+            (entry for entry in history if entry.field == "resolution"),
+            key=lambda entry: entry.timestamp,
+        )
+        current_resolution = (issue["fields"].get("resolution") or {}).get("name", "")
+        resolution = resolution_events[0].from_value if resolution_events else current_resolution
+        completed = []
+        non_delivery_resolutions = {"won't do", "won't fix", "cancelled", "canceled", "duplicate"}
+        for timestamp, events in groupby(
+            sorted(history, key=lambda entry: entry.timestamp), key=lambda entry: entry.timestamp
+        ):
+            simultaneous = list(events)
+            for entry in simultaneous:
+                if entry.field == "resolution":
+                    resolution = entry.to_value
+            delivered = any(
+                entry.field == "status"
+                and config.canonical_for(entry.to_value) == config.delivery_state
+                for entry in simultaneous
+            )
+            rejected = str(resolution).casefold() in non_delivery_resolutions
+            resolution_known = bool(resolution) or (
+                not resolution_events and not issue["fields"].get("_non_delivery")
+            )
+            if delivered and not rejected and resolution_known:
+                completed.append(timestamp.isoformat())
         if starts:
             issue["fields"]["started_at"] = min(starts)
         if completed:
             issue["fields"]["first_completed_at"] = min(completed)
         issues.append(issue)
         if len(issues) > 10000:
-            raise ValueError("issue budget exceeded")
+            raise ObservationError("issue budget exceeded")
     return {
         "site": site,
         "project": project,
@@ -286,6 +329,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(delivery_report.render_html(report) if args.format == "html" else json.dumps(report))
         return 0
+    except (ObservationError, delivery_report.ReportError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     except (
         ValueError,
         KeyError,

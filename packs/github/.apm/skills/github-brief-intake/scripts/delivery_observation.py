@@ -15,6 +15,10 @@ from typing import Any
 MAX_BYTES = 16 * 1024 * 1024
 
 
+class ObservationError(ValueError):
+    """Safe diagnostic selected by the provider adapter."""
+
+
 def read_json(path: Path) -> dict[str, Any]:
     """Read a bounded regular local configuration or snapshot."""
     from file_safety import read_confined_regular_file
@@ -22,7 +26,7 @@ def read_json(path: Path) -> dict[str, Any]:
     path = path.absolute()
     value = json.loads(read_confined_regular_file(Path(path.anchor), path, max_bytes=MAX_BYTES))
     if not isinstance(value, dict):
-        raise ValueError("report input must be an object")
+        raise ObservationError("report input must be an object")
     return value
 
 
@@ -39,12 +43,12 @@ def normalize(
     if not isinstance(repository, str) or not re.fullmatch(
         r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository
     ):
-        raise ValueError("invalid repository scope")
+        raise ObservationError("invalid repository scope")
     if not isinstance(snapshot.get("issues"), list):
-        raise ValueError("invalid issue collection")
+        raise ObservationError("invalid issue collection")
     scope = {"provider": "github", "repository": repository}
     if provenance and provenance.get("scope") != scope:
-        raise ValueError("provenance scope differs")
+        raise ObservationError("provenance scope differs")
     origins = (provenance or {}).get("items", {})
     fields = fields or {}
     project_items = snapshot.get("project_items", [])
@@ -52,24 +56,24 @@ def normalize(
     rows = []
     for issue in issues:
         if not isinstance(issue, dict):
-            raise ValueError("invalid issue observation")
+            raise ObservationError("invalid issue observation")
         if "pull_request" in issue:
             continue
         number = issue["number"]
         if type(number) is not int or number < 1:
-            raise ValueError("invalid issue number")
+            raise ObservationError("invalid issue number")
         if issue.get("repository_url") not in {None, f"https://api.github.com/repos/{repository}"}:
-            raise ValueError("issue belongs to another repository")
+            raise ObservationError("issue belongs to another repository")
         identity = f"github:{repository}#{number}"
         origin = origins.get(identity, {})
         if origin.get("issue_id") and origin["issue_id"] != issue.get("node_id"):
-            raise ValueError("immutable issue identity differs")
+            raise ObservationError("immutable issue identity differs")
         projected = "<!-- working-view:" in str(issue.get("body", ""))
         disposition = origin.get(
             "disposition", "native" if native_scope and not projected else "unresolved"
         )
         if disposition not in {"native", "at-or-above", "below", "unresolved"}:
-            raise ValueError("invalid projection disposition")
+            raise ObservationError("invalid projection disposition")
         memberships = [
             item
             for item in project_items
@@ -108,11 +112,11 @@ def normalize(
             not isinstance(labels, list)
             or any(not isinstance(label, (str, dict)) for label in labels)
         ):
-            raise ValueError("invalid label evidence")
+            raise ObservationError("invalid label evidence")
         names = {x if isinstance(x, str) else x.get("name") for x in labels or []}
         blocked = issue.get("blocked")
         if blocked is not None and not isinstance(blocked, bool):
-            raise ValueError("invalid blocker evidence")
+            raise ObservationError("invalid blocker evidence")
         kind = (issue.get("type") or {}).get("name", "").casefold()
         story_label = fields.get("story_label")
         item_kind = (
@@ -124,7 +128,7 @@ def normalize(
         if started:
             try:
                 if datetime.fromisoformat(started.replace("Z", "+00:00")).utcoffset() is None:
-                    raise ValueError("date-only start")
+                    raise ObservationError("date-only start")
             except (ValueError, AttributeError):
                 gaps.append("Start date lacks an offset-aware time")
                 started = None
@@ -137,6 +141,7 @@ def normalize(
             if isinstance(issue.get("assignees"), list)
             else None,
             "blocked": blocked,
+            "blocker_ids": issue.get("blocker_ids", []),
             "created_at": issue.get("created_at"),
             "started_at": started,
             "completed_at": issue.get("first_completed_at")
@@ -178,7 +183,7 @@ def acquire(
         nonlocal request_count
         request_count += 1
         if request_count > 200 or time.monotonic() >= deadline:
-            raise ValueError("GitHub report acquisition budget exceeded")
+            raise ObservationError("GitHub report acquisition budget exceeded")
 
     def get(path: str, *, optional: bool = False) -> Any:
         nonlocal total_bytes
@@ -205,14 +210,14 @@ def acquire(
             permission_gap = any(code in detail for code in ("HTTP 403", "HTTP 404", "HTTP 410"))
             if optional and permission_gap:
                 return None
-            raise ValueError("GitHub issue acquisition failed") from None
+            raise ObservationError("GitHub issue acquisition failed") from None
         if result.returncode and optional:
             return None
         if result.returncode:
-            raise ValueError("GitHub issue acquisition failed")
+            raise ObservationError("GitHub issue acquisition failed")
         total_bytes += len(result.stdout.encode())
         if total_bytes > MAX_BYTES:
-            raise ValueError("GitHub report byte budget exceeded")
+            raise ObservationError("GitHub report byte budget exceeded")
         pages = json.loads(result.stdout)
         return [item for page in pages for item in page]
 
@@ -224,7 +229,7 @@ def acquire(
     }
     if project_id:
         if not re.fullmatch(r"PVT_[A-Za-z0-9_]+", project_id):
-            raise ValueError("invalid Project identity")
+            raise ObservationError("invalid Project identity")
         # This operation reads a caller-selected immutable node, never an issue-supplied target.
         query = """query($id:ID!,$cursor:String){
           node(id:$id){... on ProjectV2{
@@ -274,11 +279,11 @@ def acquire(
                 )
                 total_bytes += len(response.stdout.encode())
                 if total_bytes > MAX_BYTES:
-                    raise ValueError("GitHub report byte budget exceeded")
+                    raise ObservationError("GitHub report byte budget exceeded")
                 document = json.loads(response.stdout)
             except subprocess.CalledProcessError as exc:
                 if not any(code in str(exc.stderr or "") for code in ("HTTP 403", "HTTP 404")):
-                    raise ValueError("GitHub Project acquisition failed") from None
+                    raise ObservationError("GitHub Project acquisition failed") from None
                 document = {}
             node = document.get("data", {}).get("node")
             if document.get("errors") and node and node.get("id") == project_id:
@@ -294,16 +299,16 @@ def acquire(
                 result["coverage_gaps"].append("Project field coverage truncated")
             items.extend(page["nodes"])
             if len(items) > 10000:
-                raise ValueError("Project item budget exceeded")
+                raise ObservationError("Project item budget exceeded")
             info = page["pageInfo"]
             if not info["hasNextPage"]:
                 break
             if not info["endCursor"] or info["endCursor"] == cursor:
-                raise ValueError("Project pagination did not advance")
+                raise ObservationError("Project pagination did not advance")
             cursor = info["endCursor"]
         result.update(project_id=project_id, project_items=items)
     if len(result["issues"]) > 10000:
-        raise ValueError("GitHub issue budget exceeded")
+        raise ObservationError("GitHub issue budget exceeded")
     if project_id:
         selected = {
             item.get("content", {}).get("id")
@@ -319,12 +324,17 @@ def acquire(
             continue
         number = issue["number"]
         if type(number) is not int or number < 1:
-            raise ValueError("invalid acquired issue number")
+            raise ObservationError("invalid acquired issue number")
         blockers = get(
             f"repos/{repository}/issues/{number}/dependencies/blocked_by?per_page=100",
             optional=True,
         )
         if blockers is not None:
+            issue["blocker_ids"] = [
+                b["html_url"]
+                for b in blockers
+                if b.get("state") == "open" and isinstance(b.get("html_url"), str)
+            ]
             issue["blocked"] = (
                 True
                 if any(item.get("state") == "open" for item in blockers)
@@ -452,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(delivery_report.render_html(report) if args.format == "html" else json.dumps(report))
         return 0
+    except (ObservationError, delivery_report.ReportError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError):
         print("GitHub delivery report refused", file=sys.stderr)
         return 2

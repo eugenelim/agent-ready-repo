@@ -51,6 +51,7 @@ def fixture(provider: str, n: int, *, open_work: bool = False):
                 "labels": tags,
                 "started_at": START,
                 "blocked": active,
+                "blocker_ids": ["example/payments#900"] if active else [],
                 "closed_at": None if active else END,
                 "reported_waiting": "Awaiting approval" if active else None,
                 "evidence_at": END,

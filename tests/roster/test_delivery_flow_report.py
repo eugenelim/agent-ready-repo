@@ -64,6 +64,17 @@ def test_thresholds(n, percentiles):
 
 
 @pytest.mark.parametrize("path", SCRIPTS)
+def test_distinct_cycle_times_select_the_nearest_rank(path):
+    """The 15th, 22nd and 27th ordered observations determine the three ranks."""
+    items = [
+        dict(row(day), completed_at=f"2026-06-{day + 1:02}T00:00:00Z")
+        for day in range(29, 0, -1)
+    ]
+    cycle = engine(path).build_report(items, **WINDOW)["cycle_days"]
+    assert cycle["percentiles"] == {"p50": 15, "p75": 22, "p90": 27}
+
+
+@pytest.mark.parametrize("path", SCRIPTS)
 def test_filter_and_population(path):
     """Keep the denominator tied to unique eligible work, independent of board membership."""
     report = engine(path)
