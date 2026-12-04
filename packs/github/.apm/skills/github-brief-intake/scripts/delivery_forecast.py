@@ -234,14 +234,12 @@ def build_forecast(report: dict[str, Any], target: dict[str, Any]) -> dict[str, 
         return unavailable(
             "incomplete_history", "Enumerate every matching class member and exclusion."
         )
-    material_gaps = [
-        g
-        for g in gaps
-        if not any(
-            label in g.casefold() for label in ("board status", "project fields unavailable")
-        )
-    ]
-    if material_gaps or missing_duration:
+    sample_gaps = set(gaps)
+    for member_id in comparable:
+        sample_gaps.update(_strings(rows[member_id].get("coverage_gaps", [])))
+    result["coverage_gaps"] = sorted(sample_gaps)
+    display_only = {"board status unavailable", "project fields unavailable"}
+    if missing_duration or any(gap.casefold() not in display_only for gap in sample_gaps):
         return unavailable("incomplete_history", "Resolve membership and timestamp coverage gaps.")
     anchor_key = "active_start_at"
     if request == "remaining_time":
@@ -274,8 +272,6 @@ def build_forecast(report: dict[str, Any], target: dict[str, Any]) -> dict[str, 
             raise ForecastError("start anchor contradicts report")
     if end > anchor:
         raise ForecastError("history follows forecast anchor")
-    if any(rows[i].get("coverage_gaps") for i in comparable):
-        return unavailable("incomplete_history", "Resolve historical row coverage gaps.")
     if any(i == identity for i in comparable):
         raise ForecastError("target cannot supply its own history")
     if len(durations) < 11:

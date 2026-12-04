@@ -354,6 +354,10 @@ def test_forecast_floor_filter_and_support_boundaries(path):
     assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
     report, target = forecast_fixture()
     report["coverage_gaps"] = ["Project fields unavailable"]
+    for member in report["rows"]:
+        member["coverage_gaps"] = list(report["coverage_gaps"])
     assert mod.build_forecast(report, target)["status"] == "available"
+    report["rows"][0]["coverage_gaps"].append("Acceptance history is incomplete")
+    assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
     report["coverage_gaps"] = ["Acceptance history is incomplete"]
     assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
