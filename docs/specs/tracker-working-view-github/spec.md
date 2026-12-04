@@ -134,7 +134,7 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
       onto the pattern's carrier, and every surplus rung is still reachable in
       the rollup.
 - [ ] The nesting maximum and the per-level sub-issue maximum are read from the
-      recorded vendor extract under `notes/`, not from literals in the
+      installed vendor extract linked from `notes/`, not from literals in the
       implementation.
 - [ ] A rung whose children exceed the per-level maximum is refused with the
       limit named.
@@ -169,7 +169,7 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 - [ ] Projection runs only when invoked and leaves no resident process.
 
 - [ ] GIVEN a linked feature issue and an equivalent inline issue, WHEN independent coordinators shape the first eligible worker, THEN both contracts identify the same outcome, schemas, targets, Non-Goals and GIVEN/WHEN/THEN examples.
-- [ ] GIVEN an explicitly selected existing issue, WHEN the repository and immutable issue identity are verified and its mapping is approved, THEN the first confirmed update appends the projected region and preserves the authored body.
+- [ ] GIVEN an explicitly selected existing issue, WHEN the repository and immutable issue identity are verified and its mapping is approved, THEN the first confirmed update appends a versioned projection comment and preserves the authored body byte-for-byte.
 - [ ] GIVEN a verified created or explicitly linked issue, WHEN approved membership is applied to the selected Project, THEN readback records the issue and Project-item identities separately, and a rerun produces exactly one issue and one membership.
 - [ ] GIVEN a verified issue create and an uncertain Project membership write, WHEN the coordinator resumes, THEN it reads back the issue and selected Project item separately, creates no duplicate and reports any unresolved membership.
 - [ ] GIVEN a human edit after preview, WHEN a confirmed update is attempted, THEN it preserves authored content and refuses a stale update. A remote back-reference without an authorized local mapping grants no write.
@@ -182,6 +182,10 @@ none
 ## Scope decision
 
 The [GitHub delivery brief](../../product/briefs/github-intent-working-view.md) owns the sequence. Prove issue identity and Project membership separately, then verify the return edit and resumable coordinator handoff. Jira supplies the earlier design evidence. A GitHub deployment needs no Jira account or Atlassian pack.
+
+## Return edit contract
+
+Issue body edits expose no verified compare-and-swap contract for this workflow. A return edit publishes an attributed, versioned comment and verifies its identity and exact content. A stale preflight refuses. A concurrent body edit after preflight survives because the write adds a comment.
 
 ## Assumptions
 

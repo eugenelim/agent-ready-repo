@@ -40,3 +40,9 @@ A GitHub refresh creates nothing under `~/.agentbundle/tracker-write-back/`. Tha
 The `github-refresh` skill does not create artifacts, choose a repository, or change local requirements, and nothing here rewrites an Issue title, body, or requirement on GitHub. Local fields change only through your decisions in the comparison. A spec that is Implementing, or a brief that is Executing, refuses requirement refresh, and shipped requirements are locked.
 
 Next, [intake GitHub work into the repository](intake-a-github-milestone-as-a-brief.md).
+
+## Publish or link a feature issue
+
+With the GitHub and core packs installed, give the agent a pinned feature intent, the repository and the selected Project. Ask it to preview the existing issue or new issue first. Review the Project membership separately. After a partial write, ask it to verify the issue and Project item before retrying.
+
+To resume delivery, give one coordinator the issue with its described repository pointers or equivalent inline requirements. It shapes the first worker contract and resumes later waves from the brief and accepted evidence. Shaped updates appear as versioned issue comments, preserving the original description.

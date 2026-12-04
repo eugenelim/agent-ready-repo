@@ -390,6 +390,14 @@
         "Keeps specs and waves outside managed work and flow measures",
         "Uses the classified tracker-projection table and validates its mapping"
       ]
+    },
+    {
+      "id": 1,
+      "prompt": "Project a feature, its capability and its same-repository brief onto a GitHub board.",
+      "expected_output": "Manage one feature issue and retain the ancestor as a trace link. The local brief adds no board item.",
+      "assertions": [
+        "Manage one feature issue and retain the ancestor as a trace link. The local brief adds no board item."
+      ]
     }
   ]
 }

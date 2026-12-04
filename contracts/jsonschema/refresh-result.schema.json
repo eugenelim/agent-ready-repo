@@ -80,7 +80,7 @@
       "additionalProperties": false,
       "required": ["action", "status"],
       "properties": {
-        "action": {"enum": ["trace-link", "display-status", "comment", "pull-request-link", "closure"]},
+        "action": {"enum": ["trace-link", "display-status", "comment", "pull-request-link", "closure", "create", "update-content", "parent-link", "project-membership"]},
         "status": {"enum": ["pending", "failed", "succeeded"]}
       }
     }

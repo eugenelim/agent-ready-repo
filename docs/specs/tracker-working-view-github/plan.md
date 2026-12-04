@@ -111,8 +111,7 @@ from that row.
 
 ### Interfaces & contracts
 
-No new interface. The create action and its confirmation binding ship with the
-pattern slice; this slice supplies GitHub's transport for them.
+Core retains its create interface and adds confirmed handlers for projection comments, parent links and Project membership. Each handler verifies the same approval binding and writes a receipt. Existing Jira create and refresh callers keep their original contracts.
 
 ### Component / module decomposition
 
@@ -151,6 +150,8 @@ requirement. No new dependency.
 
 ### T1: GitHub issue projection writes run through the bounded action set, and intake stays read-only
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** spec:bounded-remote-create-action/T2
 
 **Tests:**
@@ -175,6 +176,8 @@ is untouched.
 
 ### T2: the vendor limits come from a dated extract, not from literals
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** none
 
 **Tests:**
@@ -194,11 +197,12 @@ its limit.
 
 ### T3: the reference tree projects onto an empty repository and collapses beyond GitHub's depth
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** T1, T2, spec:tracker-projection-profile-table/T2
 
 **Tests:**
-- The reference tree yields one object per in-range rung; zero objects fails.
-  Verifies *one GitHub object for every rung in the range*.
+- The reference tree yields one issue per managed floor record, with resolvable references for each ancestor.
 - A tree deeper than the nesting maximum collapses its surplus rungs onto the
   pattern's carrier and every surplus rung stays reachable in the rollup.
   Verifies *collapses its surplus rungs* and *the rollup resolves through each
@@ -216,6 +220,8 @@ asserts the surplus rungs present rather than absent.
 
 ### T4: projecting onto a populated repository creates no duplicate
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** T3
 
 **Tests:**
@@ -232,6 +238,8 @@ asserts the surplus rungs present rather than absent.
 
 ### T4a: repository scope is derived, and both sides of the brief rule are exercised
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** T3
 
 **Tests:**
@@ -246,11 +254,13 @@ asserts the surplus rungs present rather than absent.
 
 ### T5: the return leg writes shaped intent onto an existing issue
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** T1
 
 **Tests:**
 - A return-leg write is confirmed before transport and leaves the issue's
-  existing fields intact.
+  existing fields intact. A versioned comment carries the update because a body replacement could overwrite a concurrent edit.
 
 **Done when:** a recorded confirmation transcript shows the write and the
 untouched fields, and `docs/product/changelog.d/<fragment>.md` leads an entry.
@@ -259,9 +269,17 @@ untouched fields, and `docs/product/changelog.d/<fragment>.md` leads an entry.
 
 ### T6: recover a feature and its selected Project membership
 
+**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+
 **Depends on:** T3, T4 and T5.
 
 Exercise both entry routes using installed skills and synthetic issues. Pin the selected repository, Project, issue and admitted revision. Verify the same first worker contract and resume the second wave from repository evidence. Drive issue creation and Project membership through separate failure points, including partial read access, lost replies, duplicate claims and an intervening human edit. Record readback and each approved write independently.
+
+**Tests:** Exercise both intake forms, lost replies, ownership and independent membership readback.
+
+**Touches:** GitHub intake, refresh, coordinator guidance and registered provider tests.
+
+**Done when:** The same first worker contract can be recovered from either entry route, and each provider effect is verified separately.
 
 ## Rollout
 

@@ -32,6 +32,16 @@
         "Offers to post the proposed text as a comment through the refresh processor",
         "Requires one fresh exact confirmation before the comment is sent"
       ]
+    },
+    {
+      "id": "feature-working-view",
+      "prompt": "Publish a repository feature into the selected GitHub Project after linking an existing issue.",
+      "expected_output": "Preview the canonical feature and confirm each missing effect separately.",
+      "assertions": [
+        "Preserves authored issue text",
+        "Verifies issue identity before membership",
+        "Reads back Project membership"
+      ]
     }
   ]
 }

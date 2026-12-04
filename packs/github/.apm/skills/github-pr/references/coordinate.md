@@ -13,6 +13,12 @@ cleanup authority. Load [stacks](stacks.md) for stack decisions.
 4. Reconcile evidence and release the next item
 5. Finish or hand off
 
+## Resume a feature from its issue
+
+Use the selected GitHub issue handoff from `github-brief-intake`. For a shaped feature, resolve the repository-owned brief and call the installed core work-loop’s `brief-runner.py next BRIEF_SLUG --root ROOT`. A blocked or gated result stays parked. Resume a recorded slice in its acknowledged worktree. For a newly eligible slice, resolve its pinned spec and plan, then run the issue handoff again with `--worker-spec docs/specs/SLICE/spec.md`. The worker contract includes Outcome, Inputs, Outputs, Targets, Non-Goals and GIVEN/WHEN/THEN Acceptance Criteria.
+
+Recheck the owner and prerequisite evidence below before dispatch. Keep independent workers eligible. A PR merge, session exit or Project status alone cannot close the feature. A read-only handoff with no host grant can be relayed without changing GitHub.
+
 ## 1. Discover the project and capabilities
 
 Start with the user-approved project and PR selection. Pin each repository to

@@ -1216,3 +1216,38 @@ def test_create_unknown_effect_retains_reservation(refresh, tmp_path):
     with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
         dispatch(second, second.confirmed_at)
     assert calls == ["PROJ"]
+
+
+@pytest.mark.parametrize("action", ["parent-link", "project-membership", "update-content"])
+def test_projection_dispatch_is_bound_to_exact_action(refresh, tmp_path, action):
+    """Each projection effect has its own capability, grant and durable receipt."""
+    store = _receipt_store(refresh, tmp_path)
+    observed = []
+
+    async def handler(target, payload, receipt):
+        observed.append((target, payload, receipt.action))
+        return "verified"
+
+    registry = refresh.RefreshProcessorRegistry()
+    registry.register(refresh.ProcessorRegistration(
+        "fixture", "jira-default", "1.0", frozenset({action}),
+        projection_handlers={action: handler},
+    ))
+    payload = {"issue": "I_fixture", "value": "selected"}
+    grant = _confirmation(refresh, action=action, target="fixture", payload=payload)
+    with pytest.raises(refresh.RefreshRefusal, match="unsupported_capability"):
+        refresh.preview_remote_create(registry, grant.binding, payload)
+    with pytest.raises(refresh.RefreshRefusal, match="unsupported_capability"):
+        refresh.consume_remote_confirmation(
+            confirmation=grant, expected_binding=grant.binding, policy=_policy(refresh),
+            receipt_store=store, used_confirmation_ids=set(), now=grant.confirmed_at,
+        )
+
+    def dispatch():
+        return asyncio.run(refresh.dispatch_remote_action(
+            registry, grant.binding, payload, grant, _policy(refresh), store, grant.confirmed_at,
+        ))
+    assert dispatch() == "verified"
+    with pytest.raises(refresh.RefreshRefusal, match="confirmation_reused"):
+        dispatch()
+    assert observed == [("fixture", payload, action)]
