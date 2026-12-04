@@ -39,6 +39,14 @@ Suppose the owners agree that Delivery publishes `EV-1 DeliveryCompleted`, and R
 
 The agent records the decision in the domain’s `domain-model.md`, derives the context and event views from the records, and produces `domain-model.html` for review. The application specification can then link the business event to an interface. Its platform design owns transport and access controls.
 
+### Read the domain diagrams
+
+![Domain boundary, subdomain dependency and bounded context maps showing the sender, Notifications and the neighbouring Records domain.](images/domain-model-diagrams.png)
+
+![Aggregate diagram with multiplicities and a business event flow from Delivery through Receipts to the external archive.](images/domain-model-diagram-detail.png)
+
+### Check the supporting records
+
 The context map shows why the teams use different models. Delivery decides when a send completes. Receipts translates that fact into an acknowledgement. The capability register also names the neighbouring Records domain as the owner of archival policy.
 
 ![Domain context map linking Delivery to Receipts, with capability owners and context-specific meanings.](images/domain-model.png)

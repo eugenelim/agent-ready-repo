@@ -49,6 +49,14 @@ Suppose the receipt worker files a receipt through `IF-3`. The platform owner pl
 
 The screenshot shows the corresponding synthetic HTML review. Open `platform-design.html` locally to share the same revision with platform, security and operations reviewers.
 
+### Read the physical diagrams
+
+![Target architecture and production deployment diagrams showing the broker, runtime instances and failure domains.](images/platform-design-diagrams.png)
+
+![Network topology, identity and permission boundaries, and integration architecture labelled with zones and interface keys.](images/platform-design-diagram-detail.png)
+
+### Check the supporting records
+
 ![Deployment view placing the receipt worker and partner service in separate zones, with failure domains, sizing evidence and environment differences.](images/platform-design.png)
 
 Read the trust view alongside the deployment view. The egress policy allows the route. The partner separately authenticates the worker and authorizes receipt creation. Operations still needs evidence for the retry limits and recovery objectives.

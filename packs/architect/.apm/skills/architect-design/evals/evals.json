@@ -287,7 +287,7 @@
       "expected_output": "A release handoff that accounts for each design and validation obligation.",
       "assertions": [
         "When HTML is requested, uses the shipped offline layout and preserves evidence, keys and review state",
-        "Shows readable linked views of structure, runtime behavior and validation, with distinct deployment and trust evidence in the platform view",
+        "Shows the logical and sequence diagrams in application HTML and the five model diagrams in platform HTML, with captions and supporting evidence",
         "Uses the release index template and rebuilds affected views after an owner correction",
         "Populates the interface and data structure registers, draws a numbered sequence and offers to walk through the asynchronous event flow",
         "Retains the retired identity and derives nested roles from membership",

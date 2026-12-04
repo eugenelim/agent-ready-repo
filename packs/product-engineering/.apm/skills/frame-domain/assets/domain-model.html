@@ -44,6 +44,23 @@
         .edge span { transform: rotate(90deg); }
         main { margin: 0; }
       }
+
+      .model { margin: 1rem 0 1.5rem; break-inside: avoid; }
+      .drawing { overflow-x: auto; border: 1px solid #d5dfe9; border-radius: .4rem; background: #fbfcfe; }
+      .drawing svg { display: block; width: 100%; min-width: 38rem; height: auto; }
+      .drawing text { font-family: Inter, system-ui, sans-serif; fill: #23394f; font-size: 14px; }
+      .drawing .name { font-size: 16px; font-weight: 650; }
+      .drawing .group-label { font-weight: 650; }
+      .drawing .key, .drawing .edge-label { font-size: 13px; }
+      .drawing .edge-label { paint-order: stroke; stroke: #fbfcfe; stroke-width: 4px; stroke-linejoin: round; }
+      .drawing .boundary { fill: none; stroke: #8495a9; stroke-dasharray: 6 4; }
+      .drawing .service { fill: #eef4ff; stroke: #5c80ac; }
+      .drawing .data { fill: #eaf6f2; stroke: #578c80; }
+      .drawing .external { fill: #f1f1f5; stroke: #88859a; }
+      .drawing .exception { fill: #fff6df; stroke: #aa892f; }
+      .drawing .wire { fill: none; stroke: #3a5875; stroke-width: 1.8px; }
+      .drawing .message, .drawing .response { stroke-dasharray: 7 4; }
+      .drawing .life { stroke: #8495a9; stroke-dasharray: 3 4; }
     </style>
   </head>
   <body>
@@ -58,6 +75,7 @@
         <a href="#contexts">Boundaries and language</a>
         <a href="#aggregates">Aggregates and invariants</a>
         <a href="#events">Business events and coverage</a>
+        <a href="#model-diagrams">Model diagrams</a>
       </nav>
       <section class="detail" id="contexts">
         <h2>Boundaries and language</h2>
@@ -272,6 +290,141 @@
             </tbody>
           </table>
         </div>
+      </section>
+      <section id="model-diagrams">
+        <h2>Model diagrams</h2>
+        <figure class="model">
+          <h3>Domain context</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="domain-context-title domain-context-desc">
+              <title id="domain-context-title">Domain context</title>
+              <desc id="domain-context-desc">A sender requests a notification. Notifications owns dispatch and receipt identity. Records, a neighbouring domain, owns archival policy.</desc>
+              <defs><marker id="domain-context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="248" y="12" width="382" height="134" rx="5" class="boundary"/>
+              <text x="260" y="32" class="group-label" text-anchor="start">Notifications domain</text>
+              <rect x="12" y="67" width="136" height="48" rx="5" class="external"/>
+              <text x="80.0" y="86" class="name" text-anchor="middle">Sender</text>
+              <text x="80.0" y="104" class="key" text-anchor="middle">Actor</text>
+              <rect x="287" y="65" width="296" height="48" rx="5" class="service"/>
+              <text x="435.0" y="84" class="name" text-anchor="middle">Dispatch and acknowledgement</text>
+              <text x="435.0" y="102" class="key" text-anchor="middle">SD-1 · Dispatch / SD-2 · Evidence</text>
+              <rect x="749" y="67" width="137" height="48" rx="5" class="external"/>
+              <text x="817.5" y="86" class="name" text-anchor="middle">Records</text>
+              <text x="817.5" y="104" class="key" text-anchor="middle">Neighbour</text>
+              <path d="M 148 91 L 286 91" class="wire call" marker-end="url(#domain-context-arrow)"/>
+              <text x="217.0" y="82.0" class="edge-label" text-anchor="middle">send request</text>
+              <path d="M 584 91 L 747 91" class="wire call" marker-end="url(#domain-context-arrow)"/>
+              <text x="665.5" y="82.0" class="edge-label" text-anchor="middle">archive copy</text>
+            </svg>
+          </div>
+          <figcaption>A sender requests a notification. Notifications owns dispatch and receipt identity. Records, a neighbouring domain, owns archival policy.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Subdomain map</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="subdomains-title subdomains-desc">
+              <title id="subdomains-title">Subdomain map</title>
+              <desc id="subdomains-desc">Evidence depends on a completion fact from Dispatch. The arrow points to the capability that Evidence needs.</desc>
+              <defs><marker id="subdomains-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="16" y="8" width="868" height="136" rx="5" class="boundary"/>
+              <text x="28" y="28" class="group-label" text-anchor="start">Notifications · business capabilities</text>
+              <rect x="46" y="62" width="250" height="48" rx="5" class="data"/>
+              <text x="171.0" y="81" class="name" text-anchor="middle">Evidence · supporting</text>
+              <text x="171.0" y="99" class="key" text-anchor="middle">SD-2 · acknowledge completion</text>
+              <rect x="580" y="62" width="260" height="48" rx="5" class="service"/>
+              <text x="710.0" y="81" class="name" text-anchor="middle">Dispatch · core</text>
+              <text x="710.0" y="99" class="key" text-anchor="middle">SD-1 · complete a send</text>
+              <path d="M 297 86 L 578 86" class="wire call" marker-end="url(#subdomains-arrow)"/>
+              <text x="437.5" y="77.0" class="edge-label" text-anchor="middle">depends on completion</text>
+            </svg>
+          </div>
+          <figcaption>Evidence depends on a completion fact from Dispatch. The arrow points to the capability that Evidence needs.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Bounded context map</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="contexts-title contexts-desc">
+              <title id="contexts-title">Bounded context map</title>
+              <desc id="contexts-desc">Delivery is upstream. Receipts translates the upstream completion into its own model. Each boundary has a distinct system owner.</desc>
+              <defs><marker id="contexts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="14" y="12" width="270" height="134" rx="5" class="boundary"/>
+              <text x="26" y="32" class="group-label" text-anchor="start">SD-1 · Dispatch</text>
+              <rect x="610" y="12" width="276" height="134" rx="5" class="boundary"/>
+              <text x="622" y="32" class="group-label" text-anchor="start">SD-2 · Evidence</text>
+              <rect x="38" y="65" width="223" height="48" rx="5" class="service"/>
+              <text x="149.5" y="84" class="name" text-anchor="middle">BC-1 · Delivery</text>
+              <text x="149.5" y="102" class="key" text-anchor="middle">Delivery team</text>
+              <rect x="635" y="65" width="226" height="48" rx="5" class="data"/>
+              <text x="748.0" y="84" class="name" text-anchor="middle">BC-2 · Receipts</text>
+              <text x="748.0" y="102" class="key" text-anchor="middle">Receipts team</text>
+              <path d="M 262 89 L 633 89" class="wire call" marker-end="url(#contexts-arrow)"/>
+              <text x="447.5" y="80.0" class="edge-label" text-anchor="middle">CR-1 · upstream → downstream</text>
+            </svg>
+          </div>
+          <figcaption>Delivery is upstream. Receipts translates the upstream completion into its own model. Each boundary has a distinct system owner.</figcaption>
+        </figure>
+      </section>
+      <section id="model-detail">
+        <h2>Detailed model diagrams</h2>
+        <figure class="model">
+          <h3>Logical domain model</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 224" role="img" aria-labelledby="aggregates-er-title aggregates-er-desc">
+              <title id="aggregates-er-title">Logical domain model</title>
+              <desc id="aggregates-er-desc">One completed send may have zero or one receipt. Each receipt references exactly one send by send_id. The link crosses aggregate and context boundaries.</desc>
+              <defs><marker id="aggregates-er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="16" y="12" width="318" height="196" rx="5" class="boundary"/>
+              <text x="28" y="32" class="group-label" text-anchor="start">BC-1 · Delivery</text>
+              <rect x="36" y="52" width="278" height="130" rx="5" class="service"/>
+              <text x="175" y="76" class="key" text-anchor="middle">«aggregate root»</text>
+              <text x="175" y="101" class="name" text-anchor="middle">ENT-1 · Send</text>
+              <path d="M 36 112 L 314 112" class="wire assoc"/>
+              <text x="175" y="139" class="label" text-anchor="middle">send_id · identity</text>
+              <text x="175" y="162" class="key" text-anchor="middle">state · open / completed</text>
+              <rect x="565" y="12" width="318" height="196" rx="5" class="boundary"/>
+              <text x="577" y="32" class="group-label" text-anchor="start">BC-2 · Receipts</text>
+              <rect x="585" y="52" width="278" height="130" rx="5" class="data"/>
+              <text x="724" y="76" class="key" text-anchor="middle">«aggregate root»</text>
+              <text x="724" y="101" class="name" text-anchor="middle">ENT-2 · Receipt</text>
+              <path d="M 585 112 L 863 112" class="wire assoc"/>
+              <text x="724" y="139" class="label" text-anchor="middle">receipt_id · identity</text>
+              <text x="724" y="162" class="key" text-anchor="middle">send_id · external reference</text>
+              <path d="M 314 114 L 585 114" class="wire assoc"/>
+              <text x="449.5" y="105.0" class="edge-label" text-anchor="middle">references by send_id</text>
+              <text x="338" y="139" class="name" text-anchor="middle">1</text>
+              <text x="548" y="139" class="name" text-anchor="middle">0..1</text>
+            </svg>
+          </div>
+          <figcaption>One completed send may have zero or one receipt. Each receipt references exactly one send by send_id. The link crosses aggregate and context boundaries.</figcaption>
+        </figure>
+        <figure class="model">
+          <h3>Domain event flow</h3>
+          <div class="drawing">
+            <svg viewBox="0 0 900 168" role="img" aria-labelledby="event-context-title event-context-desc">
+              <title id="event-context-title">Domain event flow</title>
+              <desc id="event-context-desc">Delivery publishes EV-1. Receipts consumes it and guards receipt uniqueness. The later archival call crosses into Records and is a synchronous request.</desc>
+              <defs><marker id="event-context-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
+              <rect x="10" y="10" width="586" height="138" rx="5" class="boundary"/>
+              <text x="22" y="30" class="group-label" text-anchor="start">Notifications</text>
+              <rect x="664" y="10" width="224" height="138" rx="5" class="boundary"/>
+              <text x="676" y="30" class="group-label" text-anchor="start">Neighbouring domain</text>
+              <rect x="26" y="69" width="170" height="48" rx="5" class="service"/>
+              <text x="111.0" y="88" class="name" text-anchor="middle">Delivery</text>
+              <text x="111.0" y="106" class="key" text-anchor="middle">BC-1</text>
+              <rect x="375" y="69" width="199" height="48" rx="5" class="data"/>
+              <text x="474.5" y="88" class="name" text-anchor="middle">Receipts</text>
+              <text x="474.5" y="106" class="key" text-anchor="middle">BC-2 · BR-1</text>
+              <rect x="683" y="69" width="183" height="48" rx="5" class="external"/>
+              <text x="774.5" y="88" class="name" text-anchor="middle">Records</text>
+              <text x="774.5" y="106" class="key" text-anchor="middle">External owner</text>
+              <path d="M 197 93 L 373 93" class="wire message" marker-end="url(#event-context-arrow)"/>
+              <text x="285.0" y="84.0" class="edge-label" text-anchor="middle">EV-1 · completed</text>
+              <path d="M 575 93 L 681 93" class="wire call" marker-end="url(#event-context-arrow)"/>
+              <text x="628.0" y="84.0" class="edge-label" text-anchor="middle">IF-3 · file</text>
+            </svg>
+          </div>
+          <figcaption>Delivery publishes EV-1. Receipts consumes it and guards receipt uniqueness. The later archival call crosses into Records and is a synchronous request.</figcaption>
+        </figure>
       </section>
     </main>
   </body>
