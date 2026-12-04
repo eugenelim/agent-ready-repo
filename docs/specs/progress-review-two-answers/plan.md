@@ -32,226 +32,234 @@
 > because a per-task resolution that nobody wrote is not grounding; what it stops
 > being is a claim a reviewer holds the plan to.
 
-<!-- Existing plans without this field remain valid. Treat its absence as a
-named assurance gap during structural review, not a universal lint failure. -->
-
-<!-- **Durable-plan fill.** This template is the implementation and verification
-strategy for a durable delivery slice. Fill Approach, Constraints, Risks,
-Design, Tasks, and Changelog to the depth the durable work requires. Its sibling
-
 ## Approach
 
-The review is a composition, not an integration. It reads repository artifacts
-— the intent tree at the adopter's configured `output_dir` — and takes a
-forecast as supplied input rather than fetching one. That is what keeps it free
-of any provider pack: the delivery-system skills are user scope and run in
-whatever directory the user is in, so a review that called them would have to
-resolve and confine a repository path on four providers.
+The review reads local repository intent declarations and an explicit review
+input. The input carries the delivery result and any outcome observations the
+caller supplies. This permits a useful absence label without interpreting
+free-form prose inside the declaration.
 
-The outcome half always works, because it reads an artifact that is always
-there. The delivery half degrades to a stated absence. Both degradations are
-rendered rather than silent, which is the same compose-if-present pattern
-`intent` (frame mode) already ships.
-
-The riskiest part is the unchecked case, and it is risky because it is
-tempting to drop. An intent whose outcome has no reading contributes nothing to
-a review that is trying to look complete — and dropping it reproduces exactly
-the selection effect the parent measured, where the claims least likely to be
-checked are the ones that most need checking. So the unchecked case is a
-criterion with its own test rather than a rendering nicety.
+Reuse the configured intent lookup from the intent skill and the confined file
+helpers used by installed pack scripts. Keep the command in product-engineering.
+The Jira and GitHub packs independently produce the same forecast-result shape
+owned by the [forecast slice](../delivery-forecast-with-uncertainty/spec.md).
+Neither provider is required to render a review.
 
 ## Constraints
 
-- **ADR-0127 D4** bounds what may be counted: below the floor a trace is
-  readable and must not enter a statistic.
-- **CAP-0004's guardrail** forbids a daemon, control plane, database or
-  scheduler.
-- **No provider dependency.** Delivery-system packs install at user scope;
-  this skill neither calls one nor declares one.
-- The intent's `## Outcome` section is the `intent` frame template's, and this
-  slice reads it without changing it. There is no new field and no lint.
-- The forecast's shape belongs to `delivery-forecast-with-uncertainty`.
+- ADR-0127 D4 owns the managed-unit floor for the supplied delivery statistic.
+- CAP-0004 permits on-demand execution with local files.
+- The intent model owns the declared `## Outcome` section.
+- The forecast slice owns forecast arithmetic and refusal reasons.
+- This slice owns validation and display of explicit supplied observations.
+- The JSON input contract is versioned and fixtures use synthetic identities.
 
 ## Construction tests
 
-- A verbatim check comparing rendered outcome text against the source intent's
-  `## Outcome`.
-- A scope-completeness fixture: removing any single in-scope intent from the
-  rendered review fails the check.
-- A no-forecast fixture asserting the delivery answer renders as unavailable
-  and the outcome answer still renders.
-- A separation check over rendered output asserting the two answers occupy
-  distinct parts.
-- Path-resolution fixtures: configured relative, configured absolute, unset.
+Synthetic cases cover three scoped intents, a valid observation, absent
+observations, absent or malformed declarations, a successful forecast, a refusal,
+a mismatched subject and an absent forecast. Assert exact scope membership and
+verbatim declaration text. Invalid observations must fail before a successful
+review is written.
 
 ## Durable-output map
 
 | Output | Task | Evidence |
 | --- | --- | --- |
-| Intent tree resolution | T1 | path fixtures green |
-| Closed scope and verbatim outcome rendering | T2 | removal fixture fails for every member |
-| Delivery answer and its degradation | T3 | no-forecast fixture green |
-| Separation contract | T4 | separation check green |
-| `product-engineering` changelog entry and the user-facing promise | T4 | one entry; the separations drafted |
+| Configured scope and input resolution | T1 | bounded-file and path cases |
+| Declared and supplied outcome text | T2 | complete, absent and invalid evidence cases |
+| Forecast, fixed date, scope and risks | T3 | matching, refused, missing and mismatch cases |
+| Installed review and public guide | T4 | independent install, HTML screenshot and guide validation |
 
 ## Design (LLD)
 
 ### Design decisions
 
-- **The forecast is an input, not a fetch.** A fetched forecast would couple
-  this skill to four user-scope provider packs and give it a repository path to
-  resolve on each. Taking it as input keeps the review composable in a
-  conversation where a provider skill has just answered.
-- **Nothing is graded.** A score over a recorded reading would manufacture the
-  benefit overstatement the parent's evidence measures, so the review renders
-  the reading and stops.
-- **Nothing is detected inside `## Outcome`.** That section's contract belongs
-  to `intent` (frame mode), which defines declarations and no reading representation,
-  and the accepted cut carries no slice that adds one. The review reproduces
-  the section and adds nothing, so it never has to decide what a reading is.
-- **Scope is closed and every member renders.** Asserting that *an* intent with
-  nothing recorded appears passes while another is silently dropped. The
-  parent's evidence is that the missing reviews are non-randomly the important
-  ones, so completeness is the criterion, not visibility of one example.
+A declaration and a supplied observation have separate owners. The review
+reproduces the complete declaration. It validates an optional observation's
+structure and displays it with its source and time. The presence of a record
+does not produce a success score.
+
+The scope is an explicit list of intent slugs. Every listed slug renders.
+Failure to read an intent is a visible per-member condition. Invalid review
+input fails the invocation, which prevents an ambiguous partial record from
+looking complete.
 
 ### Data & schema
 
-Input is the intent tree at the resolved `output_dir`, plus an optional
-forecast. Output is a rendered review with two named parts.
+The review input is a JSON object with these fields.
+
+| Field | Contract |
+| --- | --- |
+| `version` | Integer `1` |
+| `intent_slugs` | Required nonempty unique string array, the closed intent scope |
+| `delivery_scope` | Required object with provider selection in `scope` and stable `target_id`, matched by exact equality |
+| `forecast` | Optional forecast-result object defined by the sibling slice, whose `scope` and `target_id` both match `delivery_scope` |
+| `fixed_business_date` | Optional ISO-8601 calendar date, displayed under its own label |
+| `risks` | Optional array of nonempty supplied text |
+| `observations` | Optional object keyed by a subset of `intent_slugs` |
+
+Each observation is an object with six required nonempty string fields,
+`measure`, `baseline`, `observed_value`, `source`, `observed_at` and
+`owner`. The timestamp includes an offset and is at or before generation.
+Baseline and observed values remain text, so units and qualitative evidence can
+be preserved. Duplicate JSON keys are rejected at parse time. Unknown fields
+and versions are rejected rather than silently losing evidence.
+
+An absent `observations` object is equivalent to an empty object.
+Each scope member without a record renders "No outcome observation supplied".
+The declaration text never controls that branch.
 
 ### Interfaces & contracts
 
-No new interface. The forecast is passed in the shape
-`delivery-forecast-with-uncertainty` renders.
+The installed review script accepts a repository root, a local review-input
+file and `--format json|html`. Its skill documents the concrete invocation
+chosen during implementation. Resolve the product directory using the intent
+skill's configured layout semantics. Absent configuration produces a diagnostic
+with the missing configuration name and no successful empty review.
+
+The forecast object is consumed using the sibling's result version and field
+contract. Retain forecast evidence times. A supplied fixed business date must agree with any date in the forecast. A disagreement is a controlled input error. A rejected or unavailable forecast
+produces a delivery-unavailable reason while the intent scope remains visible.
+A malformed top-level review input is an invocation failure.
 
 ### Component / module decomposition
 
-Everything lands in `packs/product-engineering/`.
+Place the skill, its script, review-input example and renderer in
+`packs/product-engineering/`. Choose final script names during implementation
+after the bounded reuse search. Use its existing install mechanisms and the
+blessed confined file helper. JSON and HTML share one validated review model.
 
 ### State & control flow
 
-The review is computed on invocation and holds no state between runs.
+1. Validate the input root, bounded JSON, version and unique intent scope.
+2. Validate observation membership, required fields and evidence times.
+3. Resolve declarations and retain missing or malformed member conditions.
+4. Validate the supplied forecast subject and retain its result or refusal.
+5. Render scope, generation time, the delivery answer and every outcome member.
 
-### Behavior & rules
-
-An intent with no `## Outcome` section is reported as malformed rather than
-skipped — malformed is still in scope and still renders. The section is
-reproduced as written; the review makes no claim about what it contains.
-Neither answer is derived from the other.
+The command writes only the explicitly requested local output. It leaves no
+persistent process or tracker change.
 
 ### Failure, edge cases & resilience
 
-An unresolvable `output_dir` produces a stated failure, not an empty review,
-because an empty review reads as "nothing to report". A forecast supplied in an
-unrecognised shape is reported as unavailable rather than rendered partially.
+A malformed or missing declared outcome appears under its scoped identity.
+A missing forecast yields "Delivery forecast unavailable". A supplied refusal
+retains the reason. A forecast subject mismatch is a rejected delivery input
+with a visible reason. The review does not fill unavailable forecast fields
+from story counts or other scopes.
+
+The script never follows a source URL. All input text is escaped in HTML.
+Confine reads to their declared roots and reject linked, oversized or changing
+files through the repository's blessed helper. A safe diagnostic names the
+failed input class without echoing whole source records.
 
 ### Quality attributes (NFRs)
 
-The separation criteria carry the pass/fail bar: two distinct parts, neither
-presenting the other's answer.
+Every selected intent is recoverable from the report. A reader can identify a
+business deadline, forecast uncertainty and an absent outcome observation
+without reading implementation details. Large declarations retain their text
+and wrap within the viewport.
 
 ### Dependencies & integration
 
-No new dependency, and explicitly no provider pack.
+The product-engineering pack needs no provider pack. Forecast acquisition runs
+independently in the provider chosen by an organization. The review accepts its
+local result. Install-time helper packaging follows existing pack conventions.
 
 ## Tasks
 
-### T1: the intent tree resolves through the adopter's configured output_dir
+### T1: resolve and validate the supplied scope
 
 **Depends on:** none
 
-**Tests:**
-- Configured relative, configured absolute, and unset each resolve or fail as
-  `intent` (frame mode) specifies. Verifies *resolves through the configured
-  `[product] output_dir`*.
-- An unresolvable tree produces a stated failure, not an empty review.
-  Verifies *says so rather than rendering an empty review*.
+**Verification mode:** TDD
 
-**Approach:**
-- Reuses `intent` (frame mode)'s resolution semantics — anchored to the layout file's
-  own location, `..` rejected after anchoring — rather than reimplementing
-  them, so the two skills cannot disagree about where intents live.
+**Tests:** Configured relative and absolute product paths, absent configuration,
+unique scope, duplicate JSON keys, unsupported version, missing and linked input,
+hardlinks and byte limits. All cases use temporary synthetic roots.
 
-**Done when:** all three path fixtures behave as specified and the
-unresolvable case states its failure.
+**Approach:** Reuse configured intent lookup semantics and confined reads after
+one bounded search of the owning pack.
 
-**Touches:** packs/product-engineering/.apm/skills/**
+**Done when:** valid scope resolves and invalid review inputs fail with a
+controlled diagnostic before output.
 
-### T2: the scope is closed and every intent in it renders verbatim
+**Touches:** `packs/product-engineering/.apm/skills/`, owning pack tests.
+
+### T2: show declarations, supplied observations and their absence
 
 **Depends on:** T1
 
-**Tests:**
-- The review states its scope as a closed, enumerable set. Verifies *states its
-  scope as a closed, enumerable set*.
-- Removing any single in-scope intent from the rendered review fails. Verifies
-  *every intent in that scope appears; omitting any one fails*.
-- Each section is reproduced verbatim and labelled as declared. Verifies *whole
-  `## Outcome` section is reproduced verbatim*.
-- A section carrying nothing beyond its declarations renders them above an
-  explicit statement that nothing further is recorded. Verifies *renders those
-  measures above an explicit statement*.
-- No checked/unchecked label, score, grade or judgement appears. Verifies *the
-  review classifies no intent as checked or unchecked* and *renders no score,
-  grade or judgement*.
+**Verification mode:** TDD
 
-**Approach:**
-- Completeness is asserted by removal, not by presence of one example. An
-  omitted intent produces no error anywhere, so a presence assertion passes
-  while the set silently shrinks.
+**Tests:** Three-member scope with complete, absent and malformed declarations,
+one complete observation and two absent records. Delete each expected member
+in turn to prove the completeness assertion. Check exact declared text,
+HTML escaping and absent-record behavior even when declaration prose mentions
+a measurement. Reject incomplete records, out-of-scope slugs, invalid and
+future timestamps.
 
-**Done when:** the removal fixture fails for every member of the scope.
+**Approach:** Build one validated review model and render the full declaration
+alongside an explicitly supplied record or its absence label.
 
-**Touches:** packs/product-engineering/.apm/skills/**
+**Done when:** every member renders exactly once and all six observation
+fields survive a JSON and HTML round trip.
 
-### T3: the delivery answer degrades to a stated absence
+**Touches:** `packs/product-engineering/.apm/skills/`, owning pack tests.
+
+### T3: compose delivery scope, forecast or refusal, risks and fixed date
 
 **Depends on:** T1
 
-**Tests:**
-- With no forecast supplied, the delivery answer renders as unavailable and
-  the outcome answer still renders. Verifies *states the delivery answer is
-  unavailable and still renders the outcome answer*.
-- No rendered review presents a forecast as a committed date.
+**Verification mode:** TDD
 
-**Done when:** the no-forecast fixture renders both parts, one of them as an
-explicit absence.
+**Tests:** Equivalent synthetic Jira and GitHub forecast envelopes, refusal,
+missing forecast, subject mismatch, fixed date and missing risks. Assert sample
+membership, method, acquisition time and endpoint labels survive. Verify
+completion and AI tags never populate outcome observations.
 
-**Touches:** packs/product-engineering/.apm/skills/**
+**Approach:** Consume the sibling forecast result contract without provider
+imports or source acquisition. Show separate business-date and forecast labels.
 
-### T4: the two answers cannot be read as each other
+**Done when:** a matching result retains its evidence, unavailable delivery
+retains its reason, and each scoped outcome remains visible.
+
+**Touches:** `packs/product-engineering/.apm/skills/`, owning pack tests.
+
+### T4: verify installed output and document the review
 
 **Depends on:** T2, T3
 
-**Tests:**
-- The two answers occupy distinct parts of the rendered review. Verifies *the
-  two answers occupy distinct parts*.
-- No rendered review presents delivery completion as outcome movement.
-- The skill calls no delivery-system skill and the pack declares no provider
-  dependency.
-- A review leaves no resident process.
+**Verification mode:** goal-based and visual
 
-**Done when:** the separation check is green, the pack manifest names no
-provider dependency, `packs/product-engineering/CHANGELOG.md` leads an entry,
-and the two separations are drafted on the user-facing surface.
+**Tests:** Independently install product-engineering, run its documented command
+with a synthetic observed-and-absent example and a refusal example. Inspect
+JSON and full HTML, including narrow and desktop widths. Validate guide links.
 
-**Touches:** packs/product-engineering/**, packs/product-engineering/CHANGELOG.md
+**Done when:** the command works without provider packs, the guide contains
+the complete invocation and input example, a real HTML screenshot shows both
+answers and the absence label, and the pack's release metadata and changelog
+fragment pass owning gates.
+
+**Touches:** `packs/product-engineering/`, established product-engineering
+guide, `docs/product/changelog.d/`, architecture documentation.
 
 ## Rollout
 
-T2 and T3 are independent once T1 lands. T4 gates, because the separations are
-what distinguish this review from a page with two numbers on it.
+T2 and T3 can execute after T1. T4 proves the whole installed journey. The
+implementation uses synthetic inputs and requires no human evidence collection
+to pass its construction gates.
 
 ## Risks
 
-- **An intent is silently dropped from the reviewed set.** Mitigated by the
-  removal fixture, which fails for every member rather than checking that one
-  example is present.
-- **The two answers drift toward one number.** Mitigated by the separation
-  check running over rendered output, where the collapse would actually occur.
-- **A future change makes the review fetch a forecast.** The no-provider-
-  dependency assertion is the detector.
+Supplied observations can contain weak or inaccurate evidence. Showing the
+source, time and owner enables review, while assessment remains with the
+organization. Forecast/result versions can drift, so both slices share explicit
+contract fixtures and reject unknown versions.
 
 ## Changelog
 
 - 2026-09-24 — plan drafted.
+- 2026-12-04 — design reconciled with supplied observations and the independent
+  provider report boundary.

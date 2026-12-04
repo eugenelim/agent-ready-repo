@@ -100,8 +100,7 @@ constraint, not an oversight to route around.
 
 Both are settled and both bind here harder than they bound anywhere else.
 
-**The unit is the feature intent.** FEAT-0011's de-risk killed the spec tier and
-reframed to it. A forecast counts units, so this feature counts those.
+**The sample uses comparable managed units.** Native work is eligible within its selected kind. Projected work must meet the resolved floor below.
 
 **The projected range is decided, and it bounds what this feature counts.**
 [ADR-0127](../../adr/0127-managed-unit-floor-and-projected-range.md) settled the
@@ -326,33 +325,11 @@ validation_hook:
     is out of this probe's reach and out of this feature's boundary
 ```
 
-## Open for shaping
+## Design decisions
 
-Deliberately undecided.
+The [brief](../briefs/timeline-and-strategic-progress-review.md) scopes the date estimate to one comparable unit at commitment. An initiative with several remaining units still receives a review of its scope, risks and outcome evidence. Its finish date requires a model for the remaining work. Keep initiative finish and in-flight remaining-time forecasting outstanding after these two slices. Their delivery alone cannot fulfill that part of the intent.
 
-- The forecasting approach, and whether the repository supplies one at all
-  rather than reading the provider's.
-- **What counts as evidence of outcome movement.** The intent's own lagging
-  outcome and guardrail are candidate anchors, not a decision. This is the open
-  question the riskiest assumption sits on, and it stays open: no slice
-  adjudicates it. The accepted cut carries no recording slice, so what counts
-  as evidence is a judgement made by whoever writes a reading into an intent's
-  `## Outcome` section, and the review renders what is there without grading
-  it. **Where it comes from is no longer open:** the accepted
-  cut, 2026-09-24, holds outcome evidence to measures an organisation already
-  has, because the capability admits no new runtime.
-- Whether this is a generated artifact, a conversational review, or both.
-- How uncertainty is expressed so it survives transcription.
-- Where this sits relative to the intent tree's altitudes, since a strategic
-  outcome may span several capabilities and this feature reads only one.
-- ~~What a review does when the sample is below threshold — refuse the range,
-  widen the window, or state the median only.~~ **Closed by
-  [FEAT-0012](FEAT-0012-delivery-state-and-flow-visibility.md)'s spike,
-  2026-09-23.** None of the three candidates was chosen, because the question
-  assumed a design choice where the ladder is arithmetic: report the strongest
-  distributional claim the sample supports and name the sample size beside it,
-  and report the non-distributional observations always. This feature inherits
-  that disposition rather than re-deciding it.
+Jira and GitHub supply observations independently. The review accepts a provider result and reads the declared outcome for each selected intent. An optional observation names the measure, baseline, observed value, observation time and source. The review can establish what evidence was supplied. The organization decides whether that evidence demonstrates the intended change.
 
 ## Starting points in this repository
 
@@ -397,7 +374,7 @@ From the parent's de-risk and both research rounds, 2026-09-23/24 —
 
 ## Decomposition
 
-The [strategic progress review brief](../briefs/timeline-and-strategic-progress-review.md) owns the forecast and the review. The forecast consumes the flow distribution. The review shows delivery confidence alongside the outcome reading recorded against the intent. An absent reading renders as “nothing recorded.”
+The [strategic progress review brief](../briefs/timeline-and-strategic-progress-review.md) owns the forecast and the review. The forecast consumes the flow distribution. The review shows delivery confidence alongside the observation explicitly supplied for the intent. An absent reading is labeled “No outcome observation supplied.”
 
 The [AI-assistance reporting intent](FEAT-0038-jira-ai-assistance-and-delivery-impact.md) supplies an optional delivery comparison for Jira. A change in cycle time can inform a delivery discussion. A claim about customer or business impact still needs its own measure, baseline and reading.
 
