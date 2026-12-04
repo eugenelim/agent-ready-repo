@@ -5,6 +5,7 @@
 - **Plan:** [Implementation plan](plan.md)
 - **Intent:** [Story assistance and delivery impact](../../product/intents/FEAT-0038-jira-ai-assistance-and-delivery-impact.md)
 - **Brief:** none
+- **Discovery:** intent:jira-ai-assistance-and-delivery-impact
 
 ## Outcome
 

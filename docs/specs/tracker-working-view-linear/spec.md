@@ -4,8 +4,8 @@
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0077; ADR-0019; ADR-0033
-- **Brief:** brief:deferred-tracker-working-views
-- **Discovery:** none
+- **Brief:** none
+- **Discovery:** intent:linear-intent-working-view
 - **Contract:** none
 - **Shape:** integration
 - **Depends on:** spec:tracker-projection-profile-table, spec:bounded-remote-create-action, spec:tracker-working-view-jira-software
@@ -158,12 +158,7 @@ none
 
 ## Scope decision
 
-**Projection and the return leg ship as one slice.** They have separate success
-conditions and could ship apart. They are paired here because the parent brief
-records the pairing as the lifecycle owner's cut, confirmed 2026-09-24, and
-states that whether it is one slice or two is not settled by that brief. This
-spec inherits the cut and does not re-test it. The ground is the owner's
-decision, not an argued indivisibility.
+**Projection and return writes share one independently verifiable unit.** The [Linear working-view intent](../../product/intents/FEAT-0040-linear-intent-working-view.md) owns this direct slice. Verify the projected identity first, then preview and confirm the limited return write against that same identity. Each operation retains its own authorization and acceptance check.
 
 ## Assumptions
 

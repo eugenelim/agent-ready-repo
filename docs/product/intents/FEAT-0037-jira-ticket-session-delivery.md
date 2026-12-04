@@ -6,6 +6,7 @@
 - **Fulfilled:** 2026-12-03 — the [implementation contract](../../specs/jira-ticket-session-delivery/spec.md) records the shipped criteria and verification.
 - **Accepted:** 2026-12-03 by the repository owner, following synthetic fixture validation.
 - **Owner:** Atlassian pack maintainers
+- **Decomposed:** 2026-12-03 spec
 - **Parent intent:** capability:external-tracker-projection
 - **Related intents:** capability:mechanized-delivery, intent:intent-backed-working-view
 

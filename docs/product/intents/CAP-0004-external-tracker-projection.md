@@ -438,16 +438,10 @@ validation_hook:
 
 ## Decomposition
 
-**Four feature children**, cut by the job each makes possible rather than by
-pack, layer or provider. Each carries a `Parent intent:` back-link here and
-re-enters the loop at `intent frame`. All four are Accepted, de-risked
-and decomposed — the first three into delivery briefs, the fourth into a
-single delivery contract.
+Provider working views belong to independent deployments. The cross-provider reporting jobs below reuse comparable definitions. Each feature’s own record owns its lifecycle.
 
-- [Intent-backed working view](FEAT-0011-intent-backed-working-view.md) — a team
-  makes the meaningful parts of its canonical intent hierarchy visible and
-  actionable in its chosen delivery system, at a granularity worth managing,
-  without moving product authority there.
+- [Jira Software working view](FEAT-0011-intent-backed-working-view.md), [GitHub Issues and Projects working view](FEAT-0039-github-intent-working-view.md), [Linear working view](FEAT-0040-linear-intent-working-view.md) and [Jira Align working view](FEAT-0041-jira-align-intent-working-view.md) each bind their own provider identities, checks and write permissions.
+- [Jira ticket-to-session delivery](FEAT-0037-jira-ticket-session-delivery.md) and [Jira AI-assistance reporting](FEAT-0038-jira-ai-assistance-and-delivery-impact.md) cover the Jira-specific operational work.
 - [Delivery-state and flow visibility](FEAT-0012-delivery-state-and-flow-visibility.md)
   — a team observes real delivery state, blockers, elapsed time and flow across
   its intent-backed work, with the same meaning whether the system is Jira,
@@ -530,7 +524,7 @@ later reader does not infer the gate was met when it was not.
   shaping — it does not return outcome, opportunity or assumptions to the item.
 
   **This is therefore not a fourth child.** It is scope inside
-  [FEAT-0010](FEAT-0011-intent-backed-working-view.md), which already owns what
+  [FEAT-0011](FEAT-0011-intent-backed-working-view.md), which already owns what
   crosses the seam outward: returning shaped intent to the item so a team whose
   only touchpoint is the tracker sees it there, while authority stays in the
   repository. The adoption evidence (survey F2, F7) makes that the strongest
@@ -571,3 +565,19 @@ Two children supply write guarantees across these jobs. [Trusted authority input
 Framed in this repository's shaping loop on 2026-09-18 under
 [ADR-0119](../../adr/0119-retire-the-initiative-ladder-into-the-recursive-intent-graph.md),
 and widened to delivery-system coexistence on 2026-09-23 in the same loop.
+
+## Delivery closeout audit, December 4, 2026
+
+The close-work check on the recent delivery series found existing terminal records for FEAT-0011, FEAT-0012, FEAT-0037, FEAT-0038 and FEAT-0039. Each has a merged implementation and a durable source for its verification. No second lifecycle transition is needed.
+
+| Intent | Merge | Evidence retained |
+| --- | --- | --- |
+| Jira working view, FEAT-0011 | [#1775](https://github.com/eugenelim/agent-ready-repo/pull/1775) | [Both entry paths, coordinator waves and Jira edit](../../specs/tracker-working-view-jira-software/notes/verification-ledger.md) |
+| Independent provider observations, FEAT-0012 | [#1779](https://github.com/eugenelim/agent-ready-repo/pull/1779) | [Separate installations, scope and sample agreement](../../specs/delivery-state-observation/notes/verification-ledger.md) |
+| Jira ticket sessions, FEAT-0037 | [#1773](https://github.com/eugenelim/agent-ready-repo/pull/1773) | [Creation, assignment, session and progress verification](../../specs/jira-ticket-session-delivery/notes/verification-ledger.md) |
+| Jira story assistance, FEAT-0038 | [#1774](https://github.com/eugenelim/agent-ready-repo/pull/1774) | [Shipped acceptance criteria and evidence limits](../../specs/jira-ai-assistance-and-delivery-impact/spec.md) |
+| GitHub working view, FEAT-0039 | [#1778](https://github.com/eugenelim/agent-ready-repo/pull/1778) | [Installed GitHub coordinator and recovery checks](../../specs/tracker-working-view-github/notes/verification-ledger.md) |
+
+FEAT-0014 predates this series. Its prior closure decision stands. The original Jira Epic spec was [retired](https://github.com/eugenelim/agent-ready-repo/commit/d3bf9833e3addf31614dcc5525c36d9fe499a2b7) after shipment. The closure resolver reports a missing delivery target for that historical path and therefore cannot mechanically certify this entire capability. The [retained manual QA record](../../specs/jira-epic-outcome-view/notes/manual-qa.md) and the [intent's original caveats](FEAT-0014-tracker-native-value-before-adoption.md) remain available.
+
+FEAT-0013 owns the scope beyond its two reporting slices. A single-unit reference range supplies no initiative finish date or remaining-time model. Linear and Jira Align each have their own feature intent, independently scheduled direct spec and provider-specific verification.

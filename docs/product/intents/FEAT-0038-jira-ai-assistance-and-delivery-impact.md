@@ -6,6 +6,7 @@
 - **Accepted:** 2026-12-03 by the repository owner, following synthetic fixture validation. Live pilot measurements are a separate follow-up.
 - **Level:** feature
 - **Owner:** Atlassian pack maintainer
+- **Decomposed:** 2026-12-03 spec
 - **Parent intent:** capability:external-tracker-projection
 
 ## Outcome
