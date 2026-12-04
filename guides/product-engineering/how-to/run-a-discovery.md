@@ -39,6 +39,8 @@ That single prompt exercises the whole arc: the loop **diverges** into candidate
 
 Your answer is a **typed verdict**, not just yes/no — you can `approve`, `approve-with-constraint` (a scope cut), `redirect`, `explore-alternatives` (reopen divergence), `park`, `abandon`, or `extend` (past a bound). Any answer that would invalidate work **shows you the blast radius first** and waits for your confirmation.
 
+At G1.5, keep the conceptual domain sketch in the domain framing artifact. When ownership and rules need a release baseline, [build the living domain model](model-a-domain.md).
+
 ## Targeted phase prompts (redo or deepen one stage)
 
 > - *Diverge only: give me 4–5 candidate product shapes across altitude × mechanic, each with its riskiest assumption — don't converge yet.*

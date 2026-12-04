@@ -1,6 +1,6 @@
 ---
 name: frame-domain
-description: Use to frame the domain — how the real-world activity is actually done, its best practice, and how naive versions fail — and to draw the MVP scope boundary before design starts. Triggers on "how is this really done", "what's in the MVP", "is this scope creep". Not for shaping the intent (use `intent frame`).
+description: Use to frame the domain — how the real-world activity is actually done, its best practice, and how naive versions fail — and to draw the MVP scope boundary before design starts. Triggers on "how is this really done", "what's in the MVP", "is this scope creep". Use domain-model mode to build or revise a living model of bounded contexts, business events, ownership and invariants. Not for shaping the intent (use `intent frame`).
 ---
 
 # Skill: frame-domain
@@ -56,7 +56,17 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
-Before framing, confirm:
+For a release-maintained model of a business domain, use **domain-model mode**.
+This is a standalone authoring route. The normal discovery framing pass still
+produces its two grounding artifacts.
+
+1. Start from the conceptual sketch and open questions in the initiative’s domain-framing.md when available. Compare them with the domain’s prior approved revision, domain owner and release, plus the available capability map, event contracts, rules and application keys. Prefill the [domain model template](assets/domain-model.md). Ask the owner to resolve a disputed capability or business outcome before assigning ownership.
+2. Walk one business transaction with its practitioners. Trace the terms used, context that makes each decision, aggregate invariant, business event and consumers. Ask where the same word changes meaning, where a copy is kept and who may correct the authoritative record. Mark disputed boundaries as open.
+3. Complete the context coverage rows, then draw the five views specified in the template. Show one boundary and its publisher, consumer and steward to the responsible owners. Apply corrections to the source rows and refresh affected views.
+4. Keep one `domain-model.md` per domain in its agreed location. On revision, append to the release log and preserve retired identities. Return the review checks and open items. Record approval only when the approver supplies it.
+5. On an HTML request, use the [domain HTML layout](assets/domain-model.html) for a separate `domain-model.html` beside the Markdown. Replace all synthetic values, preserve every applicable section, and give diagrams readable flow or relationship equivalents. Keep the inline style, script-free structure and content security policy. Escape all supplied values as text, including source locators. Return inline when requested.
+
+For the ordinary discovery framing pass, confirm:
 
 1. The ask is *grounding-and-bounding a domain*, not shaping or breaking down an
    intent. If the user wants to shape the outcome/opportunity, route to
@@ -178,6 +188,12 @@ brownfield: true | false
 - Best practice (cited, applied-mode confidence-tagged)
 - Naive-design failure modes (the anti-pattern frame)
 
+## Conceptual domain model
+- Name the actors, business concepts, important events and the language practitioners use.
+- Sketch their relationships in plain words or a small labelled diagram. Give one example transaction.
+- Identify candidate ownership boundaries, evidence and questions for the domain owner.
+- On handoff, link this sketch from the living domain model and mark which assumptions were confirmed or revised.
+
 ## Current system (brownfield)    # produced only when a current system exists; greenfield omits + notes it
 - How the existing system does it (current-system extraction)
 - Decision archaeology: rationale chain · alternatives · revival candidates
@@ -266,7 +282,7 @@ never named in the artifact, including *Residual assumptions*.
 1. Resolve the initiative + the greenfield/brownfield read (frontmatter inputs).
 2. **Real-world-activity half** — invoke `desk-research` applied mode; consume and
    shape the survey findings into *Real-world activity*; carry the ungrounded
-   residue to *Residual assumptions*.
+   residue to *Residual assumptions*. Summarize the concepts and relationships in the conceptual domain model for both greenfield and brownfield initiatives.
 3. **Current-system half** — if brownfield, invoke `decision-archaeology` +
    current-system extraction into *Current system*; else write the greenfield note
    and skip.

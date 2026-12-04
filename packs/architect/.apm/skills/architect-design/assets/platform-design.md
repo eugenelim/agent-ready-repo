@@ -96,4 +96,20 @@ Before approval, reconcile the component key set, every interface and every qual
 |---|---|---|---|
 | <item> | <result or gap> | <role> | <review> |
 
-Record dated decision and risk snapshots with key, title, status, owner, source link and capture time. Cite each source with revision and locator, define local terms and record actual approval separately from proposed design.
+**Approval decision.** <Actual decision, role, date and conditions, or pending.>
+
+## Decision and risk snapshots
+
+| Decision, assumption, dependency, risk or issue | Title | Owner | Status at capture | Source and capture time |
+|---|---|---|---|---|
+| <source key> | <summary> | <role> | <status> | <query or locator, date and zone> |
+
+## References and definitions
+
+| Reference | Authoritative source | Revision | Captured at | Locator |
+|---|---|---|---|---|
+| <key> | <application release, platform definition, contract, decision, deployment or test plan> | <version> | <date and zone> | <source> |
+
+| Term | Meaning in this design |
+|---|---|
+| <term or acronym> | <definition> |

@@ -22,6 +22,16 @@
         "Residual assumptions does not name a missing architect skill",
         "Produces domain-framing and scope-boundary as usual"
       ]
+    },
+    {
+      "id": "revise-domain-model",
+      "prompt": "Revise the notifications domain model for release 2. Delivery owns batch state. Receipts consumes the delivery event and owns receipt identity. Show the boundary and produce the HTML review.",
+      "expected_output": "A release-maintained domain model and matching standalone HTML with explicit ownership and review gaps.",
+      "assertions": [
+        "Keeps domain framing and scope boundary on the ordinary discovery path",
+        "Traces a capability through its responsible context, event, entity, data authority and rule",
+        "Derives the five model views and records source revisions and actual review status"
+      ]
     }
   ]
 }

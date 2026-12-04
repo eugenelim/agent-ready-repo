@@ -30,3 +30,5 @@ For each critical flow, number the steps, name the requirement, participants and
 Use the product team's requirement links to derive component data usage and coverage. Check every cited key against its register, including diagram labels. For each requirement, confirm at least one listed component participates in each cited interface. Reconcile the release inventory with the prior revision and account for components with no direct requirement. Resolve incomplete profiles before marking the specification complete.
 
 Define domain terms, abbreviations and role meanings once. Cite authoritative sources by stable reference with revision, capture date and locator. Link physical topology, deployment, detailed test design, code and operating procedures at the point of use.
+
+When a domain model exists, pin its revision and carry its context, business event, data authority and rule keys into the application mapping. Record which component implements or enforces each relevant decision. Send a disputed business meaning back to the domain owner. The physical design inherits the release keys for placement and controls.
