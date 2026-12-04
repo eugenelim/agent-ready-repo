@@ -4,7 +4,7 @@
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0077; ADR-0019
-- **Brief:** brief:deferred-tracker-working-views
+- **Brief:** brief:github-intent-working-view
 - **Discovery:** none
 - **Contract:** none
 - **Shape:** integration
@@ -49,7 +49,7 @@ rebuilding it by hand.
 - GitHub Issues + Projects gains a column in the shared level-to-object profile
   table —
   `packs/product-engineering/.apm/skills/intent/references/tracker-projection.md`
-- `github-refresh`, which already owns every GitHub write, gains the confirmed
+- `github-refresh`, which already owns GitHub issue projection writes, gains the confirmed
   create path — `packs/github/.apm/skills/github-refresh/`
 - A GitHub projection renders ADR-0127's range as issues and sub-issues
   carrying a back-reference — `packs/github/`
@@ -62,8 +62,8 @@ rebuilding it by hand.
 | --- | --- | --- | --- | --- | --- |
 | Interface compatibility | Applicable — the confirmed create path lands in the skill that already owns GitHub writes | `packs/github/.apm/skills/github-refresh/SKILL.md` | this spec | the create action handled there, and `github-brief-intake` still refusing every write verb | no write verb runs without the bounded action set's confirmation |
 | Reusable learning | Applicable — the vendor limits are scalars that change at source | `docs/specs/tracker-working-view-github/notes/` | this spec | a dated extract of GitHub's own sub-issue documentation carrying the nesting and per-level maxima | the implementation reads the extract rather than literals |
-| Maintainer procedure | Applicable — the GitHub column is authored by the pattern slice and exercised here | `packs/product-engineering/.apm/skills/intent/references/tracker-projection.md` | pattern slice | the column resolves against a real GitHub render | the render matches every row |
-| Release history | Applicable — `github` changes | `docs/product/changelog.d/<fragment>.md` | this spec | one entry | the pack leads its own entry |
+| Maintainer procedure | Applicable — the GitHub adapter supplies its column under the shared classification contract | `packs/product-engineering/.apm/skills/intent/references/tracker-projection.md` | this spec | the column resolves against a real GitHub render | the render matches every row |
+| Release history | Applicable — the GitHub adapter and product-engineering profile change | `docs/product/changelog.d/<fragment>.md` | this spec | one entry | the fragment names both changed packs |
 | Current architecture | Not applicable — the pattern document is the Jira Software slice's output and this slice conforms to it | — | — | — | — |
 
 ## Agent Rules
@@ -75,11 +75,11 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 ### Always do
 
 - Satisfy ADR-0127 D1 and D3: where the tree is deeper than GitHub can nest,
-  collapse the surplus rungs onto the carrier the pattern slice selects and
+  collapse the surplus rungs onto the carrier the GitHub profile declares and
   keep the rollup resolvable.
 - Carry the canonical identity on every projected issue and the issue identity
   where a repository reader can find it.
-- Treat the back-reference as the projection key.
+- Derive the stable projection key from the verified canonical source. Use a remote back-reference to find candidates and verify them against the local mapping or pending reservation.
 - Route every mutation through the bounded action set in
   `packs/core/.apm/skills/work-intake/scripts/refresh.py`, under the
   confirmation contract that file already enforces.
@@ -101,7 +101,7 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 - Violate CAP-0004's no-new-runtime guardrail.
 - Re-decide a variation point the Jira Software slice's pattern already settles.
 - Add a write verb to `github-brief-intake`. That skill reads; `github-refresh`
-  owns every GitHub write.
+  owns issue projection writes. The existing PR coordinator owns PR operations.
 - Give a projected issue a second parent.
 
 ## Testing Strategy
@@ -124,8 +124,7 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 ## Acceptance Criteria
 
 - [ ] Projecting the reference tree onto an empty repository yields one GitHub
-      object for every rung in ADR-0127's range and none for any rung outside
-      it. A run yielding zero objects fails.
+      managed issue per floor identity and a resolvable carrier for each ancestor. A run yielding zero objects fails.
 - [ ] The rollup from the floor rung to the top rung of that projection
       resolves through each carrier the collapse selected.
 - [ ] A projected GitHub issue names the canonical artifact it came from.
@@ -143,8 +142,8 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 - [ ] Projecting the reference tree onto a repository that already holds the
       team's issues yields no second managed object for any rung an existing
       issue already carries the back-reference for.
-- [ ] Where a rung's counterpart exists without a back-reference, the
-      projection refuses that rung and names it, before any mutation.
+- [ ] Where an unlinked counterpart exists and no explicit link was approved,
+      the projection names the collision and refuses before mutation.
 - [ ] Projecting an unchanged tree a second time changes no issue count.
 - [ ] No write verb executes without the bounded action set's single-use,
       session-fresh confirmation.
@@ -169,18 +168,20 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
       assigned or counted.
 - [ ] Projection runs only when invoked and leaves no resident process.
 
+- [ ] GIVEN a linked feature issue and an equivalent inline issue, WHEN independent coordinators shape the first eligible worker, THEN both contracts identify the same outcome, schemas, targets, Non-Goals and GIVEN/WHEN/THEN examples.
+- [ ] GIVEN an explicitly selected existing issue, WHEN the repository and immutable issue identity are verified and its mapping is approved, THEN the first confirmed update appends the projected region and preserves the authored body.
+- [ ] GIVEN a verified created or explicitly linked issue, WHEN approved membership is applied to the selected Project, THEN readback records the issue and Project-item identities separately, and a rerun produces exactly one issue and one membership.
+- [ ] GIVEN a verified issue create and an uncertain Project membership write, WHEN the coordinator resumes, THEN it reads back the issue and selected Project item separately, creates no duplicate and reports any unresolved membership.
+- [ ] GIVEN a human edit after preview, WHEN a confirmed update is attempted, THEN it preserves authored content and refuses a stale update. A remote back-reference without an authorized local mapping grants no write.
+- [ ] GIVEN an accepted prerequisite and an unrelated open worker PR, WHEN a fresh coordinator resumes, THEN only eligible work is handed off with acknowledged ownership. A missing grant yields a handoff with no remote effect.
+
 ## Follow-ons
 
 none
 
 ## Scope decision
 
-**Projection and the return leg ship as one slice.** They have separate success
-conditions and could ship apart. They are paired here because the parent brief
-records the pairing as the lifecycle owner's cut, confirmed 2026-09-24, and
-states that whether it is one slice or two is not settled by that brief. This
-spec inherits the cut and does not re-test it. The ground is the owner's
-decision, not an argued indivisibility.
+The [GitHub delivery brief](../../product/briefs/github-intent-working-view.md) owns the sequence. Prove issue identity and Project membership separately, then verify the return edit and resumable coordinator handoff. Jira supplies the earlier design evidence. A GitHub deployment needs no Jira account or Atlassian pack.
 
 ## Assumptions
 

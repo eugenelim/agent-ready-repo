@@ -35,22 +35,14 @@
 <!-- Existing plans without this field remain valid. Treat its absence as a
 named assurance gap during structural review, not a universal lint failure. -->
 
-<!-- **Durable-plan fill.** This template is the implementation and verification
-strategy for a durable delivery slice. Fill Approach, Constraints, Risks,
-Design, Tasks, and Changelog to the depth the durable work requires. Its sibling
-
 ## Approach
 
-The pattern slice has already added the GitHub column to the profile table and
-the create action to the bounded set, so this slice is transport and limits.
-The confirmed create path lands in `github-refresh`, which already owns every
-GitHub write. `github-brief-intake` keeps its refusal untouched, so no trust
-boundary moves into a skill whose job is reading.
+The shared classification contract and bounded create action are available. This slice authors the GitHub column and verifies its carriers, issue transport, Project membership and return edits. Issue projection writes use GitHub refresh. Issue intake stays read-only.
 
 The riskiest part is depth. GitHub's nesting maximum is a hard vendor number,
 but ADR-0127 D3 says rungs above the floor collapse and are never truncated —
 so a tree deeper than GitHub can nest must land its surplus rungs on the
-carrier the pattern slice selects, and every one of them must stay reachable in
+carrier the GitHub profile declares, and every one of them must stay reachable in
 the rollup. A silent flatten is indistinguishable from a correct projection at
 the point of reading, which is the parallel-hierarchy failure this feature
 exists to remove, so the fixture asserts the surplus rungs are present rather
@@ -94,7 +86,8 @@ no carrier absorbs it, so it refuses.
 | Duplicate and collision behaviour | T4 | populated-repository fixture creates nothing |
 | Derived repository scope | T4a | both sides of the brief rule exercised |
 | Return leg on existing issues | T5 | recorded confirmation transcript |
-| `github` changelog entry | T5 | the pack leads its own entry |
+| Release fragment | T5 | Names the GitHub adapter and product-engineering provider table. |
+| Feature handoff and Project membership | T6 | Recorded first-slice equivalence, successful membership readback and partial-write recovery. |
 
 ## Design (LLD)
 
@@ -123,15 +116,12 @@ pattern slice; this slice supplies GitHub's transport for them.
 
 ### Component / module decomposition
 
-Everything lands in `packs/github/`. The profile table and the action set are
-touched by the pattern slice, not here.
+The transport and coordination live in `packs/github/`. The GitHub column belongs in product-engineering’s existing profile table. Core supplies the bounded create action.
 
 ### State & control flow
 
 Invocation reads the tree, resolves each rung against the profile row, and
-emits a confirmation request per item. No resident state: the back-reference on
-the remote item is the only durable link, which is what makes a later run
-idempotent without a local database.
+emits a confirmation request per item. Persist the canonical-to-issue mapping and any pending effect before dispatch. Verify the remote issue and its Project membership independently on restart. A remote marker alone grants no update.
 
 ### Behavior & rules
 
@@ -159,7 +149,7 @@ requirement. No new dependency.
 
 ## Tasks
 
-### T1: every GitHub write runs through the bounded action set, and intake stays read-only
+### T1: GitHub issue projection writes run through the bounded action set, and intake stays read-only
 
 **Depends on:** spec:bounded-remote-create-action/T2
 
@@ -174,7 +164,7 @@ requirement. No new dependency.
   verb*.
 
 **Approach:**
-- The create lands in `github-refresh`, which already owns every GitHub write
+- The create lands in `github-refresh`, which already owns GitHub issue projection writes
   and already carries the action handlers. `github-brief-intake` keeps its
   refusal unchanged, so no trust boundary moves into a read-only skill.
 
@@ -217,13 +207,12 @@ its limit.
 - An agent-internal unit produces no managed object.
 
 **Approach:**
-- The carrier is the pattern slice's choice, not this slice's. Selecting one
-  here would re-decide a variation point its owner settles.
+- Add and exercise the GitHub column in the shared classification table. Verify each ancestor resolves through its declared carrier.
 
 **Done when:** the reference projection is complete and the deep-tree fixture
 asserts the surplus rungs present rather than absent.
 
-**Touches:** packs/github/.apm/skills/**
+**Touches:** packs/github/.apm/skills/** and packs/product-engineering/.apm/skills/intent/references/tracker-projection.md
 
 ### T4: projecting onto a populated repository creates no duplicate
 
@@ -233,7 +222,7 @@ asserts the surplus rungs present rather than absent.
 - Projecting onto a repository already holding the team's issues yields no
   second managed object where a back-reference already exists. Verifies *no
   second managed object*.
-- An unkeyed collision refuses, named, before any mutation. Verifies *refuses
+- An unapproved collision refuses, named, before mutation. An explicitly selected issue can be verified and linked while preserving its authored body. Verifies *refuses
   that rung and names it*.
 - Same tree twice changes no issue count.
 
@@ -264,9 +253,15 @@ asserts the surplus rungs present rather than absent.
   existing fields intact.
 
 **Done when:** a recorded confirmation transcript shows the write and the
-untouched fields, and `packs/github/CHANGELOG.md` leads an entry.
+untouched fields, and `docs/product/changelog.d/<fragment>.md` leads an entry.
 
-**Touches:** packs/github/.apm/skills/github-refresh/**, packs/github/CHANGELOG.md
+**Touches:** packs/github/.apm/skills/github-refresh/**, docs/product/changelog.d/<fragment>.md
+
+### T6: recover a feature and its selected Project membership
+
+**Depends on:** T3, T4 and T5.
+
+Exercise both entry routes using installed skills and synthetic issues. Pin the selected repository, Project, issue and admitted revision. Verify the same first worker contract and resume the second wave from repository evidence. Drive issue creation and Project membership through separate failure points, including partial read access, lost replies, duplicate claims and an intervening human edit. Record readback and each approved write independently.
 
 ## Rollout
 

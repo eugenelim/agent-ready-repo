@@ -62,9 +62,7 @@ and flow over intent-backed work whatever the provider is; and the limit that
 keeps an observation from becoming authority over canonical intent.
 
 Delivery systems are **variants inside this feature**, not separate features,
-because the same observation must carry the same meaning across them. That is a
-statement about the outcome, not about slicing: this feature has not been
-decomposed, and how its work is cut is a later decision.
+because the same observation must carry the same meaning across them. The delivery brief separates current state and blockers from distributions over completed work.
 
 Does not own the working view that made the work intent-backed
 ([FEAT-0011](FEAT-0011-intent-backed-working-view.md)), forecast or strategic
@@ -444,3 +442,11 @@ For Jira, reuse the issue timelines and per-issue rows in [flow-metrics](../../.
 ## Readiness
 
 Start with the brief's current-state slice. Prove a blocker remains visible on an empty completion window. Then check the distribution slice against the same sample thresholds across providers.
+
+## Provider inputs after Jira working-view delivery
+
+For an intent-filtered reading, have the caller supply the verified Jira issue mapping to identify the managed feature or receiving repository’s brief. Read state history and blocker evidence from Jira. Record observation time, source and coverage. Keep missing history unknown. A verified projection establishes identity; its creation receipt supplies no start or completion timestamp for work already under way.
+
+For GitHub, an existing issue and an explicitly selected Project can supply a read-only fixture before the [GitHub working view](FEAT-0039-github-intent-working-view.md) ships. Pin the repository, issue and Project item independently. An open issue can be waiting while its Project status says Backlog. Show both facts and the prerequisite with its evidence. A merged PR, accepted architecture checkpoint or completed session alone does not finish the feature.
+
+Compare independent organizations using the same synthetic workload. Count one managed unit once despite multiple Project views, linked PRs or worker waves. With zero completions, return the current blockers. With missing Project access, show issue-level evidence and identify the missing board coverage. The epic, team and value-team report may separately count stories and AI-assistance tags; keep its denominator explicit.

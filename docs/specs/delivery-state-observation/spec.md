@@ -119,6 +119,8 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
   membership and observation values are asserted by identity. "The two runs
   differ" passes on timestamp drift alone, which is not the filter acting.
 
+Use a populated-board fixture with a managed feature, an open prerequisite, a worker PR and a dated progress note. Represent the same facts in an independent Jira fixture. Replay with Project access unavailable and with zero completions.
+
 ## Acceptance Criteria
 
 - [ ] Every vocabulary term is defined without naming a provider's field.
@@ -171,6 +173,10 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 - [ ] Neither provider pack imports from the other, and neither declares the
       other as a dependency.
 - [ ] A reading runs only when invoked and leaves no resident process.
+
+- [ ] GIVEN Backlog board status and a dated waiting note, WHEN the reader has evidence of an open prerequisite, THEN it shows the board status, the blocker and the evidence time separately. An uncorroborated note is attributed as reported waiting.
+- [ ] GIVEN a merged worker PR, two Project memberships and no accepted feature completion, WHEN the reader counts the managed feature, THEN the denominator contains one feature and zero completions.
+- [ ] GIVEN issue access and unavailable Project fields, WHEN the reader reports, THEN it states the board-coverage gap and retains the observable issue state without guessing a board status.
 
 ## Follow-ons
 
