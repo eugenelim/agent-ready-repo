@@ -1,4 +1,5 @@
 [
+  {"query": "Update the approved domain model for this release, including bounded contexts, business events and data owners", "should_trigger": true},
   {"query": "Frame the domain for a task management app before we start designing", "should_trigger": true},
   {"query": "Ground this product in how people actually manage tasks today — the real-world activity", "should_trigger": true},
   {"query": "What's in and what's out of scope for the MVP before we draw any screens?", "should_trigger": true},

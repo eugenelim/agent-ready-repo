@@ -43,6 +43,91 @@ Write the full design document for the agreed concept.
 
 The agent drafts the document for the scope you chose, then flags any decision worth recording as an ADR (an architecture decision record).
 
+## Specify a release
+
+Give the agent the agreed design, the previous release inventory if one exists, and the requirements for this increment. For example, ask:
+
+```text
+Use architect-design in release-specification mode to draft the application specification for our notification release. Use the attached design, inventory and requirements. Show which components changed, which are shared, and which retired. Produce the external systems, interface and data structure registers and derive each component’s dependencies from the interface endpoints. Draw a numbered sequence for the delivery flow and show its error path. Walk me through the event flow if delivery is queued. Flag missing contracts or test links for review.
+```
+
+Expect a release index with stable component keys, linked designs and a list of gaps. Use it with the release owner to check coverage before sign-off.
+
+If your organization maintains a pattern catalogue, attach the relevant card. For example, ask, “Use our Receipt Processor archetype, revision 3. Map its required worker and optional audit sink to this release. Show any deviations and who decides them.” The name in this example is synthetic. Use your catalogue’s real name and roles, or omit this step if your team uses no catalogue.
+
+### Worked example: add a second delivery channel
+
+Suppose the handoff says `REQ-7` requires a receipt after a notification is sent. The owner confirms delivery is queued. The owner also confirms that the worker files each receipt with a separate records service. The **external systems register** records that boundary.
+
+| External key and system | Owner | Direction relative to the application | Transport | Contract |
+|---|---|---|---|---|
+| EXT-1 · Records service | Records team | Outbound request from receipt worker | HTTPS | Receipt API v1 |
+
+The **interface register** identifies who sends and receives the message.
+
+| Interface | Provider or producer | Consumer | Endpoint or channel | Contract |
+|---|---|---|---|---|
+| IF-2 | Notification service | Receipt worker | delivery.sent | DeliverySent v1 |
+| IF-3 | EXT-1 · Records service | Receipt worker | POST /receipts | Receipt API v1 |
+
+The **data structure register** identifies who owns the payload and what the consumer may rely on.
+
+| Data key and structure | Owner | Channel | Personal data | Field definition |
+|---|---|---|---|---|
+| DATA-3 · DeliverySent v1 | Notification service | delivery.sent | No, for this synthetic payload | batch_code · required string · identifies a synthetic batch |
+
+The **sequence diagram** shows when the worker acts and where the flow can fail.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as Notification service
+    participant W as Receipt worker
+    participant R as EXT-1 Records service
+    N--)W: IF-2 · DeliverySent v1 (REQ-7)
+    alt Payload passes validation
+        W->>R: IF-3 · File receipt
+        R-->>W: Receipt accepted
+    else Missing batch_code
+        W->>W: Record validation failure
+    end
+```
+
+*The receipt worker files a valid receipt with the records service and records a failure when the batch code is missing.*
+
+The **event-flow diagram** shows the route between participants. It can expand as more consumers subscribe:
+
+```mermaid
+flowchart LR
+    N["Notification service"] -. "IF-2 · delivery.sent" .-> W["Receipt worker"]
+```
+
+*The notification service publishes on delivery.sent through IF-2. The receipt worker consumes the event.*
+
+The **component dependency view** uses those same endpoints. The message travels to the worker, while the worker depends on the producer’s contract.
+
+| Component | Depends on | Depended on by | Interface |
+|---|---|---|---|
+| Receipt worker | Notification service’s event contract | None for this interface | IF-2 |
+| Notification service | None for this interface | Receipt worker | IF-2 |
+| Receipt worker | EXT-1 · Records service | None for this interface | IF-3 |
+
+For a synchronous API, the caller depends on the provider. If the owner adds a second consumer, update the interface row and ask the agent to refresh the event view, dependency rows and affected profiles.
+
+## Open the release review as HTML
+
+After checking the Markdown draft, ask:
+
+```text
+Use release-specification mode with HTML output. Save a standalone HTML copy beside the Markdown, using the same release records and review status.
+```
+
+Open the HTML file locally. This screenshot shows the shipped layout with the synthetic receipt example.
+
+![Notifications release-specification review with draft status and the receipt example’s evidence tables.](images/release-specification.png)
+
+For hosting, network, capacity and access decisions, use the separate [platform design review](get-a-physical-architecture-and-bom.md#review-the-platform-design).
+
 ## Draw it
 
 To see the design as a picture, ask:

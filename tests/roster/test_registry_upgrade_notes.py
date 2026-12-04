@@ -1034,7 +1034,10 @@ def test_ac0017_versions_and_fragment() -> None:
     for pack, (version, fragment_path) in _RELEASED.items():
         manifest = tomllib.loads(read_text(REPO_ROOT / f"packs/{pack}/pack.toml"))
         plugin = json.loads(read_text(REPO_ROOT / f"packs/{pack}/.claude-plugin/plugin.json"))
-        assert manifest["pack"]["version"] == version == plugin["version"], pack
+        current = manifest["pack"]["version"]
+        assert current == plugin["version"], pack
+        # The fragment pins the historical release. Later pack releases advance independently.
+        assert tuple(map(int, current.split("."))) >= tuple(map(int, version.split("."))), pack
         fragment = read_text(REPO_ROOT / fragment_path)
         assert f'name = "{pack}"\nversion = "{version}"' in fragment, pack
     fragment = read_text(REPO_ROOT / _FRAGMENT)
@@ -1097,9 +1100,10 @@ def test_ac0017_release_metadata_leads_with_the_new_versions() -> None:
     assert first_news == f"## What's new in {version}"
     marketplace = json.loads(read_text(REPO_ROOT / ".claude-plugin/marketplace.json"))
     listed = {entry["name"]: entry.get("version") for entry in marketplace["plugins"]}
-    for pack, (released, _fragment_path) in _RELEASED.items():
+    for pack in _RELEASED:
         if pack in listed:
-            assert listed[pack] == released, pack
+            manifest = tomllib.loads(read_text(REPO_ROOT / f"packs/{pack}/pack.toml"))
+            assert listed[pack] == manifest["pack"]["version"], pack
 
 
 def _projection_files(root: Path) -> set[Path]:

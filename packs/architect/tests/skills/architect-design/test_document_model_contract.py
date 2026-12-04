@@ -41,16 +41,15 @@ POINTER = ASSETS / "design-doc.md"
 
 ROUTED = (APPLICATION, SUBSYSTEM, CHANGE)
 
-# Exactly the Markdown assets the skill ships: three routed templates, the
-# Stage-0 concept, and the retained pointer. A fifth file fails here rather
-# than becoming a fourth scope a reader mistakes for routed. The
-# solution-reference template belongs to its own mode, not to scope routing.
+# Scope templates and mode-specific assets share the installed directory.
 EXPECTED_ASSETS = {
     "application-system-design.md",
     "architecture-change-design.md",
     "concept.md",
     "design-doc.md",
     "physical-architecture-bom.md",
+    "platform-design.md",
+    "release-index.md",
     "solution-reference.md",
     "subsystem-design.md",
 }
@@ -178,7 +177,7 @@ def _section_body(path: Path, name: str) -> str:
 
 
 def test_the_assets_directory_holds_exactly_the_shipped_set() -> None:
-    """Three routed templates, the concept, and the retained pointer."""
+    """Pin all shipped templates, including mode-specific assets."""
     found = {path.name for path in ASSETS.glob("*.md")}
     assert found == EXPECTED_ASSETS
 

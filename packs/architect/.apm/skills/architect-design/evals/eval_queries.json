@@ -1,4 +1,6 @@
 [
+  {"query": "Produce a physical platform design for this application release covering environment placement, network zones and workload permissions", "should_trigger": true},
+  {"query": "Guide me through a release-level application specification using our existing design and component inventory", "should_trigger": true},
   {"query": "How should we architect the new notification service?", "should_trigger": true},
   {"query": "Write the solution reference architecture for our coordinating repo that ties five component repos together", "should_trigger": true},
   {"query": "We need to design the integration between our billing system and Stripe", "should_trigger": true},

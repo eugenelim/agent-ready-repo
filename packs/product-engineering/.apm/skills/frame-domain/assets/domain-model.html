@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>Domain model · Notifications</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f6f7f9; color: #1b1f29; font: 1rem/1.55 Inter, system-ui, sans-serif; }
+      main { max-width: 64rem; margin: 2rem auto; padding: clamp(1rem, 4vw, 3rem); background: white; border: 1px solid #e3e7ee; border-top: 5px solid #225bd2; }
+      header { border-bottom: 1px solid #e3e7ee; padding-bottom: 1.25rem; }
+      h1 { margin: .25rem 0; font-size: clamp(1.8rem, 4vw, 2.75rem); line-height: 1.15; }
+      h2 { margin: 1.5rem 0 .5rem; font-size: 1.25rem; }
+      p { margin: .4rem 0; }
+      .meta { color: #4b5468; }
+      .state { color: #784d00; background: #fff6df; border-radius: .35rem; padding: .15rem .45rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+      th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
+      th { background: #eef4ff; color: #203f74; }
+      @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="meta">Notifications · Release 2 · Domain revision 1</p>
+        <h1>Domain model</h1>
+        <p>Delivery records a send. Receipts owns the acknowledgement of that send.</p>
+        <p class="meta">Domain owner · Notifications team &nbsp; <span class="state">Draft</span></p>
+      </header>
+      <section>
+        <h2>Context boundaries</h2>
+        <div class="table-wrap">
+          <table aria-label="Context boundaries">
+            <thead>
+              <tr>
+                <th scope="col">Context</th>
+                <th scope="col">Owns</th>
+                <th scope="col">System owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Delivery</td>
+                <td>Send outcome</td>
+                <td>Delivery team</td>
+              </tr>
+              <tr>
+                <td>Receipts</td>
+                <td>Receipt identity</td>
+                <td>Receipts team</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Business events</h2>
+        <div class="table-wrap">
+          <table aria-label="Business events">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">Fact</th>
+                <th scope="col">Publisher</th>
+                <th scope="col">Consumer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>EV-1</td>
+                <td>DeliveryCompleted</td>
+                <td>Delivery</td>
+                <td>Receipts</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Data and invariants</h2>
+        <div class="table-wrap">
+          <table aria-label="Data and invariants">
+            <thead>
+              <tr>
+                <th scope="col">Context</th>
+                <th scope="col">Authoritative record</th>
+                <th scope="col">Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Receipts</td>
+                <td>Receipt register</td>
+                <td>At most one receipt per completed send</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Review questions</h2>
+        <div class="table-wrap">
+          <table aria-label="Review questions">
+            <thead>
+              <tr>
+                <th scope="col">Question</th>
+                <th scope="col">Decider</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Does a retry reuse the same send identity?</td>
+                <td>Domain owner</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
