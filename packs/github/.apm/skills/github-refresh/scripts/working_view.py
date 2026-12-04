@@ -73,6 +73,17 @@ def splice(body: str | None, begin: str, end: str, projected: str) -> str:
     return body[:left] + projected + body[right:]
 
 
+def _remember_comment(record: dict, version: str, comment: dict) -> None:
+    """Retain each verified comment's identity and exact content digest."""
+    record.setdefault("comments", {})[version] = {
+        "id": str(comment["id"]), "creator": comment["creator"],
+        "body_digest": digest(comment["body"]),
+    }
+    record.update(projection_version=version, comment_id=comment["id"],
+                  comment_creator=comment["creator"])
+    record.pop("pending_content", None)
+
+
 def prepare(
     repository: str, item: dict, state: dict, board: Any, operation: str,
     *, link: int | None = None, project_id: str | None = None, revision: str = "",
@@ -127,21 +138,36 @@ def prepare(
     if matches and matches[0]["id"] != record["issue_id"]:
         raise Refusal("mapping conflicts with remote claim")
     if operation in {"issue", "content"}:
+        observed_comments = board.comments(issue["number"])
+        pending = record.get("pending_content")
+        if pending:
+            original = pending.get("payload")
+            if (not isinstance(original, dict) or pending.get("issue_id") != issue["id"]
+                    or pending.get("payload_digest") != digest(original)
+                    or original.get("version") != pending.get("version")):
+                raise Refusal("pending content reservation differs")
+            old_marker = f"<!-- working-view-update:{pending['version']} -->"
+            candidates = [c for c in observed_comments if old_marker in c["body"]]
+            if len(candidates) != 1:
+                raise Refusal("unknown or duplicate original content requires reconciliation")
+            if (candidates[0]["body"] != original["body"]
+                    or candidates[0].get("creator") != pending.get("creator")):
+                raise Refusal("pending comment content or author differs")
+            _remember_comment(record, pending["version"], candidates[0])
         if issue.get("body") == projected and record.get("body") == projected:
             return {"action": "verified", "issue_id": issue["id"], "number": issue["number"]}
         version = digest([key, revision, projected])
         comment_marker = f"<!-- working-view-update:{version} -->"
         text = comment_marker + "\nSource revision " + revision + "\n" + projected
-        comments = [c for c in board.comments(issue["number"])
-                    if comment_marker in c["body"]]
+        comments = [c for c in observed_comments if comment_marker in c["body"]]
         if len(comments) > 1:
             raise Refusal("duplicate projected comments")
         if comments:
-            pending = record.get("pending_content")
+            known = record.get("comments", {}).get(version, {})
             authorized = (
-                isinstance(pending, dict) and pending.get("version") == version
-                and pending.get("issue_id") == issue["id"]
-                and comments[0].get("creator") == pending.get("creator")
+                str(known.get("id")) == str(comments[0]["id"])
+                and known.get("creator") == comments[0].get("creator")
+                and known.get("body_digest") == digest(comments[0]["body"])
             ) or (
                 record.get("projection_version") == version
                 and str(comments[0]["id"]) == str(record.get("comment_id"))
@@ -151,9 +177,7 @@ def prepare(
                 raise Refusal("unrecorded projected comment")
             if comments[0]["body"] != text:
                 raise Refusal("projected comment differs from approved content")
-            record.update(projection_version=version, comment_id=comments[0]["id"],
-                          comment_creator=comments[0]["creator"])
-            record.pop("pending_content", None)
+            _remember_comment(record, version, comments[0])
             return {"action": "verified", "issue_id": issue["id"],
                     "number": issue["number"], "comment_id": comments[0]["id"]}
         if record.get("pending_content"):
@@ -214,8 +238,11 @@ async def perform(
     if action == "create":
         state[key] = {"state": "pending", "payload": payload, "creator": board.actor()}
     elif action == "update-content":
-        record["pending_content"] = {"version": payload["version"],
-                                     "creator": board.actor(), "issue_id": payload["issue_id"]}
+        record["pending_content"] = {
+            "version": payload["version"], "creator": board.actor(),
+            "issue_id": payload["issue_id"], "payload": dict(payload),
+            "payload_digest": digest(payload),
+        }
     elif action == "project-membership":
         record["pending_project"] = payload["project_id"]
     elif action == "parent-link":
@@ -248,9 +275,7 @@ async def perform(
         if (len(comments) != 1 or comments[0]["body"] != payload["body"]
                 or comments[0].get("creator") != record["pending_content"]["creator"]):
             raise Refusal("projected comment readback differs")
-        record.update(projection_version=payload["version"], comment_id=result["id"],
-                      comment_creator=comments[0]["creator"])
-        record.pop("pending_content", None)
+        _remember_comment(record, payload["version"], comments[0])
     elif action == "project-membership":
         matches = [i for i in board.project_items(payload["project_id"])
                    if i["content"]["id"] == payload["issue_id"]]
@@ -591,10 +616,13 @@ pageInfo{hasNextPage endCursor}}}}}"""
             return self._issue(self.request(f"repos/{self.repository}/issues", method="POST",
                                             payload=payload))
         if action == "update-content":
-            current = self.issue(payload["number"])
-            if (current["id"] != payload["issue_id"]
-                    or current["updated_at"] != payload["prior_revision"]):
-                raise Refusal("issue changed since preview")
+            try:
+                current = self.issue(payload["number"])
+                if (current["id"] != payload["issue_id"]
+                        or current["updated_at"] != payload["prior_revision"]):
+                    raise NotSent("issue changed since preview")
+            except Exception:
+                raise NotSent("content preflight refused before transport") from None
             result = self.request(
                 f"repos/{self.repository}/issues/{payload['number']}/comments", method="POST",
                 payload={"body": payload["body"]},
@@ -611,15 +639,18 @@ addProjectV2ItemById(input:{projectId:$project,contentId:$issue}){item{id}}}"""
                                         "issue": payload["issue_id"]}})
             return response["data"]["addProjectV2ItemById"]["item"]
         if action == "parent-link":
-            self.check_parent(payload["number"], payload["issue_number"])
-            parent = self.issue(payload["number"])
-            child = self.request(f"repos/{self.repository}/issues/{payload['issue_number']}")
-            observed = self._issue(child)
-            if (parent["id"] != payload["parent_id"]
-                    or observed["id"] != payload["issue_id"]
-                    or observed["number"] != payload["issue_number"]
-                    or not isinstance(child.get("id"), int)):
-                raise Refusal("parent or child identity changed")
+            try:
+                self.check_parent(payload["number"], payload["issue_number"])
+                parent = self.issue(payload["number"])
+                child = self.request(f"repos/{self.repository}/issues/{payload['issue_number']}")
+                observed = self._issue(child)
+                if (parent["id"] != payload["parent_id"]
+                        or observed["id"] != payload["issue_id"]
+                        or observed["number"] != payload["issue_number"]
+                        or not isinstance(child.get("id"), int)):
+                    raise Refusal("parent or child identity changed")
+            except Exception:
+                raise NotSent("parent preflight refused before transport") from None
             raw = self.request(f"repos/{self.repository}/issues/{payload['number']}/sub_issues",
                                method="POST", payload={"sub_issue_id": child["id"]})
             return {"id": raw.get("node_id", payload["issue_id"])}
@@ -666,8 +697,14 @@ def _dispatch(
 
     async def handler(_target: str, payload: dict, _receipt: Any) -> dict:
         """Re-verify the canonical checkout immediately before provider transport."""
-        _canonical(root, args, tree)
-        return await board.send(preview["action"], payload)
+        try:
+            _canonical(root, args, tree)
+        except Exception:
+            raise core.RemoteActionNotSent() from None
+        try:
+            return await board.send(preview["action"], payload)
+        except NotSent:
+            raise core.RemoteActionNotSent() from None
 
     registry.register(core.ProcessorRegistration(
         name="github-working-view", profile_id="github-default", profile_version="1.0",

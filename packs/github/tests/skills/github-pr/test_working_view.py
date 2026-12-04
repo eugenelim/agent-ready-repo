@@ -332,3 +332,45 @@ def test_public_cli_preserves_named_exporter_refusals(tmp_path, monkeypatch, cap
     assert module.main(["preview", "--repository", str(tmp_path), "--source", "docs/feature.md",
                         "--item", "intent:feature"]) == 2
     assert json.loads(capsys.readouterr().out)["reason"] == diagnostic
+
+
+def test_old_pending_comment_recovers_before_a_new_source_version():
+    """Resolve the original exact effect before previewing newer canonical meaning."""
+    module, board, state, value = load(), Board(), {}, item()
+    board.issues[8] = {"number": 8, "id": "I_8", "title": "Authored",
+                       "body": "Human notes", "updated_at": "r1"}
+    original = module.prepare("fixture/repo", value, state, board, "issue", link=8, revision="old")
+    board.lose = True
+    with pytest.raises(TimeoutError):
+        asyncio.run(module.perform(original, state, board.send, board))
+    board.lose = False
+    value["body"] = "Newly reviewed requirements"
+    latest = module.prepare("fixture/repo", value, state, board, "content", revision="new")
+    assert latest["action"] == "update-content"
+    record = state[module.marker("fixture/repo", value["identity"])]
+    prior = record["comments"][original["payload"]["version"]]
+    assert prior["creator"] == "U_fixture"
+    assert prior["body_digest"] == module.digest(original["payload"]["body"])
+    asyncio.run(module.perform(latest, state, board.send, board))
+    assert len(board.notes) == 2
+    assert module.prepare("fixture/repo", value, state, board, "content",
+                          revision="new")["action"] == "verified"
+
+
+def test_advancing_source_cannot_clear_an_unresolved_old_comment():
+    """A missing original readback retains the exact quarantined payload."""
+    module, board, state, value = load(), Board(), {}, item()
+    board.issues[8] = {"number": 8, "id": "I_8", "title": "Authored",
+                       "body": "Human notes", "updated_at": "r1"}
+    original = module.prepare("fixture/repo", value, state, board, "issue", link=8, revision="old")
+    board.lose = True
+    with pytest.raises(TimeoutError):
+        asyncio.run(module.perform(original, state, board.send, board))
+    board.notes.clear()
+    value["body"] = "Newly reviewed requirements"
+    with pytest.raises(module.Refusal, match="original content"):
+        module.prepare("fixture/repo", value, state, board, "content", revision="new")
+    pending = state[module.marker("fixture/repo", value["identity"])]["pending_content"]
+    assert pending["payload"] == original["payload"]
+    assert pending["creator"] == "U_fixture"
+    assert len(board.calls) == 1

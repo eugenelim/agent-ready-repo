@@ -874,8 +874,8 @@ def test_github_refuses_body_rewrite_with_no_recorded_effect(
     assert calls == []
 
 
-@pytest.mark.parametrize("existing", [False, True])
-def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys, existing):
+@pytest.mark.parametrize("existing,stale", [(False, False), (True, False), (True, True)])
+def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys, existing, stale):
     """Drive source export, exact approval, core receipt, gh transport and replay."""
     import json
     import os
@@ -980,6 +980,34 @@ def test_normal_cli_uses_core_grant_then_readback(tmp_path, monkeypatch, capsys,
     (tmp_path / "approval.json").write_text(json.dumps(approval))
     apply = ["apply", *base, "--authority", "ledger.md", "--confirmation", "approval.json",
              "--approved-digest", preview["digest"]]
+    if stale:
+        original_send = module.Github.send
+        raced = False
+
+        async def race(self, action, payload):
+            nonlocal raced
+            if action == "update-content" and not raced:
+                issues[0]["updated_at"] = "r2"
+                raced = True
+            return await original_send(self, action, payload)
+
+        monkeypatch.setattr(module.Github, "send", race)
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert comments == []
+        assert 'status = "failed"' in authority.read_text()
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert module.main(["preview", *base], runner=runner) == 0
+        preview = json.loads(capsys.readouterr().out)
+        approval["binding"]["payload_digest"] = preview["digest"]
+        (tmp_path / "approval.json").write_text(json.dumps(approval))
+        apply[-1] = preview["digest"]
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert comments == []
+        approval["confirmation_id"] = "fixture-after-stale"
+        (tmp_path / "approval.json").write_text(json.dumps(approval))
     assert module.main(apply, runner=runner) == 0, capsys.readouterr().out
     assert json.loads(capsys.readouterr().out)["issue_id"] == "I_1"
     assert module.main(apply, runner=runner) == 0
