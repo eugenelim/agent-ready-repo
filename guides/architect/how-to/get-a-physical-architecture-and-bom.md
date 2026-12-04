@@ -41,7 +41,7 @@ The platform owner confirms placement, the security owner reviews permitted acti
 
 ### Worked example
 
-Suppose the receipt worker files a receipt through `IF-3`. The platform owner places runtime unit `UNIT-1` in the application zone. The records service sits in the partner zone. Security confirms that the workload identity may create receipts. The records service enforces that grant. Throughput remains open until the platform team supplies a load test.
+Suppose the receipt worker files a receipt through `IF-3`. The platform owner places runtime unit `UNIT-1` in the application zone. The records service sits in the partner zone. The proposed grant lets the workload identity create receipts, with enforcement by the records service. The security owner still needs to approve that scope before production promotion. Throughput remains open until the platform team supplies a load test.
 
 | Component | Unit | Zone crossing | Permission | Evidence still due |
 |---|---|---|---|---|
