@@ -2,7 +2,9 @@
 
 - **Slug:** github-intent-working-view
 - **Level:** feature
-- **Status:** Draft
+- **Status:** Fulfilled
+- **Accepted:** 2026-12-03 by the lifecycle owner for independent GitHub delivery.
+- **Fulfilled:** 2026-12-03 — [installed verification and coordinator evidence](../../specs/tracker-working-view-github/notes/verification-ledger.md).
 - **Owner:** GitHub pack maintainers
 - **Parent intent:** capability:external-tracker-projection
 - **Related intents:** intent:intent-backed-working-view, intent:delivery-state-and-flow-visibility

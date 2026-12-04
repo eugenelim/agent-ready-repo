@@ -872,3 +872,177 @@ def test_github_refuses_body_rewrite_with_no_recorded_effect(
     assert result.code == "unsupported_capability"
     assert result.command_calls == 0
     assert calls == []
+
+
+@pytest.mark.parametrize("existing,stale,lost", [
+    (False, False, False), (True, False, False), (True, True, False), (True, False, True),
+])
+def test_normal_cli_uses_core_grant_then_readback(
+    tmp_path, monkeypatch, capsys, existing, stale, lost,
+):
+    """Drive source export, exact approval, core receipt, gh transport and replay."""
+    import json
+    import os
+    import subprocess
+    from datetime import UTC, datetime
+
+    provider_path = ROOT / "packs/github/.apm/skills/github-refresh/scripts/working_view.py"
+    spec = importlib.util.spec_from_file_location("github_working_view_cli", provider_path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    env = dict(os.environ, GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
+               GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(tmp_path), *args],
+                                       env=env, text=True).strip()
+
+    git("init", "-q")
+    git("remote", "add", "origin", "https://github.com/fixture/repo.git")
+    source = tmp_path / "docs/product/intents/example.md"
+    source.parent.mkdir(parents=True)
+    source.write_text("# Export stories\n- **Slug:** example\n- **Level:** feature\n"
+                      "- **Parent intent:** none\n\n## Outcome\nExport blocked keys.\n")
+    git("add", ".")
+    git("commit", "-qm", "fixture")
+    revision = git("rev-parse", "HEAD")
+    core_path = ROOT / "packs/core/.apm/skills/work-intake/scripts/refresh.py"
+    core = module._load(core_path)
+    monkeypatch.setattr(module, "core_runtime", lambda *_args: core)
+    policy = tmp_path / ".work-intake.toml"
+    policy.write_text('[authorization.refresh]\n'
+                      'contract_version="refresh-authorization-policy.v1"\n'
+                      'draft_approver_roles=["product"]\n'
+                      'accepted_approver_roles=["product"]\n'
+                      'remote_mutation_approver_roles=["product"]\n')
+    authority = tmp_path / "ledger.md"
+    fence = chr(96) * 3
+    authority.write_text('# Receipt ledger\n' + fence + 'toml source-authority\n'
+                         'contract_version="source-authority.v1"\nmode="repo-origin"\n'
+                         'source_ref="docs/product/intents/example.md"\n'
+                         f'source_revision="{revision}"\n'
+                         'tracker_profile={id="github-default",version="1.0"}\n'
+                         '[owned_fields]\n' + fence + '\n')
+    issues, calls, comments, memberships = [], [], [], []
+    if existing:
+        issues.append({"number": 1, "node_id": "I_1", "title": "Authored",
+                       "body": "Human notes", "updated_at": "r1",
+                       "user": {"node_id": "U_human"},
+                       "repository_url": "https://api.github.com/repos/fixture/repo"})
+
+    lose_response = lost
+
+    def runner(argv, **kwargs):
+        nonlocal lose_response
+        path = argv[argv.index("--method") + 2]
+        method = argv[argv.index("--method") + 1]
+        payload = json.loads(kwargs["input"]) if kwargs.get("input") else None
+        calls.append((method, path, payload))
+        if path == "user":
+            response = {"node_id": "U_fixture"}
+        elif path == "graphql":
+            if payload["query"].startswith("mutation"):
+                memberships.append({"id": "PVTI_1", "content": {"id": "I_1"}})
+                response = {"data": {"addProjectV2ItemById": {"item": memberships[0]}}}
+            else:
+                response = {"data": {"node": {"id": "PVT_1", "items": {
+                    "nodes": memberships,
+                    "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
+        elif method == "POST" and path.endswith("/comments"):
+            comments.append({"id": 12, "body": payload["body"], "user": {"node_id": "U_fixture"},
+                             "issue_url": "https://api.github.com/repos/fixture/repo/issues/1",
+                           "repository_url": "https://api.github.com/repos/fixture/repo"})
+            response = comments[0]
+            if lose_response:
+                lose_response = False
+                raise subprocess.TimeoutExpired(argv, 30)
+        elif "comments?" in path:
+            response = [comments]
+        elif method == "POST":
+            assert payload and set(payload) == {"title", "body"}
+            issues.append({"number": 1, "node_id": "I_1", **payload, "updated_at": "r1",
+                           "user": {"node_id": "U_fixture"},
+                           "repository_url": "https://api.github.com/repos/fixture/repo"})
+            response = issues[0]
+        elif "?" in path:
+            response = [issues]
+        else:
+            response = issues[0]
+        return subprocess.CompletedProcess(argv, 0, json.dumps(response).encode(), b"")
+
+    base = ["--repository", str(tmp_path), "--source", source.relative_to(tmp_path).as_posix(),
+            "--item", "intent:example"]
+    if existing:
+        base.extend(["--link", "1"])
+    assert module.main(["preview", *base], runner=runner) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["action"] == ("update-content" if existing else "create")
+    assert not (tmp_path / ".git/github-working-view.json").exists()
+    now = datetime.now(UTC).isoformat()
+    approval = {"confirmation_id": "fixture-create", "confirmed_at": now,
+                "approver": {"identity": "fixture-owner", "role": "product",
+                             "confirmed_at": now, "authorization_source": "current-human-session"},
+                "binding": {"artifact_path": "ledger.md", "source_revision": revision,
+                            "profile_id": "github-default", "profile_version": "1.0",
+                            "destination": "gh://github.com/fixture/repo", "action": preview["action"],
+                            "target": preview["target"], "payload_digest": preview["digest"]}}
+    (tmp_path / "approval.json").write_text(json.dumps(approval))
+    apply = ["apply", *base, "--authority", "ledger.md", "--confirmation", "approval.json",
+             "--approved-digest", preview["digest"]]
+    if stale:
+        original_send = module.Github.send
+        raced = False
+
+        async def race(self, action, payload):
+            nonlocal raced
+            if action == "update-content" and not raced:
+                issues[0]["updated_at"] = "r2"
+                raced = True
+            return await original_send(self, action, payload)
+
+        monkeypatch.setattr(module.Github, "send", race)
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert comments == []
+        assert 'status = "failed"' in authority.read_text()
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert module.main(["preview", *base], runner=runner) == 0
+        preview = json.loads(capsys.readouterr().out)
+        approval["binding"]["payload_digest"] = preview["digest"]
+        (tmp_path / "approval.json").write_text(json.dumps(approval))
+        apply[-1] = preview["digest"]
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert comments == []
+        approval["confirmation_id"] = "fixture-after-stale"
+        (tmp_path / "approval.json").write_text(json.dumps(approval))
+    if lost:
+        assert module.main(apply, runner=runner) == 2
+        capsys.readouterr()
+        assert len(comments) == 1
+        assert 'status = "pending"' in authority.read_text()
+    assert module.main(apply, runner=runner) == 0, capsys.readouterr().out
+    assert json.loads(capsys.readouterr().out)["issue_id"] == "I_1"
+    assert module.main(apply, runner=runner) == 0
+    assert len([c for c in calls if c[0] == "POST"]) == 1
+    expected_receipt = 'status = "pending"' if lost else 'status = "succeeded"'
+    assert expected_receipt in authority.read_text()
+
+    if existing:
+        assert issues[0]["body"] == "Human notes"
+    project_args = [*base, "--operation", "project", "--project-id", "PVT_1"]
+    capsys.readouterr()
+    assert module.main(["preview", *project_args], runner=runner) == 0
+    membership = json.loads(capsys.readouterr().out)
+    approval["confirmation_id"] = "fixture-membership"
+    approval["binding"].update(action="project-membership", target="PVT_1",
+                               payload_digest=membership["digest"])
+    (tmp_path / "approval.json").write_text(json.dumps(approval))
+    assert module.main(["apply", *project_args, "--authority", "ledger.md",
+                        "--confirmation", "approval.json",
+                        "--approved-digest", membership["digest"]], runner=runner) == 0
+    capsys.readouterr()
+    assert module.main(["apply", *project_args], runner=runner) == 0
+    assert len(memberships) == 1 and len(issues) == 1

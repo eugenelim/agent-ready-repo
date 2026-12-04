@@ -15,7 +15,7 @@
       {"name": "gh", "minimum_version": "2.0", "purpose": "Approved fixed-host GitHub CLI boundary for acquisition and coordination write-back."}
     ]
   },
-  "input": {"arguments": "A resolved tracker-origin GitHub source, trusted configured host/repository, shared refresh policy, and exact confirmation."},
-  "output": {"artifacts": ["One redacted refresh write-back result and local remote-action receipt update."]},
+  "input": {"arguments": "A resolved tracker-origin issue or committed repository intent, selected repository and optional Project, shared policy and exact per-effect confirmation."},
+  "output": {"artifacts": ["A read-only preview or a verified per-effect receipt for issue content, parent or Project membership."]},
   "targets": {"default": {"file": "SKILL.md"}}
 }

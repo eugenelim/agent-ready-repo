@@ -1,0 +1,143 @@
+{
+  "preview": {
+    "action": "update-content",
+    "digest": "4bc42b9ab2b3c15d2209bddd62fa51f3eda29f9e2d2ac47ea8e0b5165e48e815",
+    "key": "60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169",
+    "payload": {
+      "body": "<!-- working-view-update:b84ee473ca2abf8f9599cbdc07e31deac4bcf821e79b96665b5f79c3008cbfb7 -->\nSource revision 2cf58787877da5d3015c9e058edc873fc76cc574\n<!-- working-view:60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169 -->\nExport blocked keys.\n\nCanonical records\n- intent:example \u2014 https://github.com/fixture/repo/blob/2cf58787877da5d3015c9e058edc873fc76cc574/docs/product/intents/example.md\n<!-- /working-view:60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169 -->",
+      "issue_id": "I_1",
+      "number": 1,
+      "prior_revision": "r1",
+      "version": "b84ee473ca2abf8f9599cbdc07e31deac4bcf821e79b96665b5f79c3008cbfb7"
+    },
+    "prior": {
+      "issue_id": "I_1",
+      "number": 1,
+      "state": "linked"
+    },
+    "protected_fields": [
+      "title on adopted issues",
+      "assignees",
+      "labels",
+      "state",
+      "milestone",
+      "Project fields",
+      "issue body"
+    ],
+    "target": "1"
+  },
+  "approval": {
+    "confirmation_id": "fixture-create",
+    "confirmed_at": "2026-12-04T01:23:44.201567+00:00",
+    "approver": {
+      "identity": "fixture-owner",
+      "role": "product",
+      "confirmed_at": "2026-12-04T01:23:44.201567+00:00",
+      "authorization_source": "current-human-session"
+    },
+    "binding": {
+      "artifact_path": "ledger.md",
+      "source_revision": "2cf58787877da5d3015c9e058edc873fc76cc574",
+      "profile_id": "github-default",
+      "profile_version": "1.0",
+      "destination": "gh://github.com/fixture/repo",
+      "action": "update-content",
+      "target": "1",
+      "payload_digest": "4bc42b9ab2b3c15d2209bddd62fa51f3eda29f9e2d2ac47ea8e0b5165e48e815"
+    }
+  },
+  "membership": {
+    "action": "project-membership",
+    "digest": "374573b9c97a7b6f7d7ad20228ccb0ac84c30f1e899e5b3f596b3074b4ed1678",
+    "key": "60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169",
+    "payload": {
+      "issue_id": "I_1",
+      "project_id": "PVT_1"
+    },
+    "prior": {
+      "comment_creator": "U_fixture",
+      "comment_id": "12",
+      "issue_id": "I_1",
+      "number": 1,
+      "projection_version": "b84ee473ca2abf8f9599cbdc07e31deac4bcf821e79b96665b5f79c3008cbfb7",
+      "state": "linked"
+    },
+    "protected_fields": [
+      "title on adopted issues",
+      "assignees",
+      "labels",
+      "state",
+      "milestone",
+      "Project fields",
+      "issue body"
+    ],
+    "target": "PVT_1"
+  },
+  "writes": [
+    [
+      "POST",
+      "repos/fixture/repo/issues/1/comments",
+      {
+        "body": "<!-- working-view-update:b84ee473ca2abf8f9599cbdc07e31deac4bcf821e79b96665b5f79c3008cbfb7 -->\nSource revision 2cf58787877da5d3015c9e058edc873fc76cc574\n<!-- working-view:60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169 -->\nExport blocked keys.\n\nCanonical records\n- intent:example \u2014 https://github.com/fixture/repo/blob/2cf58787877da5d3015c9e058edc873fc76cc574/docs/product/intents/example.md\n<!-- /working-view:60b04a34e89fab7fd2062612b0e2dbd08d09878d528122393cc8ece9ed6c5169 -->"
+      }
+    ],
+    [
+      "POST",
+      "graphql",
+      {
+        "query": "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{\nid items(first:100,after:$cursor){nodes{id content{... on Issue{id}}}\npageInfo{hasNextPage endCursor}}}}}",
+        "variables": {
+          "id": "PVT_1",
+          "cursor": null
+        }
+      }
+    ],
+    [
+      "POST",
+      "graphql",
+      {
+        "query": "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{\nid items(first:100,after:$cursor){nodes{id content{... on Issue{id}}}\npageInfo{hasNextPage endCursor}}}}}",
+        "variables": {
+          "id": "PVT_1",
+          "cursor": null
+        }
+      }
+    ],
+    [
+      "POST",
+      "graphql",
+      {
+        "query": "mutation($project:ID!,$issue:ID!){\naddProjectV2ItemById(input:{projectId:$project,contentId:$issue}){item{id}}}",
+        "variables": {
+          "project": "PVT_1",
+          "issue": "I_1"
+        }
+      }
+    ],
+    [
+      "POST",
+      "graphql",
+      {
+        "query": "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{\nid items(first:100,after:$cursor){nodes{id content{... on Issue{id}}}\npageInfo{hasNextPage endCursor}}}}}",
+        "variables": {
+          "id": "PVT_1",
+          "cursor": null
+        }
+      }
+    ],
+    [
+      "POST",
+      "graphql",
+      {
+        "query": "query($id:ID!,$cursor:String){node(id:$id){... on ProjectV2{\nid items(first:100,after:$cursor){nodes{id content{... on Issue{id}}}\npageInfo{hasNextPage endCursor}}}}}",
+        "variables": {
+          "id": "PVT_1",
+          "cursor": null
+        }
+      }
+    ]
+  ],
+  "authored_body": "Human notes",
+  "issue": "I_1",
+  "project_item": "PVTI_1"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "github-default",
+  "version": "1.0",
+  "capabilities": ["create", "update-content", "project-membership", "parent-link"],
+  "host": "github.com",
+  "create_fields": ["title", "body"],
+  "return_carrier": "versioned-comment",
+  "protected_fields": ["title on adopted issues", "body", "assignees", "labels", "state", "milestone", "Project fields"]
+}

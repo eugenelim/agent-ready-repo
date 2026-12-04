@@ -12,20 +12,20 @@ reference that is outside those measures. `none:none` suppresses projection.
 Object names are stable lowercase tokens. A label preserves a higher rung's
 identity and its relationship to the managed item carrying it.
 
-| Canonical | none | Linear | Jira Align | Jira Software |
-| --- | --- | --- | --- | --- |
-| product-vision | managed:markdown | trace:label | managed:theme | trace:description |
-| product-strategy | managed:markdown | trace:label | managed:theme | trace:description |
-| capability | managed:markdown | managed:initiative | managed:epic | trace:description |
-| feature | managed:markdown | managed:project | managed:feature | managed:epic |
-| intervening-intent | managed:markdown | trace:label | managed:capability | trace:description |
-| cross-repository-brief | managed:markdown | managed:issue | managed:story | managed:epic |
-| spec | trace:link | trace:link | trace:link | trace:link |
-| plan | trace:link | trace:link | trace:link | trace:link |
-| wave | trace:link | trace:link | trace:link | trace:link |
-| task | trace:link | trace:link | trace:link | trace:link |
-| retry | trace:link | trace:link | trace:link | trace:link |
-| story-as-trace | trace:link | trace:link | trace:link | trace:link |
+| Canonical | none | Linear | Jira Align | Jira Software | GitHub Issues + Projects |
+| --- | --- | --- | --- | --- | --- |
+| product-vision | managed:markdown | trace:label | managed:theme | trace:description | trace:link |
+| product-strategy | managed:markdown | trace:label | managed:theme | trace:description | trace:link |
+| capability | managed:markdown | managed:initiative | managed:epic | trace:description | trace:link |
+| feature | managed:markdown | managed:project | managed:feature | managed:epic | managed:issue |
+| intervening-intent | managed:markdown | trace:label | managed:capability | trace:description | trace:link |
+| cross-repository-brief | managed:markdown | managed:issue | managed:story | managed:epic | managed:issue |
+| spec | trace:link | trace:link | trace:link | trace:link | trace:link |
+| plan | trace:link | trace:link | trace:link | trace:link | trace:link |
+| wave | trace:link | trace:link | trace:link | trace:link | trace:link |
+| task | trace:link | trace:link | trace:link | trace:link | trace:link |
+| retry | trace:link | trace:link | trace:link | trace:link | trace:link |
+| story-as-trace | trace:link | trace:link | trace:link | trace:link | trace:link |
 
 The managed floor is the feature when the work stays within its repository.
 A delivery brief crossing repository boundaries is the component team's managed

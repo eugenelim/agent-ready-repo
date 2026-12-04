@@ -166,7 +166,7 @@
         "role": {"$ref": "#/$defs/shortString"},
         "confirmed_at": {"$ref": "#/$defs/timestamp"},
         "authorization_source": {"$ref": "#/$defs/shortString"},
-        "action": {"enum": ["trace-link", "display-status", "comment", "pull-request-link", "closure"]},
+        "action": {"enum": ["trace-link", "display-status", "comment", "pull-request-link", "closure", "create", "update-content", "parent-link", "project-membership"]},
         "target": {"$ref": "#/$defs/boundedString"},
         "status": {"enum": ["pending", "failed", "succeeded"]}
       }
