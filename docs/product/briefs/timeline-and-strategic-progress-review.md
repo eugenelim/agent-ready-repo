@@ -16,11 +16,28 @@ collects what each one obliges *this brief*, for a reader of this brief; it is
 not a substitute source for a spec to cite. This brief is not bound by that constraint: it states
 what a source says wherever a reader needs it to follow the argument.
 
+## Revalidation after the provider split
+
+The September decision above records eight open findings. The original shaping commit and PR preserve the count and revision, but provide no itemized reviewer report. The following reconciliation tests the current contracts independently. It does not reconstruct or individually close the historical findings.
+
+| Design question | Revised decision and test |
+| --- | --- |
+| Which organization supplies history? | Use one Jira or GitHub installation. Compare equivalent synthetic fixtures across installations. |
+| Which work counts? | Select distinct eligible units of the same team and comparable kind. Exercise native, projected, below-floor and unresolved identities. |
+| What is being forecast? | Name one unit and its evidenced commitment. A request for a batch finish or remaining time on ongoing work produces a reason. |
+| What supports the dates? | Use the nearest-rank p50 and p75 of usable historical durations. Exercise ten and eleven samples, missing starts and a cache hit. |
+| What survives copying the forecast? | Keep both dates, ranks, sample size and the as-of basis together. Label a business deadline separately. |
+| Which outcome did the sponsor declare? | Enumerate the intent scope and retain each declaration verbatim, including intents with no supplied observation. |
+| What evidence reached the review? | Attach an optional dated, sourced reading to its exact intent. Distinguish absent, invalid and unavailable inputs. |
+| What does delivery establish? | Preserve known scope and risk even on refusal. Show a completed initiative with a flat outcome alongside one with no reading. AI tags describe delivery activity. |
+
+The [architecture](../../architecture/delivery-observations.md#strategic-progress-review) identifies the provider and repository boundaries. The two specs own the executable examples.
+
 ## Outcome
 
-A team and the people it reports to can see, at once, when work is likely to
-land and whether the outcome is actually moving — as two separate answers that
-cannot be collapsed into one.
+For one comparable managed unit, a sponsor can read a dated historical range from commitment alongside the intended outcome and any supplied observation. For a larger initiative, the review reports known scope, risk and outcome evidence and explains why a finish estimate is unavailable.
+
+**Outstanding intent scope.** This cut cannot establish when several remaining units will finish or how much longer active work will take. Closing the full initiative forecasting outcome requires a separately reviewed model of remaining work, concurrency and duration conditional on time already spent. Shipping the two slices alone does not fulfill that broader outcome.
 
 The steerable input is how often a progress answer rests on a single number
 doing a job it cannot do.
@@ -29,13 +46,12 @@ doing a job it cannot do.
 
 - **A sponsor can state the forecast's uncertainty back in their own words**,
   and can say what would count as the outcome moving, separately from what would
-  count as the work finishing. This is the parent's proof signal.
+  count as the work finishing. This tests the single-unit cut. Sponsor comprehension remains an adoption measure.
 - **"We do not know whether it worked" renders as a result, not an error.** The
   parent's de-risk reframed the deliverable to exactly this: an empty outcome
   column beside a confident delivery number is itself the finding, and is the
   one thing a completion metric can never produce.
-- **A fixed business date and a probabilistic forecast are never
-  interchangeable** in anything this produces.
+- **The fixed business date and the historical range carry separate labels** in anything this produces.
 - **No forecast outruns its sample.** The parent inherits the ladder its sibling
   established; a forecast states the sample it rests on.
 
@@ -125,21 +141,13 @@ Measured or read on 2026-09-23.
   measures an organisation already has.
 - **The sample ladder is inherited, not re-derived.** FEAT-0012 fixed
   it; this brief enforces it for forecasts.
-- **Appetite: the first slice must make the gap visible before anything
-  improves it.** Recording that an outcome was never checked is worth shipping
-  on its own.
+- **Appetite.** The forecast is independently usable. The review makes missing evidence visible on its first release.
 
 ## Assumptions / Risks
 
 - **[Inherited, survived]** Outcome evidence can be sourced without a platform.
   Parent's de-risk; `to-validate`, no adopter has run it.
-- **[Open, and no confirmed slice settles it]** A declared outcome can carry a
-  measure, a baseline, an owner and a due date that a later reader can act on.
-  The cut carries no recording slice, so nothing here adds those fields; the
-  review renders whatever an outcome section holds. Owner: the lifecycle
-  owner, who decides whether that gap ever becomes a slice. The parent's
-  own corpus is the first test: of 14 intents that reached a terminal status,
-  zero record whether the outcome moved.
+- **[Open]** Whether an adopter supplies a meaningful reading. The review accepts an existing observation and identifies its source. The evidence owner remains accountable for the measure.
 - **[Risk]** The selection effect applies to this repository too. A slot nobody
   fills reproduces the 14-terminal-intents-to-zero result with extra machinery.
 - **[Risk]** A forecast range collapses to its optimistic end when transcribed
@@ -163,42 +171,9 @@ status.
 - `delivery-forecast-with-uncertainty` — the date half
 - `progress-review-two-answers` — the review that keeps the two answers apart
 
-**Why no slice records an outcome.** An intent's `## Outcome` section already
-declares the input, the lagging outcome and the guardrail at framing. What is
-missing is not a place to write a reading but a moment where the declaration
-is put in front of someone looking at delivery, and that is the review's job.
-Recording a reading stays prose in `## Outcome`, written by whoever has the
-number, with no schema and no obligation to come back.
+**Forecast slice.** Each provider uses its FEAT-0012 report rows to derive a dated reference range for one comparable unit at commitment. An unsupported request yields the reason and the missing evidence. The native path requires no intent tree.
 
-**Why the forecast is separable.** It is separable from its sibling in this
-brief, not from everything: a team gets a forecast with its uncertainty whether
-or not any outcome evidence exists. It is not separable from FEAT-0012, whose
-distributional slice authors the throughput it reads, so it cannot be built
-before that slice lands.
-
-**Why the review is a slice rather than an assembly.** The two separations live
-there. A review that merely displays both numbers has not done the work; keeping
-them from collapsing into each other is the feature's entire point, and that is
-sufficient reason on its own.
-
-**What each slice owns.**
-
-- **`delivery-forecast-with-uncertainty`** — a forecast with its range and its
-  sample, distinguishable from a committed date, over any scope the delivery
-  system can express. Provider-native completions are forecast; intent-backing
-  is a caller-supplied filter that defaults off, and resolving the linkage
-  belongs to a declared bridge skill. Accepted against: no rendered forecast
-  omits either its range or the sample size behind it, and no single date is
-  emitted as the headline value.
-- **`progress-review-two-answers`** — the review placing the forecast beside
-  the intent's declared outcome, read verbatim from `## Outcome`, with both
-  separations intact. **This slice owns the selection-effect constraint**:
-  showing a declared outcome with nothing recorded under it is what makes an
-  unchecked outcome as visible as a checked one, and it is the reason the
-  review cannot be an assembly of two numbers. Accepted against: a reader can
-  state the two answers separately, and an outcome with no reading renders as
-  its declaration above an explicit nothing rather than as a blank or an
-  omitted row.
+**Review slice.** The product-engineering pack reads a supplied forecast or refusal and an explicit set of repository intents. Each declaration appears alongside any separately supplied outcome reading. The review exposes the absence of a supplied reading even when every ticket is closed. It needs no tracker login and writes no outcome records.
 
 ## Governance references
 
@@ -221,7 +196,7 @@ so a spec can cite into it rather than restate the source.
   sibling. It owns the observations a forecast counts and the sample ladder this
   brief enforces rather than re-derives.
 - **[FEAT-0011](../intents/FEAT-0011-intent-backed-working-view.md)** — sibling.
-  It owns making work visible in a delivery system.
+  It owns the Jira working view. [FEAT-0039](../intents/FEAT-0039-github-intent-working-view.md) owns its GitHub equivalent.
 - **[CAP-0004](../intents/CAP-0004-external-tracker-projection.md)** — the
   capability. It owns the no-new-runtime guardrail and the rule that completion
   and outcome progress are reported as two numbers.

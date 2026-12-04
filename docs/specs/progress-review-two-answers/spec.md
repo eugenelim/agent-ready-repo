@@ -37,128 +37,144 @@ approvals, not how the approach evolved. -->
 
 ## Outcome
 
-A team and the people it reports to get two answers in one place — when work is
-likely to land, and what the work was supposed to change — without either
-standing in for the other. Success is that an outcome nobody has checked is as
-visible as one that moved.
+A reviewer can recover the delivery estimate, its limits, the fixed business
+date, and the evidence supplied for the intended outcome. An intent with no
+supplied observation remains visible with an explicit absence.
 
 ## What Changes
 
-- A review renders an intent's declared outcome verbatim beside the delivery
-  answer — `packs/product-engineering/`
-- An outcome with nothing recorded against it renders as its declaration above
-  an explicit nothing, never as a blank or an omitted row —
-  `packs/product-engineering/`
-- A review with no forecast available says so rather than dropping the
-  delivery answer — `packs/product-engineering/`
+The product-engineering pack provides an on-demand review skill. It composes a
+closed intent scope, a provider-independent forecast result, declared scope and
+risks, and optional outcome observations. The intent's complete `## Outcome`
+section stays visible as declared text.
 
 ## Durable Outputs
 
 | Semantic role | Applicability | Destination | Owner | Expected evidence | Closeout condition |
 | --- | --- | --- | --- | --- | --- |
-| Maintainer procedure | Applicable — the review is a skill an adopter runs and extends | `packs/product-engineering/` | this spec | the skill, stating both answers and both degradations | the skill names what it renders when each input is absent |
-| User promise | Applicable — the review is read by people outside the team, and the two separations are the promise | the established user-documentation surface | this spec | the separations stated where a reader meets a review | drafted before implementation approval |
-| Release history | Applicable — `product-engineering` changes | `docs/product/changelog.d/<fragment>.md` | this spec | one entry | the pack leads its own entry |
-| Current architecture | Not applicable — the review composes existing surfaces and introduces no new structure | — | — | — | — |
+| Maintainer procedure | Applicable | `packs/product-engineering/` | this spec | skill and versioned review-input example | invocation, missing inputs and failure handling documented |
+| User promise | Applicable | established product-engineering user guide | this spec | synthetic review with present and absent observations | full HTML report screenshot and instructions verified |
+| Release history | Applicable | `docs/product/changelog.d/<fragment>.md` | this spec | one product-engineering entry | validated fragment |
+| Current architecture | Applicable | `docs/architecture/delivery-observations.md` | this spec | links to forecasting and review ownership | architecture reflects the supplied-input boundary |
 
 ## Agent Rules
 
-The three-tier guard that keeps an implementing agent inside the lines.
-*Always do* applies without asking; *Ask first* requires human sign-off
-before proceeding; *Never do* is a hard rule, even under time pressure.
-
 ### Always do
 
-- Render each in-scope intent's whole `## Outcome` section verbatim, whatever
-  it contains, labelled as declared.
-- State the review's scope as a closed, enumerable set, and render every intent
-  in it.
-- Render the outcome answer without interpreting whether a reading exists. The
-  repository defines no reading representation, so the review reports the
-  section and adds nothing.
-- Keep the two answers in separate parts of the review, each readable alone.
-- Resolve the intent tree through the adopter's configured `[product]
-  output_dir`, not an assumed path.
-- Say which inputs were present and which were absent.
+- Resolve the intent tree using the configured `[product] output_dir` and the
+  existing intent skill's anchoring semantics.
+- Require an explicit, unique list of intent slugs. State that scope and render
+  every member, including a missing or malformed member with its reason.
+- Render each available intent's complete `## Outcome` text verbatim, labeled
+  "Declared outcome". HTML escapes the text and preserves its content.
+- Accept an optional, explicit outcome observation for each scoped slug. Each
+  record carries `measure`, `baseline`, `observed_value`, `source`,
+  `observed_at` and `owner`. Text values are nonempty strings.
+  `observed_at` is an offset-aware ISO-8601 instant no later than review time.
+  The source is displayed as supplied evidence and is never fetched.
+- Render a valid supplied record under "Supplied outcome observation" with all
+  fields and its date. Render "No outcome observation supplied" for a scoped
+  slug without a record, even if its declared text discusses results.
+- Keep the delivery answer and outcome answer in separately labeled parts.
+  A review-level scope description, fixed business date and known risks
+  accompany the delivery answer. An omitted date says "No fixed date supplied".
+  Omitted risks say "No risks supplied".
+- Consume the forecast slice's machine-readable result as supplied local input.
+  Preserve its subject, provider selection, team, unit, sample count, sample
+  window, acquisition time, percentile endpoints, reference start and method.
+  Preserve a refusal and its reason. Label a supplied fixed business date
+  separately from the forecast range. Reject conflicting supplied deadlines.
+- Bind both the forecast target identity and full provider selection to the supplied delivery scope and each observation
+  to exactly one scoped intent. Reject duplicate or out-of-scope observation
+  keys and a mismatched forecast subject. An unavailable delivery input stays
+  visible while the outcome part renders.
+- State the review generation time and retain the original acquisition and
+  observation times. Render supplied labels and evidence as escaped text.
+- Validate local input with bounded confined regular-file reads. Missing,
+  oversized, linked, malformed or unsupported-version input yields a controlled
+  diagnostic. A path selected by the caller is confined to its declared input
+  root. No remote document or source link is resolved during rendering.
 
 ### Ask first
 
-- Rendering a third answer. Two is the contract, and a third invites the
-  collapse the review exists to prevent.
-- Reading anything a delivery system holds. The review reads repository
-  artifacts and takes a forecast as supplied input.
+- Adding a new source acquisition integration or an outcome grading policy.
 
 ### Never do
 
-- Grade, score or judge what an `## Outcome` section contains. The review
-  renders what is there.
-- Define, require or detect a reading representation inside `## Outcome`. That
-  section's contract belongs to `intent` (frame mode), and the accepted cut carries no
-  slice that adds one.
-- Omit an in-scope intent for any reason, including that its outcome section
-  carries nothing beyond its declarations.
-- Present delivery completion as evidence of outcome movement.
-- Present a forecast as a committed date.
-
-- Call a delivery-system skill, or depend on a provider pack.
-- Violate CAP-0004's no-new-runtime guardrail.
+- Infer an observation from the prose in `## Outcome`, a completion count, an
+  assistance tag or an agent's assertion of success.
+- Write a reading representation into the intent template or edit source
+  intents while rendering a review.
+- Grade or score a supplied observation, judge causality, or label an intent
+  "checked" from the presence of a record.
+- Drop a scoped intent because its declaration or observation is unavailable.
+- Call a delivery-system skill, add a provider-pack dependency, write to a
+  tracker, or leave a resident process.
 
 ## Testing Strategy
 
-- **Outcome rendering: goal-based check.** The rendered review is checked
-  against the intent's `## Outcome` text for verbatim reproduction. A
-  paraphrase fails.
-- **Scope completeness: TDD.** Over a fixture tree, removing any single intent
-  from the rendered review fails the check. Asserting that *an* intent appears
-  would pass while another is silently dropped, which is the selection effect
-  this slice exists to defeat.
-- **Degradation: TDD.** With no forecast supplied, the review renders the
-  delivery answer as unavailable and still renders the outcome answer.
-- **Separation: goal-based check.** The two answers are checked to occupy
-  distinct parts of the rendered review, so neither can be read as the other.
-- **Path resolution: TDD.** The intent tree resolves through the configured
-  `output_dir`, including when it is absolute and when it is unset.
+- **Scope and observation rendering, TDD.** Synthetic fixtures contain three
+  explicitly scoped intents with present, absent and malformed evidence. Each
+  appears exactly once. Deleting any member fails the assertion.
+- **Verbatim declarations, goal-based check.** Extract rendered declared text
+  and compare it with each source section, including punctuation, markup,
+  non-ASCII text and HTML metacharacters. A paraphrase fails.
+- **Delivery composition, TDD.** Supplied forecast, refusal, missing forecast
+  and mismatched subject cover all delivery states. Fixed date labels and
+  original acquisition time survive each valid composition.
+- **Observation input, TDD.** Accept a complete record and reject missing
+  fields, invalid or future timestamps, duplicate keys and out-of-scope slugs.
+  A declaration that mentions a measurement without a supplied record still
+  renders the explicit absence.
+- **Paths and safety, TDD.** Exercise configured relative and absolute
+  `output_dir`, absent configuration, missing files, malformed sections,
+  unsupported input versions, symlinks, hardlinks and oversized input.
+- **Rendered guide, visual check.** Open synthetic HTML showing one observed
+  intent and one absent observation. Verify distinct answers, visible scope,
+  risks, fixed date and forecast/refusal, complete text, and readable output
+  without horizontal overflow at narrow and desktop widths.
 
 ## Acceptance Criteria
 
-- [ ] The review states its scope as a closed, enumerable set of intents.
-- [ ] Every intent in that scope appears in the rendered review. Omitting any
-      one fails.
-- [ ] Each appearing intent's whole `## Outcome` section is reproduced
-      verbatim, labelled as declared.
-- [ ] An intent whose `## Outcome` section carries nothing beyond its declared
-      measures renders those measures above an explicit statement that the
-      repository records nothing further, rather than a blank or an omitted
-      row.
-- [ ] The review classifies no intent as checked or unchecked, and renders no
-      such label.
-- [ ] The delivery answer and the outcome answer occupy distinct parts of the
-      rendered review.
-- [ ] With no forecast supplied, the review states the delivery answer is
-      unavailable and still renders the outcome answer.
-- [ ] With no intent tree resolvable, the review says so rather than rendering
-      an empty review.
-- [ ] No rendered review presents delivery completion as outcome movement.
-- [ ] No rendered review presents a forecast as a committed date.
-- [ ] The review renders no score, grade or judgement of a recorded reading.
-- [ ] The intent tree resolves through the adopter's configured `[product]
-      output_dir`.
-- [ ] The review calls no delivery-system skill, and
-      `packs/product-engineering` declares no provider pack as a dependency.
-- [ ] A review runs only when invoked and leaves no resident process.
+- [ ] GIVEN a v1 result from either provider WHEN its full selection and target ID match THEN both answers render. A changed selection, target ID or unsupported result version yields an explicit delivery-input diagnostic with the outcome section preserved. Conflicting fixed business dates fail the review input before output.
+
+- [ ] GIVEN three explicit scope members WHEN the review renders THEN all three
+      identities appear exactly once, including any missing or malformed intent.
+- [ ] GIVEN an available outcome section WHEN rendered THEN its full text is
+      reproduced verbatim under "Declared outcome".
+- [ ] GIVEN a complete supplied observation WHEN its scoped intent renders THEN
+      measure, baseline, observed value, source, observation time and owner appear.
+- [ ] GIVEN no record for a scoped intent WHEN its section renders THEN "No outcome
+      observation supplied" appears, regardless of claims in the declaration.
+- [ ] GIVEN duplicate keys, an out-of-scope slug, an incomplete record or a
+      future observation WHEN input is validated THEN a controlled diagnostic
+      identifies the invalid input and no successful review is emitted.
+- [ ] GIVEN a matching forecast WHEN composed THEN its scope, sample,
+      uncertainty, method and original evidence time remain visible.
+- [ ] GIVEN a refusal or missing forecast WHEN composed THEN the delivery part
+      states that condition while every scoped outcome remains visible.
+- [ ] GIVEN a forecast for another delivery subject WHEN composed THEN the
+      delivery input is rejected with an explicit mismatch.
+- [ ] GIVEN a fixed date and forecast WHEN rendered THEN "Fixed business date"
+      and "Forecast range" identify their respective values in distinct fields.
+- [ ] GIVEN supplied scope and risks WHEN rendered THEN both appear alongside
+      the delivery answer, with explicit absence labels for omitted fields.
+- [ ] GIVEN escaped markup in any supplied text WHEN HTML renders THEN it stays
+      text and source links cause no requests.
+- [ ] GIVEN configuration and file-boundary cases WHEN invoked THEN resolution
+      follows the intent skill and invalid inputs return controlled diagnostics.
+- [ ] GIVEN an independently installed product-engineering pack WHEN the review
+      runs THEN it needs no provider pack and leaves no resident process.
+- [ ] GIVEN the synthetic guide example WHEN opened THEN both answers and the
+      absent observation are readable at narrow and desktop widths.
 
 ## Follow-ons
 
-none
+Outcome acquisition integrations and judging whether a measurement is persuasive
+require their own accepted scope.
 
 ## Assumptions
 
-- What counts as evidence that an outcome moved. The accepted cut carries no
-  slice that adjudicates it, so it is a judgement made by whoever writes into
-  an intent's `## Outcome` section. The review reproduces that section without
-  grading it, so an unconvincing entry and a strong one look the same.
-  Answerable only once adopters have written some.
-- Whether reproducing a whole `## Outcome` section verbatim stays readable as
-  the reviewed set grows. Truncating it would reintroduce a judgement about
-  what matters, which this slice refuses, so the trade-off is visible rather
-  than resolved.
+The caller chooses the outcome measure and supplies evidence it can account for.
+A complete record establishes what was supplied. Its accuracy and causal meaning
+remain a review judgement.

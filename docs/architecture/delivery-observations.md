@@ -25,3 +25,22 @@ Measure calendar time, including waits, from the first evidenced commitment to t
 ## Distribution
 
 For percentile p and confidence g = 0.95, the minimum sample is the ceiling of log(1 − g) / log(p). This is the chance of sampling the tail at least once, rather than a precision guarantee for the estimate. The sample size counts distinct completed units with valid durations in the selected team, cohort and window. Disclose completions with missing durations. Suppress percentiles across multiple or unknown teams. Show nearest-rank percentiles with their sample size. For small samples, show count and range. No throughput trend is computed.
+
+## Strategic progress review
+
+FEAT-0013 adds two on-demand readers. A provider pack owns the forecast because it already understands the identity, acquisition scope and counting floor of its delivery report. Product-engineering owns the review because it can resolve the repository’s intent declarations.
+
+Organizations can run either provider independently. Moving the result between readers requires no credentials.
+
+| Boundary | Input | Result |
+| --- | --- | --- |
+| Provider forecast | One FEAT-0012 selection, one team, one comparable unit kind, an identified target and its observed commitment or explicitly planned start | A dated historical reference range as of commitment, a separately labeled conditional range for a planned start, or a refusal with the reason. Preserve scope, sample identity and acquisition time. |
+| Strategic review | Explicit intent scope, declarations, optional provider result, known risks, optional fixed date and supplied outcome readings | Two independently readable answers covering delivery and observed outcomes. Keep the deadline visible when the forecast is unavailable. |
+
+A percentile of completed cycle times describes a unit from commitment. It cannot give the remaining lifetime of an already active issue or the finish date of several issues running in parallel.
+
+The forecast selects usable rows before applying the sample floor. A business date, blockers and assistance labels may inform a discussion without changing the derived dates. The [forecast contract](../specs/delivery-forecast-with-uncertainty/spec.md) owns the selection rules and arithmetic.
+
+A declaration describes the intended change. An optional sourced observation supplies the baseline and reading for that intent. Preserve the declaration when a reading is missing, and show exactly which evidence was supplied.
+
+The review treats all input text as data and never follows an evidence link to generate a reading. The [review contract](../specs/progress-review-two-answers/spec.md) owns the transport fields and failure cases.

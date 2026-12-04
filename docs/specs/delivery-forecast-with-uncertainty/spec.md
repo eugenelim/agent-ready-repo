@@ -39,148 +39,159 @@ approvals, not how the approach evolved. -->
 
 ## Outcome
 
-A team and the people it reports to see when work is likely to land, as a range
-with the sample behind it, and cannot mistake it for a date somebody committed
-to. Success is that a reader who wanted a single date leaves with a range they
-can act on rather than a number they will quote back.
+A team sees a dated empirical completion range for one comparable managed unit
+from its evidenced active start. The range carries the history, assumptions
+and sample behind it. An unsupported request returns an explicit unavailable
+result with the evidence needed.
 
 ## What Changes
 
-- A forecast is derived from the observed completion distribution by empirical
-  percentile, with no simulation — `packs/atlassian/`, `packs/github/`
-- Every rendered forecast carries its range and its sample size —
-  `packs/atlassian/`, `packs/github/`
-- A forecast is refused where the sample cannot support one, rather than
-  rendered at low confidence — `packs/atlassian/`, `packs/github/`
+Each provider adds an invoked forecast mode over its own FEAT-0012 report
+JSON. The forecast supplies portable JSON and offline HTML for the strategic
+review. An organization installs Jira or GitHub independently.
 
 ## Durable Outputs
 
 | Semantic role | Applicability | Destination | Owner | Expected evidence | Closeout condition |
 | --- | --- | --- | --- | --- | --- |
-| Maintainer procedure | Applicable — a fifth delivery system needs the derivation and the refusal rule | each provider pack's SKILL.md | this spec | the derivation stated per pack | both packs state the same derivation |
-| Release history | Applicable — `atlassian` and `github` both change | each pack's changelog | this spec | one entry per pack | each changed pack leads its own entry |
-| User promise | Applicable — a forecast is read by people outside the team and the range-not-a-date distinction is the promise | the established user-documentation surface | this spec | the distinction stated where a reader meets a forecast | drafted before implementation approval |
-| Decision rationale | Applicable — choosing empirical percentiles over Monte Carlo rests on a measured absence and should not be silently re-litigated | recorded in this spec's assumptions and the plan's design decisions | this spec | the reason stated with its evidence | the plan names why simulation was not used |
+| Maintainer procedure | Applicable | each provider reporting skill | this spec | invocation and failure contract | separately installed entry points verified |
+| User promise | Applicable | existing provider reporting guides | this spec | range and unavailable examples | rendered examples and screenshots checked |
+| Release history | Applicable | docs/product/changelog.d/ | this spec | changed pack release entries | release validation passes |
+| Current architecture | Applicable | docs/architecture/delivery-observations.md | this spec | model and result boundary | independent design review completed |
 
 ## Agent Rules
 
-The three-tier guard that keeps an implementing agent inside the lines.
-*Always do* applies without asking; *Ask first* requires human sign-off
-before proceeding; *Never do* is a hard rule, even under time pressure.
-
 ### Always do
 
-- Derive the forecast from the observed completion distribution, by empirical
-  percentile over the real sample.
-- Render the range and the sample size together, in the same view as the
-  forecast.
-- State the moment the sample was taken.
-- Refuse where the sample cannot support a forecast, and say what would make
-  one possible.
+- Consume one provider's FEAT-0012 JSON with its original acquisition,
+  historical window, scope, rows, exclusions and gaps. Validate its row
+  timestamps and counting dispositions at this boundary.
+- Require a target with stable identity, exactly one managed unit, known
+  value team and team, item kind, the anchor appropriate to the request kind and an
+  explicit caller declaration of comparable historical identities. The
+  comparison-class description is a recorded assumption. Corroborate target
+  identity, scope, grouping, kind, floor and any observed start against its
+  report row. The comparison declaration names every matching class member
+  in the historical window and explains each exclusion. Equal issue types
+  or a shared epic alone do not establish comparability.
+- Select distinct accepted completions with a known start and an accepted end inside the
+  historical half-open completion window, with matching organization,
+  provider selection, known value team, team and item kind. The historical
+  window ends at or before the target's start anchor to prevent later
+  observations entering an as-of-start forecast.
+- Preserve FEAT-0012's four dispositions. Admit native and at-or-above.
+  Exclude below and unresolved with reasons. Resolve intent linkage in the
+  declared provider bridge. Apply the intent filter to target and history.
+- Sort full calendar-day cycle times. For n values, p50 is the element at
+  zero-based index ceil(0.50*n)-1 and p75 at ceil(0.75*n)-1. Add each
+  duration to the anchor using elapsed seconds in UTC. Preserve fractional
+  days and emit offset-aware UTC endpoint instants.
+- Require eleven distinct measurable comparable completions for this fixed
+  p50–p75 pair. Show both ranks and n. Explain the inherited 95% rule as
+  support for sampling a tail at least once. Future delivery coverage and
+  forecast calibration remain unvalidated.
+- Label a range anchored to an evidenced start as an as-of-start forecast.
+  A later acquisition or render preserves its anchor and endpoints.
+  A separately requested future planned_start_at is a conditional
+  planned-start scenario with its own label and a matching unstarted target. An explicit remaining_time request with as_of_at after active work
+  began returns in_progress_requires_residual_model.
+- Emit envelope_version=1 and explicit target_id, value_team, team and
+  item_kind with the complete provider selection in scope. Render the full
+  range or unavailable result first, alongside sample,
+  original acquisition, history window, comparison assumption and coverage.
+  Carry an optional fixed_business_date in its own labeled ISO calendar-date field.
+- Preserve observations, counts and evidence gaps when there is no
+  forecast. Return a stable reason and remedy for unavailable forecasts.
+  Treat malformed files, conflicting duplicate identities, changed scope
+  and invalid chronology as controlled command failures.
 
 ### Ask first
 
-- Reporting at a confidence other than the one the sibling slice's ladder uses.
-- Presenting more than one risk-appetite pair, which practitioners use but
-  which adds a second thing a reader can misquote.
+- Changing the percentile pair or admitting a model for multiple units,
+  queue time or residual duration.
 
 ### Never do
 
-- Run a Monte Carlo simulation or any method assuming a stable item-size
-  distribution.
-- Lead a rendered forecast with a standalone date. The first forecast-bearing
-  statement carries a range or a refusal.
-- Render a forecast without its range or without its sample size.
-- Violate ADR-0127 D4 by counting anything below the floor.
-- Borrow another team's completions to make a forecast possible.
-- Share an implementation between provider packs, or make one depend on
-  another.
+- Forecast an initiative, cluster or epic containing multiple remaining
+  managed units by adding or multiplying cycle percentiles.
+- Subtract elapsed time from a full-cycle percentile to obtain remaining
+  time. An in-flight request needs age-conditioned residual evidence.
+- Infer a start from creation, deadline, session events or the render clock.
+- Borrow another team's completions, combine organizations or providers,
+  count projected children below the floor, or infer native origin from
+  absent intent linkage.
+- Claim numerical future delivery probability, a 95% prediction interval,
+  validated forecast accuracy, schedule guarantee or causal AI savings.
+- Share runtime code or dependencies between provider packs, mutate a
+  tracker or leave a resident process.
 
 ## Testing Strategy
 
-- **Derivation: TDD.** Empirical percentile over a completion sample is a pure
-  function with a compressible invariant.
-- **Rendering completeness: goal-based check.** Every rendered forecast is
-  parsed and checked to carry both a range and a sample size. A render missing
-  either fails.
-- **Headline shape: goal-based check.** The first forecast-bearing statement
-  in rendered output is located and asserted to contain a range or a refusal.
-  "Headline" is that first statement, not a judgement about emphasis.
-- **Refusal: TDD.** A sample below the threshold produces a refusal naming what
-  would make a forecast possible, never a low-confidence number and never
-  silence.
-- **Cross-system agreement: TDD, integration surface.** One completion set
-  represented in both systems yields the same forecast from both computations.
+- **Derivation — TDD.** Distinct unsorted durations prove sorting, nearest
+  ranks, UTC arithmetic, fractional days and identical-duration behavior.
+- **Membership — TDD.** Exact identity assertions cover all dispositions,
+  intent filtering, duplicates, kind and team boundaries, comparison
+  classes, missing timestamps and accepted deliveries after reopening.
+- **Unavailable states — TDD.** Cover n=0,4,5,10,11,28,29, missing starts,
+  requests for in-flight remaining time, multiple units, unknown grouping
+  and gaps that affect history. Assert reason, remedy and absent endpoints.
+- **Public commands — TDD.** Each independently installed provider accepts
+  synthetic report and target files through its normal forecast entry.
+  Malformed files return controlled diagnostics without a traceback.
+- **Rendering — goal-based.** Verify first forecast-bearing content,
+  labeled deadline, original evidence time, explicit gaps and escaped
+  untrusted strings in offline HTML. Rerendering retains dated endpoints.
+- **Guides — visual.** Capture supported and unavailable HTML examples and
+  verify readable desktop and narrow layouts.
 
 ## Acceptance Criteria
 
-- [ ] A forecast is derived by empirical percentile over the observed
-      completion sample.
-- [ ] The range is bounded by two named percentiles from the set the sibling
-      slice emits, and both endpoints are rendered.
-- [ ] Each endpoint is rendered with its percentile and the schedule risk
-      that percentile represents. Percentile and sample-support confidence
-      are stated as separate things: the ladder's confidence is the same for
-      both endpoints and says nothing about which end carries more risk.
-- [ ] A forecast renders only when the sample supports both endpoint
-      percentiles at their own thresholds.
-- [ ] A sample supporting one endpoint but not the other yields the refusal,
-      naming which endpoint is unsupported and what sample would support it.
-      It is not a partial forecast and emits no forecast number.
-- [ ] No rendered forecast omits its range.
-- [ ] No rendered forecast omits the sample size behind it.
-- [ ] The first forecast-bearing statement in a rendered forecast contains
-      either a range or a refusal. A rendered forecast whose first such
-      statement is a standalone date fails.
-- [ ] A sample below the threshold produces a refusal that names what would
-      make a forecast possible.
-- [ ] A sample below the threshold produces no forecast number of any
-      confidence.
-- [ ] Every rendered forecast states the moment its sample was acquired from
-      the provider, not the moment the forecast was rendered.
-- [ ] A forecast built on a cached completion sample carries that sample's
-      original acquisition moment unchanged.
-- [ ] Every completion is classified into exactly one of four dispositions:
-      provider-native and non-projected; projected with a resolved floor and
-      at or above it; projected with a resolved floor and below it; or origin
-      or floor unresolved.
-- [ ] A provider-native completion and a projected completion at or above its
-      resolved floor both enter the sample. Absence of intent linkage is not
-      by itself proof of provider-native origin.
-- [ ] A projected completion below its resolved floor never enters the
-      sample.
-- [ ] A completion whose origin or floor cannot be resolved is excluded and
-      named, never counted.
-- [ ] No completion falls outside the four dispositions. A fixture containing
-      one of each, plus one contrived to escape them, fails on the last.
-- [ ] Both filter runs derive from one recorded completion set with one
-      recorded acquisition moment, and nothing but the filter varies between
-      them.
-- [ ] Over a provider-native set large enough to support both range
-      endpoints, omitting the filter forecasts every completion in it,
-      asserted by exact membership.
-- [ ] Over a mixed set, the omitted-filter run's membership is the whole set
-      and the supplied-filter run's is exactly the intent-backed subset, both
-      asserted by identity. Whether the two forecasts differ is a
-      consequence, not the assertion.
-- [ ] Resolving intent linkage happens in a skill the pack declares as a
-      bridge, never in this forecast.
-- [ ] The same completion set, represented in both delivery systems, yields
-      identical forecasts.
-- [ ] Neither provider pack imports from the other, and neither declares the
-      other as a dependency.
-- [ ] A forecast runs only when invoked and leaves no resident process.
+- [ ] GIVEN comparable durations 1 through 11 days in reverse order and a
+      July 1, 2026 UTC anchor, WHEN forecasting one unit, THEN p50 is 6 days
+      and p75 is 9 days, yielding July 7 and July 10, 2026 at 00:00 UTC.
+- [ ] GIVEN equivalent offsets and fractional days, WHEN deriving endpoints,
+      THEN UTC elapsed-second arithmetic preserves instants and never rounds
+      an endpoint to an earlier date.
+- [ ] GIVEN n=5 or n=10, WHEN p75 lacks support, THEN the result names
+      insufficient_sample, n and required n=11, with a remedy and absent
+      endpoints. At n=11 both endpoints appear.
+- [ ] GIVEN four dispositions and mixed intent backing, WHEN filtering,
+      THEN exact included identities match the eligible population and all
+      remaining identities have exclusion reasons.
+- [ ] GIVEN repeated memberships, WHEN rows are deduplicated, THEN n and
+      endpoints stay equal. Conflicting duplicates fail validation.
+- [ ] GIVEN missing start, multiple remaining units, incompatible history or
+      in-flight remaining-time request, WHEN invoked, THEN each produces
+      its documented unavailable reason and needed evidence.
+- [ ] GIVEN an as-of-start request, WHEN history ends after the anchor,
+      THEN input is rejected. Later acquisition or rendering alone leaves
+      the original as-of-start range unchanged and labeled.
+- [ ] GIVEN a prospective start scenario, WHEN rendering, THEN its
+      conditional planned-start label and anchor remain visible.
+- [ ] GIVEN a fixed deadline, WHEN rendering, THEN it has its own label
+      and the full range or unavailable result leads forecast content.
+- [ ] GIVEN equivalent synthetic provider reports in independent installs,
+      WHEN invoking the forecast command, THEN semantic results agree
+      without either provider importing or requiring the other.
+- [ ] GIVEN provider failures or malformed files, WHEN invoked, THEN a safe
+      command diagnostic appears and no invented empty sample is returned.
+- [ ] GIVEN a target absent from its report or contradicted by its report
+      row, WHEN validating, THEN the command fails with a safe diagnostic.
+- [ ] GIVEN omitted matching class members or unresolved membership gaps,
+      WHEN forecasting, THEN incomplete history is unavailable with reasons.
+- [ ] GIVEN untrusted strings, WHEN HTML renders, THEN content stays
+      escaped and the artifact needs no remote resources.
+- [ ] The command runs on demand and performs no tracker mutation.
 
 ## Follow-ons
 
-none
+An initiative forecast needs a selected throughput model, remaining scope,
+dependencies and calibration. A residual forecast needs age-conditioned
+history. Each requires its own design and evidence before admission here.
 
 ## Assumptions
 
-- Whether forecast accuracy holds under agent-driven throughput. No dated
-  source between 2023 and 2026 tests any throughput-based forecasting method
-  against agent-driven data, and the absence was searched for directly. Item
-  size is meanwhile measured changing character, which is the assumption a
-  simulation would rest on — which is why this slice does not simulate. The
-  open question is whether empirical percentiles degrade too, and only an
-  adopter running this over a real agent-driven sample can answer it.
+Historical applicability requires comparable work and stable-enough context.
+Empirical percentiles carry that assumption too. The caller declares
+comparability, and the report preserves it. Sample support alone establishes
+neither predictive accuracy nor the effect of agent assistance.
