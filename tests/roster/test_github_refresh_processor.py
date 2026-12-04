@@ -1046,3 +1046,10 @@ def test_normal_cli_uses_core_grant_then_readback(
     capsys.readouterr()
     assert module.main(["apply", *project_args], runner=runner) == 0
     assert len(memberships) == 1 and len(issues) == 1
+    capsys.readouterr()
+    assert module.main(["report-evidence", *base], runner=runner) == 0
+    evidence = json.loads(capsys.readouterr().out)
+    assert evidence["items"]["github:fixture/repo#1"] == {
+        "canonical_id": "intent:example", "issue_id": "I_1",
+        "intent_backed": True, "disposition": "at-or-above",
+    }

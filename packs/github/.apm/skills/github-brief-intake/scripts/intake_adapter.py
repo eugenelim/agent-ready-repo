@@ -463,6 +463,10 @@ def _reject_constant(value: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Expose deterministic validation and argv construction without credentials."""
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "delivery-report":
+        from delivery_observation import main as report_main
+        return report_main(arguments[1:])
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command", required=True)
     command = subparsers.add_parser("build-argv")

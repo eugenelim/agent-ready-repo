@@ -78,3 +78,9 @@ Project membership and parent relationships reconcile independently. Empty
 search results grant no permission to repeat an uncertain write. Preserve the
 mapping when moving the checkout. A lost mapping requires explicit linking
 before further effects.
+
+Use `working_view.py report-evidence --repository ROOT --source PATH` to
+export the verified local issue mappings for a read-only delivery report.
+Pass its JSON output as the report's provenance. Each entry binds the
+canonical unit to the repository, issue number and immutable issue ID.
+Pending mappings create no counting evidence.

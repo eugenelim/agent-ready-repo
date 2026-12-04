@@ -437,6 +437,14 @@ def test_live_cli_link_guarded_update_and_replay(
     assert len(writes) == 1 and set(writes[0]["fields"]) == {"description"}
     assert fields["description"]["content"][0] == note["content"][0]
     assert fields["labels"] == ["human"] and fields["summary"] == "Existing feature"
+    selection = ["report-evidence", "--repository", str(tmp_path), "--site", plan["site"],
+                 "--project", "EX", "--actor", "service-1", "--issue-type", "5"]
+    for path in sources:
+        selection.extend(["--source", path])
+    assert module.main(selection) == 0
+    evidence = json.loads(capsys.readouterr().out)
+    assert evidence["items"]["EX-8"]["canonical_id"] == "intent:feature"
+    assert evidence["items"]["EX-8"]["disposition"] == "at-or-above"
 
 
 def test_client_create_binds_adf_and_never_retries(

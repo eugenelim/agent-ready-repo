@@ -1,6 +1,6 @@
 # Spec: flow distribution sample honest
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127
@@ -133,64 +133,66 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] The gating table is computed from `n >= ln(1 - g) / ln(p)` at the
+- [x] The gating table is computed from `n >= ln(1 - g) / ln(p)` at the
       recorded confidence and the emitted percentile set, not written as
       literals in either pack.
-- [ ] That computation yields a threshold of 5 for the median, 11 for p75 and
+- [x] That computation yields a threshold of 5 for the median, 11 for p75 and
       29 for p90 at 95% confidence.
-- [ ] For every percentile in the emitted set, a sample one below its computed
+- [x] For every percentile in the emitted set, a sample one below its computed
       threshold renders no value for that percentile.
-- [ ] For every percentile in the emitted set, a sample at its computed
+- [x] For every percentile in the emitted set, a sample at its computed
       threshold renders a value for that percentile.
-- [ ] A sample below the median threshold renders a count, a range or a mean
+- [x] A sample below the median threshold renders a count, a range or a mean
       rather than nothing.
-- [ ] Every rendered percentile names the sample size behind it.
-- [ ] Every rendered reading states the moment the sample was acquired from
+- [x] Every rendered percentile names the sample size behind it.
+- [x] Every rendered reading states the moment the sample was acquired from
       the provider, not the moment it was rendered.
-- [ ] A reading served from `flow-metrics`' on-disk cache carries the
+- [x] A reading served from `flow-metrics`' on-disk cache carries the
       original acquisition moment, and it is distinguishable from render
       time.
-- [ ] Both packs derive their gating table from the same formula and confidence
+- [x] Both packs derive their gating table from the same formula and confidence
       and produce the same thresholds.
-- [ ] At each threshold boundary in the emitted set, the same completion set
+- [x] At each threshold boundary in the emitted set, the same completion set
       represented in both delivery systems yields identical output from both
       computations.
-- [ ] Every completion is classified into exactly one of four dispositions:
+- [x] Every completion is classified into exactly one of four dispositions:
       provider-native and non-projected; projected with a resolved floor and
       at or above it; projected with a resolved floor and below it; or origin
       or floor unresolved.
-- [ ] A provider-native, non-projected completion is included. Absence of intent
+- [x] A provider-native, non-projected completion is included. Absence of intent
       linkage is not by itself proof of this: ADR-0127 D5 resolves a floor
       from whether work crosses a repository boundary.
-- [ ] A projected completion at or above its resolved floor is included.
-- [ ] A projected completion below its resolved floor is excluded.
-- [ ] An completion whose origin or floor cannot be resolved is excluded and named
+- [x] A projected completion at or above its resolved floor is included.
+- [x] A projected completion below its resolved floor is excluded.
+- [x] An completion whose origin or floor cannot be resolved is excluded and named
       in the output, never silently dropped and never counted.
-- [ ] No completion falls outside the four dispositions. A fixture containing one
+- [x] No completion falls outside the four dispositions. A fixture containing one
       of each, plus one contrived to escape them, fails on the last.
-- [ ] Both filter runs derive from one recorded completion set with one
+- [x] Both filter runs derive from one recorded completion set with one
       recorded acquisition moment, and nothing but the filter varies between
       them.
-- [ ] Over a non-empty provider-native set, omitting the filter includes
+- [x] Over a non-empty provider-native set, omitting the filter includes
       every completion in it, asserted by exact membership rather than by the
       two runs differing.
-- [ ] Over a mixed set, the omitted-filter run's membership is the whole set
+- [x] Over a mixed set, the omitted-filter run's membership is the whole set
       and the supplied-filter run's membership is exactly the intent-backed
       subset, both asserted by identity.
-- [ ] Resolving intent linkage happens in a skill the pack declares as a
+- [x] Resolving intent linkage happens in a skill the pack declares as a
       bridge, never in this computation.
-- [ ] Throughput renders as a count for one stated window, with its sample.
-- [ ] The interface accepts exactly one window. A request naming a second
+- [x] Throughput renders as a count for one stated window, with its sample.
+- [x] The interface accepts exactly one window. A request naming a second
       window, or a comparison window, is refused.
-- [ ] No output of any form — rendered, structured, or returned to a caller —
+- [x] No output of any form — rendered, structured, or returned to a caller —
       carries a cross-window throughput value, delta, percentage change or
       trend indicator. Forbidding it only in the rendered view would leave an
       implementation free to compute and return it elsewhere.
-- [ ] No rendered output characterises a throughput figure as an
+- [x] No rendered output characterises a throughput figure as an
       improvement, a regression, or progress.
-- [ ] Neither provider pack imports from the other, and neither declares the
+- [x] Neither provider pack imports from the other, and neither declares the
       other as a dependency.
-- [ ] A computation runs only when invoked and leaves no resident process.
+- [x] A computation runs only when invoked and leaves no resident process.
+
+- [x] Existing Jira aggregate JSON retains its percentile keys and sample count. Per-issue consumers retain their existing fields. A stale cache format triggers a fresh acquisition.
 
 ## Follow-ons
 

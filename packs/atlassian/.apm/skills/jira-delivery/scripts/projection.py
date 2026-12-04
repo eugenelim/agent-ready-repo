@@ -434,7 +434,7 @@ def main(argv: list[str] | None = None, *, plan: dict | None = None, backend: An
             if reconfigure is not None:
                 reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["export", "preview", "apply"])
+    parser.add_argument("action", choices=["export", "preview", "apply", "report-evidence"])
     parser.add_argument("--repository", type=Path)
     parser.add_argument("--item")
     parser.add_argument("--approved-digest")
@@ -451,7 +451,7 @@ def main(argv: list[str] | None = None, *, plan: dict | None = None, backend: An
     parser.add_argument("--actor")
     args = parser.parse_args(argv)
     try:
-        if args.action == "export":
+        if args.action in {"export", "report-evidence"}:
             if args.repository is None or not all((
                 args.site,
                 args.project,
@@ -468,6 +468,24 @@ def main(argv: list[str] | None = None, *, plan: dict | None = None, backend: An
                 actor=args.actor,
                 source_repositories=args.source_repository,
             )
+            if args.action == "report-evidence":
+                view = preview(result)
+                _, common = cluster.launch._worktree(args.repository)
+                items = {}
+                with cluster.launch._transaction(common, clustered=True, read_only=True) as store:
+                    for row in view["items"]:
+                        record = store.get("working-view:" + row["marker"], {})
+                        if record.get("state") != "verified":
+                            continue
+                        if (record.get("repository") != result["repository"]
+                                or record["key"] in items):
+                            raise ValueError("ambiguous verified mapping")
+                        items[record["key"]] = {
+                            "issue_id": record["issue_id"], "canonical_id": row["id"],
+                            "disposition": "at-or-above", "intent_backed": True,
+                        }
+                result = {"scope": {"provider": "jira", "site": result["site"],
+                                    "project": result["project"]}, "items": items}
             print(json.dumps(result, ensure_ascii=True))
             return 0
         if plan is None:

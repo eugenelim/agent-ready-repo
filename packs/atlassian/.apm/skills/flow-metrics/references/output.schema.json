@@ -156,6 +156,7 @@
         },
         "state_config_sha":        { "type": "string" },
         "issuetype_config_sha":    { "type": "string" },
+        "acquired_at": {"type": "string", "format": "date-time"},
         "generated_at": {
           "type": "string",
           "description": "ISO-8601 UTC timestamp with a 'Z' suffix.",

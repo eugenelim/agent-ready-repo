@@ -212,7 +212,7 @@ def per_team_rollup(
             iter(buckets[team_name]),
             window,
             config,
-            include_subtasks=include_subtasks,
+            include_subtasks=include_subtasks, team_scope=team_name,
         )
         out.append(PerTeamRow(team=team_name, aggregates=block))
     return out

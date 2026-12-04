@@ -1,7 +1,7 @@
 # Plan: flow distribution sample honest
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** `packs/atlassian/.apm/skills/flow-metrics/SKILL.md`
   (nine metrics from Jira changelogs at p50, p75 and p90; Jira-only by pack, so
   it is extended here and not moved); `docs/specs/delivery-state-observation/`
@@ -128,7 +128,7 @@ supports, the sample size, and the moment the sample was taken.
 
 ### Interfaces & contracts
 
-No new interface. Each provider computes through the client its pack ships.
+The standalone provider command accepts one acquired snapshot or a live selection, one window, optional bridge evidence and a JSON or HTML format. Each provider computes through the client its pack ships.
 
 ### Component / module decomposition
 
@@ -174,6 +174,8 @@ No new dependency. Both packs already hold their transport.
 
 ### T1: the gating table is computed from the bound and gates every percentile
 
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
+
 **Depends on:** none
 
 **Tests:**
@@ -202,6 +204,8 @@ than an absence.
 
 ### T2: Jira Software reports a gated distribution over the vocabulary
 
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
+
 **Depends on:** T1, spec:delivery-state-observation/T2
 
 **Tests:**
@@ -218,6 +222,8 @@ rather than bare percentiles.
 **Touches:** packs/atlassian/.apm/skills/flow-metrics/**
 
 ### T3: GitHub Issues + Projects reports its own gated distribution
+
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
 
 **Depends on:** T1, spec:delivery-state-observation/T3
 
@@ -238,6 +244,8 @@ rather than bare percentiles.
 **Touches:** packs/github/.apm/skills/**
 
 ### T4: one completion set yields identical percentiles on both systems
+
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
 
 **Depends on:** T2, T3
 

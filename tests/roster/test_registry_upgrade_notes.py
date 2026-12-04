@@ -987,9 +987,9 @@ _RELEASED = {
     "product-strategy": ("0.2.11", _FRAGMENT),
     "experience-design": ("4.2.3", "docs/product/changelog.d/0e318311-3683-47df-bdaa-3f6216c1a004.md"),
     "desk-research": ("1.1.11", _FRAGMENT),
-    "atlassian": ("0.11.2", "docs/product/changelog.d/81a5f80d-fc6c-4f70-80f8-cd4d95ee42ba.md"),
+    "atlassian": ("0.11.3", "docs/product/changelog.d/e6f40a3d-c030-42bb-96dd-88749ef5e2ed.md"),
     "linear": ("0.3.7", "docs/product/changelog.d/5eea79b1-7795-49d2-a6e7-7d8bc5297a01.md"),
-    "github": ("0.3.6", "docs/product/changelog.d/358478ab-be2e-4f62-bdcd-3c01cf918bec.md"),
+    "github": ("0.3.7", "docs/product/changelog.d/e6f40a3d-c030-42bb-96dd-88749ef5e2ed.md"),
     "product-engineering": ("2.0.8", "docs/product/changelog.d/358478ab-be2e-4f62-bdcd-3c01cf918bec.md"),
 }
 

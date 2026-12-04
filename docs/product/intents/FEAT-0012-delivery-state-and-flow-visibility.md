@@ -1,7 +1,8 @@
 # Intent: "where is this, and what's stuck" has the same answer whatever tracker you run
 
 - **Slug:** `delivery-state-and-flow-visibility`
-- **Status:** Accepted
+- **Status:** Fulfilled
+- **Fulfilled:** 2026-12-03 — [installed Jira and GitHub evidence](../../specs/delivery-state-observation/notes/verification-ledger.md).
 - **Accepted:** 2026-09-24 by eugenelim, lifecycle owner. The basis: framed and reviewed clean in intent mode at revision `7341e0ff7c3a3d7b`; de-risked with a surviving verdict on published minimums and a computed tolerance ladder; the thin-sample question closed by spike rather than deferred; and decomposed into a delivery brief. **The shaping review predates later material edits** — the ADR-0127 range, the D4 counting bound and the spike disposition — so it is evidence for the bet rather than for the current text.
 - **Nonmaterial correction 2026-11-04 by eugenelim, lifecycle owner.** Cross-references to the sibling tracker-projection intents named them by their pre-renumbering ordinals (FEAT-0010, FEAT-0011, FEAT-0012) and linked files that no longer exist; they now name the current files and ordinals. Identity binds to each intent's `Slug:`, so no reference changed meaning. The text decides nothing new.
 - **Level:** feature
@@ -443,10 +444,10 @@ For Jira, reuse the issue timelines and per-issue rows in [flow-metrics](../../.
 
 Start with the brief's current-state slice. Prove a blocker remains visible on an empty completion window. Then check the distribution slice against the same sample thresholds across providers.
 
-## Provider inputs after Jira working-view delivery
+## Provider inputs after both working views shipped
 
 For an intent-filtered reading, have the caller supply the verified Jira issue mapping to identify the managed feature or receiving repository’s brief. Read state history and blocker evidence from Jira. Record observation time, source and coverage. Keep missing history unknown. A verified projection establishes identity; its creation receipt supplies no start or completion timestamp for work already under way.
 
-For GitHub, an existing issue and an explicitly selected Project can supply a read-only fixture before the [GitHub working view](FEAT-0039-github-intent-working-view.md) ships. Pin the repository, issue and Project item independently. An open issue can be waiting while its Project status says Backlog. Show both facts and the prerequisite with its evidence. A merged PR, accepted architecture checkpoint or completed session alone does not finish the feature.
+For GitHub, an existing issue and an explicitly selected Project supply the independent observation scope. The [shipped GitHub working view](FEAT-0039-github-intent-working-view.md) can establish a managed issue identity. It grants no reporting requirement to create or update that issue. Pin the repository, issue and Project item independently. An open issue can be waiting while its Project status says Backlog. Show both facts and the prerequisite with its evidence. A merged PR, accepted architecture checkpoint or completed session alone does not finish the feature.
 
 Compare independent organizations using the same synthetic workload. Count one managed unit once despite multiple Project views, linked PRs or worker waves. With zero completions, return the current blockers. With missing Project access, show issue-level evidence and identify the missing board coverage. The epic, team and value-team report may separately count stories and AI-assistance tags; keep its denominator explicit.

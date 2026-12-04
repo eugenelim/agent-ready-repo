@@ -753,6 +753,14 @@ jobs:
         if: "!cancelled() && steps.python.conclusion == 'success'"
         run: python -m pytest tests/roster/test_registry_upgrade_notes.py
 
+      - name: pytest delivery flow report (roster-owned)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tests/roster/test_delivery_flow_report.py
+
+      - name: pytest delivery provider agreement (roster-owned)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tests/roster/test_delivery_provider_agreement.py
+
       - name: pytest header-readiness source-authority parity (roster-owned)
         if: "!cancelled() && steps.python.conclusion == 'success'"
         run: python -m pytest tests/roster/test_header_readiness_source_authority_parity.py

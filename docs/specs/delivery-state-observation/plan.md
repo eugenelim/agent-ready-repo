@@ -1,7 +1,7 @@
 # Plan: delivery state observation
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** `packs/atlassian/.apm/skills/jira/SKILL.md` (JQL
   search, issue and changelog reads); `packs/atlassian/.apm/skills/flow-metrics/SKILL.md`
   (the incumbent metric vocabulary any cross-system meaning reconciles with,
@@ -121,7 +121,7 @@ not from a provider's created timestamp.
 
 ### Interfaces & contracts
 
-No new interface. Each provider reads through the client its pack already
+The standalone provider command accepts one acquired snapshot or a live selection, one window, optional bridge evidence and a JSON or HTML format. Each provider reads through the client its pack already
 ships.
 
 ### Component / module decomposition
@@ -162,6 +162,8 @@ stated requirements of their packs. No new dependency.
 
 ### T1: every vocabulary term is defined without naming a provider field
 
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
+
 **Depends on:** none
 
 **Tests:**
@@ -184,6 +186,8 @@ a reader could implement against a system neither pack supports.
 
 ### T2: Jira Software reports all four observations against the vocabulary
 
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
+
 **Depends on:** T1
 
 **Tests:**
@@ -198,6 +202,8 @@ term it satisfies.
 **Touches:** packs/atlassian/.apm/skills/**
 
 ### T3: GitHub Issues + Projects reports the same four, independently
+
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
 
 **Depends on:** T1
 
@@ -215,6 +221,8 @@ term it satisfies.
 **Touches:** packs/github/.apm/skills/**
 
 ### T4: the same work read on both systems yields identical vocabulary values
+
+**Verification mode:** TDD and an installed goal-based check recorded in [the delivery verification ledger](../delivery-state-observation/notes/verification-ledger.md).
 
 **Depends on:** T2, T3
 

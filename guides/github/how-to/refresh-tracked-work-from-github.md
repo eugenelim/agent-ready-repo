@@ -46,3 +46,15 @@ Next, [intake GitHub work into the repository](intake-a-github-milestone-as-a-br
 With the GitHub and core packs installed, give the agent a pinned feature intent, the repository and the selected Project. Ask it to preview the existing issue or new issue first. Review the Project membership separately. After a partial write, ask it to verify the issue and Project item before retrying.
 
 To resume delivery, give one coordinator the issue with its described repository pointers or equivalent inline requirements. It shapes the first worker contract and resumes later waves from the brief and accepted evidence. Shaped updates appear as versioned issue comments, preserving the original description.
+
+## Read delivery progress without updating issues
+
+Ask the agent to run **delivery observation** in `github-brief-intake`. Select the repository and, for a board-specific report, its Project. Supply the fields used for value team, team and epic. Include either a known native-only selection or verified counting evidence for mixed work.
+
+> Read our selected Project for June 1 through June 29 UTC. Show issue state, board status, blockers and elapsed time. Group progress by value team, team and epic. Produce an offline HTML report and identify the stories with the ai-assisted label.
+
+The end of the window is exclusive. For this example use June 30 at 00:00 UTC. A merged worker PR or another Project membership adds no feature completion. If the board is inaccessible, inspect the coverage message before interpreting counts.
+
+![Synthetic GitHub report showing epic progress, AI tag coverage and observed cycle times.](images/github-delivery-flow.png)
+
+A tagged story, an untagged story and a story with unreadable labels belong to separate cohorts. The sample size counts stories with observed start and completion times. A waiting note retains its attribution. An evidenced open prerequisite can mark an issue blocked even while its board status remains Backlog.

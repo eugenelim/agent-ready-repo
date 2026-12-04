@@ -3,7 +3,8 @@
 - **Slug:** `delivery-state-and-flow-visibility`
 - **Received:** 2026-09-23
 - **Owner:** eugenelim, Platform Core maintainer
-- **Status:** Ready
+- **Status:** Shipped
+- **Cut-closed:** 2026-12-03 Both provider observations and the one-window distribution shipped with independent installation evidence.
 - **Ready confirmed:** 2026-09-24 by eugenelim, lifecycle owner, **on owner authority over an open review**. Bound to revision `074c89b407fba6e7`, which returned `Findings` — one independent review round returning 9 findings, nine of them recorded and unresolved at this transition. `author-delivery-brief` requires a revision-bound `Clean`; the owner took the gate instead, and this line is the record of that. Slice membership and status are the Spec map's; this line does not restate them.
 - **Parent intent:** intent:delivery-state-and-flow-visibility
 
@@ -28,7 +29,7 @@ which obliges an integration pack to return value with none of this
 repository's machinery installed — an intent-backed-only reading returns
 nothing for a team that has adopted nothing.
 
-Today that question is answerable on Jira Software and nowhere else. The
+Both working views now identify managed delivery units. Each organization reads its own provider selection using the [delivery observation vocabulary](../../architecture/delivery-observations.md). Report current state even without completions, sample-qualified flow within one window, and tagged story coverage by value team, team and epic. The
 steerable input is how much of the answer depends on which system a team
 happens to use.
 

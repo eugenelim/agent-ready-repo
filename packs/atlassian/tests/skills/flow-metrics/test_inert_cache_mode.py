@@ -201,3 +201,39 @@ def test_inert_mode_creates_no_cache_directory(fm, tmp_path, monkeypatch):
     assert not (tmp_path / ".context").exists(), (
         "an inert run must not materialise the cache directory"
     )
+
+
+def test_cached_acquisition_is_independent_of_render_time(fm_cache, tmp_path):
+    """An empty, cached scope keeps its acquisition moment after the cache is reread."""
+    when = "2026-06-01T10:00:00+00:00"
+    assert list(fm_cache.write_cache_tee(tmp_path, "sample", iter(()), acquired_at=when)) == []
+    meta = {}
+    assert list(fm_cache.read_cache(tmp_path, "sample", metadata=meta)) == []
+    assert meta == {"acquired_at": when}
+
+
+def test_legacy_percentile_wire_keys_keep_sample_gates(fm):
+    """Old mode preserves the result type and publishes only supported nearest ranks."""
+    aggregate = importlib.import_module(f"{_FM_NAME}.aggregate")
+    assert aggregate._percentiles(list(range(1, 12))) == aggregate.PercentileStat(6, 9, None, 11)
+
+
+def test_cached_cli_report_preserves_original_acquisition(fm, tmp_path, monkeypatch):
+    """Two ordinary renders reuse the observed scope and keep separate render times."""
+    import json
+    from datetime import UTC, datetime
+
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fetch(fm, monkeypatch)
+    upstream = importlib.import_module(f"{_FM_NAME}.upstream")
+    monkeypatch.setattr(upstream.JiraClient, "whoami", lambda self: {"accountId": "reader"})
+    metadata = []
+    for day in (1, 2):
+        instant = datetime(2026, 2, day, tzinfo=UTC)
+        monkeypatch.setattr(fm.clock, "today_utc", lambda instant=instant: instant)
+        output = tmp_path / f"report-{day}.json"
+        assert fm.main([*_SCOPE_ARGS, "--output", str(output)]) == 0
+        metadata.append(json.loads(output.read_text())["meta"])
+    assert seen["fetched"] == 1
+    assert metadata[0]["acquired_at"] == metadata[1]["acquired_at"] == "2026-02-01T00:00:00+00:00"
+    assert metadata[0]["generated_at"] != metadata[1]["generated_at"]
