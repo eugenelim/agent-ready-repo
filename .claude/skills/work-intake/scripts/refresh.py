@@ -25,6 +25,10 @@ class RefreshRefusal(ValueError):
     """A stable, redacted refusal safe to return to the caller."""
 
 
+class RemoteActionNotSent(Exception):
+    """A registered handler proves it stopped before any remote mutation."""
+
+
 RESULT_CODES = frozenset(
     {
         "accepted_field_not_local",
@@ -1584,6 +1588,12 @@ async def dispatch_remote_action(
     try:
         result = await handler(binding.target, reviewed, receipt)
         receipt_store.record(replace(receipt, status="succeeded"))
+    except RemoteActionNotSent:
+        try:
+            receipt_store.record(replace(receipt, status="failed"))
+        except Exception:
+            raise RefreshRefusal("remote_effect_unknown") from None
+        raise RefreshRefusal("remote_action_not_sent") from None
     except Exception:
         raise RefreshRefusal("remote_effect_unknown") from None
     return result
