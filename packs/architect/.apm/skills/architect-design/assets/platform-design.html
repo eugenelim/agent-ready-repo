@@ -281,30 +281,33 @@
           <div class="drawing">
             <svg viewBox="0 0 900 168" role="img" aria-labelledby="sys-target-title sys-target-desc">
               <title id="sys-target-title">Target architecture overview</title>
-              <desc id="sys-target-desc">The notification producer and broker supply the worker. The partner Records API accepts receipt filings. The broker is a platform resource, separate from the worker runtime.</desc>
+              <desc id="sys-target-desc">The notification producer publishes through RES-1 to UNIT-1 on IF-2. The worker calls the external Records API on IF-3. Dashed arrows show messages and the solid arrow shows the API call.</desc>
               <defs><marker id="sys-target-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3a5875"/></marker></defs>
-              <rect x="8" y="9" width="266" height="134" rx="5" class="boundary"/>
-              <text x="20" y="29" class="group-label" text-anchor="start">Application tier</text>
-              <rect x="307" y="9" width="282" height="134" rx="5" class="boundary"/>
-              <text x="319" y="29" class="group-label" text-anchor="start">Messaging tier</text>
-              <rect x="622" y="9" width="267" height="134" rx="5" class="boundary"/>
-              <text x="634" y="29" class="group-label" text-anchor="start">Application tier</text>
-              <rect x="26" y="66" width="224" height="48" rx="5" class="service"/>
-              <text x="138.0" y="85" class="name" text-anchor="middle">Notification service</text>
-              <text x="138.0" y="103" class="key" text-anchor="middle">COMP-1</text>
-              <rect x="330" y="66" width="234" height="48" rx="5" class="data"/>
-              <text x="447.0" y="85" class="name" text-anchor="middle">Completion stream</text>
-              <text x="447.0" y="103" class="key" text-anchor="middle">RES-1 · delivery.sent</text>
-              <rect x="644" y="66" width="224" height="48" rx="5" class="service"/>
-              <text x="756.0" y="85" class="name" text-anchor="middle">Receipt worker</text>
-              <text x="756.0" y="103" class="key" text-anchor="middle">COMP-2 · UNIT-1</text>
-              <path d="M 251 90 L 328 90" class="wire message" marker-end="url(#sys-target-arrow)"/>
-              <text x="289.5" y="81.0" class="edge-label" text-anchor="middle">IF-2</text>
-              <path d="M 565 90 L 642 90" class="wire message" marker-end="url(#sys-target-arrow)"/>
-              <text x="603.5" y="81.0" class="edge-label" text-anchor="middle">IF-2</text>
+              <rect x="8" y="9" width="644" height="143" rx="5" class="boundary"/>
+              <text x="20" y="29" class="group-label" text-anchor="start">Notifications · production</text>
+              <rect x="699" y="9" width="191" height="143" rx="5" class="boundary"/>
+              <text x="711" y="29" class="group-label" text-anchor="start">Partner · external</text>
+              <rect x="24" y="69" width="139" height="48" rx="5" class="service"/>
+              <text x="93.5" y="88" class="name" text-anchor="middle">Notification svc</text>
+              <text x="93.5" y="106" class="key" text-anchor="middle">COMP-1</text>
+              <rect x="222" y="69" width="162" height="48" rx="5" class="data"/>
+              <text x="303.0" y="88" class="name" text-anchor="middle">Event broker</text>
+              <text x="303.0" y="106" class="key" text-anchor="middle">RES-1 · delivery.sent</text>
+              <rect x="450" y="69" width="180" height="48" rx="5" class="service"/>
+              <text x="540.0" y="88" class="name" text-anchor="middle">Receipt worker</text>
+              <text x="540.0" y="106" class="key" text-anchor="middle">COMP-2 · UNIT-1</text>
+              <rect x="711" y="69" width="166" height="48" rx="5" class="external"/>
+              <text x="794.0" y="88" class="name" text-anchor="middle">Records API</text>
+              <text x="794.0" y="106" class="key" text-anchor="middle">EXT-1</text>
+              <path d="M 164 93 L 220 93" class="wire message" marker-end="url(#sys-target-arrow)"/>
+              <text x="192.0" y="84.0" class="edge-label" text-anchor="middle">IF-2</text>
+              <path d="M 385 93 L 448 93" class="wire message" marker-end="url(#sys-target-arrow)"/>
+              <text x="416.5" y="84.0" class="edge-label" text-anchor="middle">IF-2</text>
+              <path d="M 631 93 L 709 93" class="wire call" marker-end="url(#sys-target-arrow)"/>
+              <text x="670.0" y="84.0" class="edge-label" text-anchor="middle">IF-3</text>
             </svg>
           </div>
-          <figcaption>The notification producer and broker supply the worker. The partner Records API accepts receipt filings. The broker is a platform resource, separate from the worker runtime.</figcaption>
+          <figcaption>The notification producer publishes through RES-1 to UNIT-1 on IF-2. The worker calls the external Records API on IF-3. Dashed arrows show messages and the solid arrow shows the API call.</figcaption>
         </figure>
         <figure class="model">
           <h3>Production deployment</h3>
