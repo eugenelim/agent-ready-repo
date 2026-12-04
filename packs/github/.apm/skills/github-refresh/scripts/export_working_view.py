@@ -37,11 +37,14 @@ def _installed(path: Path):
 def _git(root: Path, *arguments: str) -> str:
     """Read local Git with bounded pipes and without inherited repository overrides."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    runner = _installed(Path(__file__).resolve().parents[2]
-                        / "github-brief-intake/scripts/intake_adapter.py")
+    runner = _installed(
+        Path(__file__).resolve().parents[2] / "github-brief-intake/scripts/intake_adapter.py"
+    )
     result = runner._run_gh_bounded(
         ["git", "--no-replace-objects", "-C", str(root), *arguments],
-        env=env, timeout=30, max_bytes=2 * 1024 * 1024,
+        env=env,
+        timeout=30,
+        max_bytes=2 * 1024 * 1024,
     )
     return result.stdout
 
@@ -84,7 +87,9 @@ def bounded_parents(
         result[item] = parent if len(visited) - 1 <= limits["nested_levels"] else None
     counts = collections.Counter(parent for parent in result.values() if parent is not None)
     if any(count > limits["children_per_parent"] for count in counts.values()):
-        raise ProjectionRefusal(f"fan-out exceeds {limits['children_per_parent']} children per parent")
+        raise ProjectionRefusal(
+            f"fan-out exceeds {limits['children_per_parent']} children per parent"
+        )
     return result
 
 
@@ -150,7 +155,9 @@ def export(
             nodes[key] = node
             level = node["level"]
             if level not in UPPER | {"feature", "brief"}:
-                name = level if SLUG.fullmatch(level) and len(level) <= 60 else "invalid level name"
+                name = (
+                    level if SLUG.fullmatch(level) and len(level) <= 60 else "invalid level name"
+                )
                 raise ProjectionRefusal(f"unmapped canonical level: {name}")
             chain.append(key)
             parent = _field(node["text"], "Parent intent")

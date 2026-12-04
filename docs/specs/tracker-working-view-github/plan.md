@@ -1,7 +1,7 @@
 # Plan: tracker working view github
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** `packs/github/.apm/skills/github-refresh/SKILL.md` (the shipped
   confirmed write-back, transported by `gh issue comment`, `gh issue edit
   --add-label` and `gh issue close`);
@@ -150,7 +150,7 @@ requirement. No new dependency.
 
 ### T1: GitHub issue projection writes run through the bounded action set, and intake stays read-only
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** Manual QA. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** spec:bounded-remote-create-action/T2
 
@@ -176,7 +176,7 @@ is untouched.
 
 ### T2: the vendor limits come from a dated extract, not from literals
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** TDD. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** none
 
@@ -197,7 +197,7 @@ its limit.
 
 ### T3: the reference tree projects onto an empty repository and collapses beyond GitHub's depth
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** TDD. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** T1, T2, spec:tracker-projection-profile-table/T2
 
@@ -220,7 +220,7 @@ asserts the surplus rungs present rather than absent.
 
 ### T4: projecting onto a populated repository creates no duplicate
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** TDD. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** T3
 
@@ -238,7 +238,7 @@ asserts the surplus rungs present rather than absent.
 
 ### T4a: repository scope is derived, and both sides of the brief rule are exercised
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** TDD. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** T3
 
@@ -254,7 +254,7 @@ asserts the surplus rungs present rather than absent.
 
 ### T5: the return leg writes shaped intent onto an existing issue
 
-**Verification mode:** Goal-based check. Evidence: `notes/verification-ledger.md`.
+**Verification mode:** Manual QA. Evidence: `notes/verification-ledger.md`.
 
 **Depends on:** T1
 

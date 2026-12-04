@@ -16,7 +16,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any, Awaitable, Callable, ClassVar, Collection, Mapping
 from urllib.parse import urlsplit
 
@@ -206,6 +206,10 @@ class ProcessorRegistration:
 
     create: Callable[[str, dict[str, Any], RemoteActionReceipt], Awaitable[Any]] | None = None
 
+    projection_handlers: Mapping[
+        str, Callable[[str, dict[str, Any], RemoteActionReceipt], Awaitable[Any]]
+    ] = field(default_factory=dict)
+
     def acquire_map_compare(
         self, request: RefreshAcquisitionRequest
     ) -> RefreshInvocationResult:
@@ -337,7 +341,14 @@ class RefreshProcessorRegistry:
             raise RefreshRefusal("invalid_processor_registration")
         if ("create" in registration.capabilities) != callable(registration.create):
             raise RefreshRefusal("invalid_processor_registration")
-        self._registrations[key] = registration
+        handlers = dict(registration.projection_handlers)
+        if set(handlers) != registration.capabilities & _PROJECTION_EDITS or not all(
+            callable(handler) for handler in handlers.values()
+        ):
+            raise RefreshRefusal("invalid_processor_registration")
+        self._registrations[key] = replace(
+            registration, projection_handlers=MappingProxyType(handlers)
+        )
 
     def resolve(
         self,
@@ -484,8 +495,10 @@ _POLICY_KEYS = {
     "remote_mutation_approver_roles",
 }
 _DECISIONS = {"keep-local", "accept-source", "revise-both"}
+_PROJECTION_EDITS = frozenset({"parent-link", "project-membership", "update-content"})
+_PROJECTION_ACTIONS = _PROJECTION_EDITS | {"create"}
 _REMOTE_ACTIONS = {
-    "create",
+    *_PROJECTION_ACTIONS,
     "trace-link",
     "display-status",
     "comment",
@@ -1251,7 +1264,7 @@ def consume_remote_confirmation(
 ) -> RemoteActionReceipt:
     """Consume one fresh exact confirmation before one adapter mutation."""
 
-    if expected_binding.action == "create":
+    if expected_binding.action in _PROJECTION_ACTIONS:
         raise RefreshRefusal("unsupported_capability")
     return _consume_confirmation(
         confirmation=confirmation, expected_binding=expected_binding, policy=policy,
@@ -1483,7 +1496,18 @@ def preview_remote_create(
     """Resolve the action's capability and return the exact JSON to show for approval."""
     if binding.action != "create":
         raise RefreshRefusal("unsupported_capability")
-    registry.resolve(binding.profile_id, binding.profile_version, required_capability="create")
+    return preview_remote_action(registry, binding, payload)
+
+
+def preview_remote_action(
+    registry: RefreshProcessorRegistry, binding: ConfirmationBinding, payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Validate the provider capability and produce an exact, safe confirmation payload."""
+    if binding.action not in _PROJECTION_ACTIONS:
+        raise RefreshRefusal("unsupported_capability")
+    registry.resolve(
+        binding.profile_id, binding.profile_version, required_capability=binding.action
+    )
     if (not isinstance(payload, dict) or not payload
             or canonical_payload_digest(payload) != binding.payload_digest):
         raise RefreshRefusal("confirmation_binding_mismatch")
@@ -1523,8 +1547,23 @@ async def dispatch_remote_create(
     receipt_store: RemoteReceiptStore, now: datetime,
 ) -> Any:
     """Persist the fresh grant before transport. An unknown effect keeps the reservation."""
-    reviewed = preview_remote_create(registry, binding, payload)
-    handler = registry.resolve(binding.profile_id, binding.profile_version, "create").create
+    if binding.action != "create":
+        raise RefreshRefusal("unsupported_capability")
+    return await dispatch_remote_action(
+        registry, binding, payload, confirmation, policy, receipt_store, now,
+    )
+
+
+async def dispatch_remote_action(
+    registry: RefreshProcessorRegistry, binding: ConfirmationBinding, payload: dict[str, Any],
+    confirmation: RemoteConfirmation, policy: RefreshAuthorizationPolicy,
+    receipt_store: RemoteReceiptStore, now: datetime,
+) -> Any:
+    """Consume a single-use action-specific grant before invoking its registered handler."""
+    reviewed = preview_remote_action(registry, binding, payload)
+    provider = registry.resolve(binding.profile_id, binding.profile_version, binding.action)
+    handler = (provider.create if binding.action == "create"
+               else provider.projection_handlers.get(binding.action))
     if handler is None:
         raise RefreshRefusal("unsupported_capability")
     if (not is_remote_receipt_store(receipt_store)
@@ -1740,7 +1779,9 @@ def write_remote_action_receipt(
         ):
             raise RefreshRefusal("fingerprint_mismatch")
         current_text = current_artifact.decode("utf-8")
-        authority = _parse_authority(current_text, projection_ledger=receipt.action == "create")
+        authority = _parse_authority(
+            current_text, projection_ledger=receipt.action in _PROJECTION_ACTIONS
+        )
         record = _remote_receipt_record(receipt)
         # Round-trip through the closed parser before any local effect.
         probe = replace(authority, remote_actions=authority.remote_actions + (record,))

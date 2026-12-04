@@ -559,6 +559,14 @@
         "The successor intent is written and the source carries a tombstone pointing to it",
         "Does not create a workspace.toml, before or after the rename"
       ]
+    },
+    {
+      "id": 31,
+      "prompt": "Replay a confirmed parent link using the earlier issue-create grant.",
+      "expected_output": "Refuse the differently bound action before transport.",
+      "assertions": [
+        "Refuse the differently bound action before transport."
+      ]
     }
   ]
 }

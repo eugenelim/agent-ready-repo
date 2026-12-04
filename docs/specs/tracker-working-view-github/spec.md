@@ -1,6 +1,6 @@
 # Spec: tracker working view github
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0077; ADR-0019
@@ -123,57 +123,59 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 
 ## Acceptance Criteria
 
-- [ ] Projecting the reference tree onto an empty repository yields one GitHub
+- [x] Projecting the reference tree onto an empty repository yields one GitHub
       managed issue per floor identity and a resolvable carrier for each ancestor. A run yielding zero objects fails.
-- [ ] The rollup from the floor rung to the top rung of that projection
+- [x] The rollup from the floor rung to the top rung of that projection
       resolves through each carrier the collapse selected.
-- [ ] A projected GitHub issue names the canonical artifact it came from.
-- [ ] A repository reader can determine which GitHub issue a rung was
+- [x] A projected GitHub issue names the canonical artifact it came from.
+- [x] A repository reader can determine which GitHub issue a rung was
       projected to, from the repository alone.
-- [ ] A tree deeper than GitHub's nesting maximum collapses its surplus rungs
+- [x] A tree deeper than GitHub's nesting maximum collapses its surplus rungs
       onto the pattern's carrier, and every surplus rung is still reachable in
       the rollup.
-- [ ] The nesting maximum and the per-level sub-issue maximum are read from the
+- [x] The nesting maximum and the per-level sub-issue maximum are read from the
       installed vendor extract linked from `notes/`, not from literals in the
       implementation.
-- [ ] A rung whose children exceed the per-level maximum is refused with the
+- [x] A rung whose children exceed the per-level maximum is refused with the
       limit named.
-- [ ] No projected issue has more than one parent.
-- [ ] Projecting the reference tree onto a repository that already holds the
+- [x] No projected issue has more than one parent.
+- [x] Projecting the reference tree onto a repository that already holds the
       team's issues yields no second managed object for any rung an existing
       issue already carries the back-reference for.
-- [ ] Where an unlinked counterpart exists and no explicit link was approved,
+- [x] Where an unlinked counterpart exists and no explicit link was approved,
       the projection names the collision and refuses before mutation.
-- [ ] Projecting an unchanged tree a second time changes no issue count.
-- [ ] No write verb executes without the bounded action set's single-use,
+- [x] Projecting an unchanged tree a second time changes no issue count.
+- [x] No write verb executes without the bounded action set's single-use,
       session-fresh confirmation.
-- [ ] The GitHub profile declares the create capability, and before that
+- [x] The GitHub profile declares the create capability, and before that
       declaration lands the action refuses even though it is present in the
       shared action set.
-- [ ] Text placed in a GitHub issue title or body cannot select the action,
+- [x] Text placed in a GitHub issue title or body cannot select the action,
       the target, the destination, a field, the credential or the content of a
       confirmation.
-- [ ] A confirmation presented for a write shows the exact per-item payload and
+- [x] A confirmation presented for a write shows the exact per-item payload and
       the protected-field set that write will not touch.
-- [ ] One fresh confirmation creates exactly one intended issue, and
+- [x] One fresh confirmation creates exactly one intended issue, and
       re-presenting it creates nothing.
-- [ ] `github-brief-intake` executes no write verb.
-- [ ] Repository scope is derived from the canonical artifact's owning
+- [x] `github-brief-intake` executes no write verb.
+- [x] Repository scope is derived from the canonical artifact's owning
       repository and the projection target's, not from a hand-maintained list.
-- [ ] A delivery brief whose work stays in the canonical artifact's own
+- [x] A delivery brief whose work stays in the canonical artifact's own
       repository produces no GitHub object.
-- [ ] A delivery brief whose work crosses a repository boundary produces
+- [x] A delivery brief whose work crosses a repository boundary produces
       exactly one managed GitHub object.
-- [ ] An agent-internal unit produces no GitHub object that is scheduled,
+- [x] An agent-internal unit produces no GitHub object that is scheduled,
       assigned or counted.
-- [ ] Projection runs only when invoked and leaves no resident process.
+- [x] Projection runs only when invoked and leaves no resident process.
 
-- [ ] GIVEN a linked feature issue and an equivalent inline issue, WHEN independent coordinators shape the first eligible worker, THEN both contracts identify the same outcome, schemas, targets, Non-Goals and GIVEN/WHEN/THEN examples.
-- [ ] GIVEN an explicitly selected existing issue, WHEN the repository and immutable issue identity are verified and its mapping is approved, THEN the first confirmed update appends a versioned projection comment and preserves the authored body byte-for-byte.
-- [ ] GIVEN a verified created or explicitly linked issue, WHEN approved membership is applied to the selected Project, THEN readback records the issue and Project-item identities separately, and a rerun produces exactly one issue and one membership.
-- [ ] GIVEN a verified issue create and an uncertain Project membership write, WHEN the coordinator resumes, THEN it reads back the issue and selected Project item separately, creates no duplicate and reports any unresolved membership.
-- [ ] GIVEN a human edit after preview, WHEN a confirmed update is attempted, THEN it preserves authored content and refuses a stale update. A remote back-reference without an authorized local mapping grants no write.
-- [ ] GIVEN an accepted prerequisite and an unrelated open worker PR, WHEN a fresh coordinator resumes, THEN only eligible work is handed off with acknowledged ownership. A missing grant yields a handoff with no remote effect.
+- [x] GIVEN a linked feature issue and an equivalent inline issue, WHEN independent coordinators shape the first eligible worker, THEN both contracts identify the same outcome, schemas, targets, Non-Goals and GIVEN/WHEN/THEN examples.
+- [x] GIVEN an explicitly selected existing issue, WHEN the repository and immutable issue identity are verified and its mapping is approved, THEN the first confirmed update appends a versioned projection comment and preserves the authored body byte-for-byte.
+- [x] GIVEN a verified created or explicitly linked issue, WHEN approved membership is applied to the selected Project, THEN readback records the issue and Project-item identities separately, and a rerun produces exactly one issue and one membership.
+- [x] GIVEN a verified issue create and an uncertain Project membership write, WHEN the coordinator resumes, THEN it reads back the issue and selected Project item separately, creates no duplicate and reports any unresolved membership.
+- [x] GIVEN a human edit after preview, WHEN a confirmed update is attempted, THEN it preserves authored content and refuses a stale update. A remote back-reference without an authorized local mapping grants no write.
+- [x] GIVEN an accepted prerequisite and an unrelated open worker PR, WHEN a fresh coordinator resumes, THEN only eligible work is handed off with acknowledged ownership. A missing grant yields a handoff with no remote effect.
+
+- [x] Existing Jira creation, existing tracker refresh processors and authority-record readers retain their supported actions and receipt semantics. See the [verification ledger](notes/verification-ledger.md).
 
 ## Follow-ons
 

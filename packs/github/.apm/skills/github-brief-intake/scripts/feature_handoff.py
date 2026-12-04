@@ -77,7 +77,10 @@ def pickup(
     content = record["content"]
     if not content["outcomes"] or not 1 <= len(architecture) <= 8:
         raise ValueError("feature needs an outcome and prior architecture")
-    context = {p: artifact(repo, revision, p, "" if p == "ARCHITECTURE.md" else "docs/", source._git) for p in architecture}
+    context = {
+        p: artifact(repo, revision, p, "" if p == "ARCHITECTURE.md" else "docs/", source._git)
+        for p in architecture
+    }
     pointers = {}
     for ref in content["evidence"]:
         match = re.fullmatch(r"(intent|brief): (.+)", ref)

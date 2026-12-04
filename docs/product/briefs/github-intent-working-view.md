@@ -1,7 +1,8 @@
 # Deliver a GitHub feature from one issue
 
 - **Slug:** github-intent-working-view
-- **Status:** Draft
+- **Status:** Shipped
+- **Cut-closed:** 2026-12-03 The GitHub provider slice and its installed verification shipped together.
 - **Owner:** GitHub pack maintainers
 - **Parent intent:** intent:github-intent-working-view
 

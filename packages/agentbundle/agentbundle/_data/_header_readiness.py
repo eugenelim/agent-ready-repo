@@ -2949,6 +2949,9 @@ _REMOTE_ACTIONS = {
     "comment",
     "pull-request-link",
     "create",
+    "parent-link",
+    "project-membership",
+    "update-content",
     "closure",
 }
 
