@@ -4,8 +4,8 @@
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127; ADR-0077; ADR-0019; ADR-0033
-- **Brief:** brief:linear-intent-working-view
-- **Discovery:** none
+- **Brief:** none
+- **Discovery:** intent:linear-intent-working-view
 - **Contract:** none
 - **Shape:** integration
 - **Depends on:** spec:tracker-projection-profile-table, spec:bounded-remote-create-action, spec:tracker-working-view-jira-software

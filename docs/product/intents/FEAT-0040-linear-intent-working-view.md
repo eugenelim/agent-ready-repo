@@ -4,7 +4,7 @@
 - **Level:** feature
 - **Status:** Draft
 - **Owner:** Linear pack maintainers
-- **Decomposed:** 2026-12-04 brief
+- **Decomposed:** 2026-12-04 spec
 - **Parent intent:** capability:external-tracker-projection
 - **Related intents:** intent:intent-backed-working-view, intent:delivery-state-and-flow-visibility
 
@@ -14,10 +14,10 @@ A team using Linear can locate one canonical feature or cross-repository deliver
 
 ## Delivery and proof
 
-The [provider brief](../briefs/linear-intent-working-view.md) owns one [implementation slice](../../specs/tracker-working-view-linear/spec.md). Its managed unit follows the repository's counting floor. An agent's internal wave or retry creates no independently managed work.
+The [implementation slice](../../specs/tracker-working-view-linear/spec.md) delivers the working view directly. Its managed unit follows the repository's counting floor. An agent's internal wave or retry creates no independently managed work.
 
 Exercise a populated synthetic deployment, attach an existing object, preview a create, and simulate an interrupted response. A second attempt must read back the original identity or park the unknown outcome. Test exact scope using Linear workspace and team IDs, project membership and issue identity. A team can reuse its existing project and issue. Two issues with the same title in different teams must remain distinct. Verify initiative visibility and nesting capabilities on the selected workspace before mapping higher rungs.
 
 ## Admission boundary
 
-This is separately scheduled provider work. No adopter or delivery date is committed. Establish the mapping and deployment capabilities before approving writes. Another organization's Jira Software or GitHub installation supplies no credentials, identity or evidence of delivery here. The first brief covers the working view. This intent also owns the decision on Linear delivery observations and single-unit forecast support for that organization. Before admitting a reporting slice, demonstrate team, project and dependency history, a reliable commitment and first acceptance, and the managed counting floor. Verify scopes with insufficient evidence produce an explicit unavailable result. A future adapter can supply the existing strategic review envelope to product-engineering. Story assistance requires explicit tag evidence. Neither the working-view slice nor another provider’s report proves this follow-on delivered.
+This is separately scheduled provider work. No adopter or delivery date is committed. Establish the mapping and deployment capabilities before approving writes. Another organization's Jira Software or GitHub installation supplies no credentials, identity or evidence of delivery here. The first spec covers the working view. This intent also owns the decision on Linear delivery observations and single-unit forecast support for that organization. Before admitting a reporting slice, demonstrate team, project and dependency history, a reliable commitment and first acceptance, and the managed counting floor. Verify scopes with insufficient evidence produce an explicit unavailable result. A future adapter can supply the existing strategic review envelope to product-engineering. Story assistance requires explicit tag evidence. Neither the working-view slice nor another provider’s report proves this follow-on delivered.

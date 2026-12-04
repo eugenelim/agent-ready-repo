@@ -6,7 +6,7 @@
 
 ## Disposition
 
-The two provider slices moved to independently owned [Linear](linear-intent-working-view.md) and [Jira Align](jira-align-intent-working-view.md) briefs before implementation. This historical locator carries no active work.
+The two provider slices moved to independently owned [Linear](../intents/FEAT-0040-linear-intent-working-view.md) and [Jira Align](../intents/FEAT-0041-jira-align-intent-working-view.md) intents before implementation. This historical locator carries no active work.
 
 ## Spec map
 
