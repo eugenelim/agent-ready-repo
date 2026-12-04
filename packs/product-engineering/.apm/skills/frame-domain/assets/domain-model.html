@@ -20,6 +20,30 @@
       th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
       th { background: #eef4ff; color: #203f74; }
       @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+
+      nav { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 1rem 0; border-bottom: 1px solid #e3e7ee; }
+      a { color: #224caa; text-underline-offset: .2em; }
+      h2 { font-size: 1.45rem; }
+      h3 { margin: 1rem 0 .45rem; font-size: 1rem; }
+      figure { margin: .85rem 0; }
+      .flow { display: grid; grid-template-columns: minmax(0,1fr) minmax(6rem,.7fr) minmax(0,1fr); align-items: center; }
+      .node { padding: 1rem; border: 1px solid #93adce; border-top: 3px solid #3768ae; border-radius: .4rem; background: #f4f8fd; }
+      .peer { border-color: #77aa9e; background: #f0f8f5; }
+      .node strong, .node small { display: block; }
+      .edge { text-align: center; padding: .5rem .25rem; font-size: .8rem; color: #34536c; }
+      .edge span { display: block; font-size: 1.6rem; line-height: 1.1; }
+      figcaption { margin: .5rem 0; color: #4b5468; font-size: .88rem; }
+      .detail { padding-top: .4rem; }
+      .chain { display: flex; gap: 1rem; flex-wrap: wrap; padding: 0; list-style: none; counter-reset: stage; }
+      .chain li { position: relative; flex: 1 1 10rem; border-left: 3px solid #3768ae; padding: .6rem .8rem; background: #f4f8fd; counter-increment: stage; }
+      .chain li small, .chain li strong, .chain li span { display: block; }
+      .chain li small::before { content: counter(stage) " · "; }
+      .chain li span { margin-top: .25rem; font-size: .9rem; }
+      @media (max-width: 44rem) {
+        .flow { grid-template-columns: 1fr; }
+        .edge span { transform: rotate(90deg); }
+        main { margin: 0; }
+      }
     </style>
   </head>
   <body>
@@ -30,89 +54,219 @@
         <p>Delivery records a send. Receipts owns the acknowledgement of that send.</p>
         <p class="meta">Domain owner · Notifications team &nbsp; <span class="state">Draft</span></p>
       </header>
-      <section>
-        <h2>Context boundaries</h2>
+      <nav aria-label="Review sections">
+        <a href="#contexts">Boundaries and language</a>
+        <a href="#aggregates">Aggregates and invariants</a>
+        <a href="#events">Business events and coverage</a>
+      </nav>
+      <section class="detail" id="contexts">
+        <h2>Boundaries and language</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>SD-1 · Dispatch</small><strong>BC-1 · Delivery</strong><p>Decides whether a send completed.</p></div>
+            <div class="edge">CR-1 · event<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>SD-2 · Evidence</small><strong>BC-2 · Receipts</strong><p>Decides whether a receipt already exists.</p></div>
+          </div>
+          <figcaption>Delivery supplies a business fact. Receipts translates it into its own acknowledgement model.</figcaption>
+        </figure>
+        <h3>Capability and boundary decisions</h3>
         <div class="table-wrap">
-          <table aria-label="Context boundaries">
+          <table aria-label="Capability and boundary decisions">
             <thead>
               <tr>
-                <th scope="col">Context</th>
-                <th scope="col">Owns</th>
-                <th scope="col">System owner</th>
+                <th scope="col">Capability</th>
+                <th scope="col">Accountable owner</th>
+                <th scope="col">Outside this boundary</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Delivery</td>
-                <td>Send outcome</td>
-                <td>Delivery team</td>
+                <td>CAP-1 · Complete a send</td>
+                <td>Delivery team · core dispatch</td>
+                <td>Receipt identity belongs to Receipts.</td>
               </tr>
               <tr>
-                <td>Receipts</td>
-                <td>Receipt identity</td>
-                <td>Receipts team</td>
+                <td>CAP-2 · Acknowledge completion</td>
+                <td>Receipts team · supporting evidence</td>
+                <td>The neighbouring Records domain owns archival policy.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Language changes at the boundary</h3>
+        <div class="table-wrap">
+          <table aria-label="Language changes at the boundary">
+            <thead>
+              <tr>
+                <th scope="col">Term</th>
+                <th scope="col">Delivery meaning</th>
+                <th scope="col">Receipts meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Completion</td>
+                <td>The send reached its terminal outcome.</td>
+                <td>Evidence that a receipt may be issued.</td>
+              </tr>
+              <tr>
+                <td>Retry</td>
+                <td>A new delivery attempt may occur.</td>
+                <td>A replay of the same fact preserves receipt identity.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Business events</h2>
+      <section class="detail" id="aggregates">
+        <h2>Aggregates and invariants</h2>
+        <figure>
+          <div class="flow">
+            <div class="node"><small>BC-1 · aggregate root</small><strong>ENT-1 · Send</strong><p>Identity: send_id. States: open → completed.</p></div>
+            <div class="edge">one send · zero or one receipt<span aria-hidden="true">⟶</span></div>
+            <div class="node peer"><small>BC-2 · aggregate root</small><strong>ENT-2 · Receipt</strong><p>Identity: receipt_id. References send_id.</p></div>
+          </div>
+          <figcaption>ER-1 is a cross-context reference. Each aggregate changes within its own context.</figcaption>
+        </figure>
+        <h3>Business decisions and observable outcomes</h3>
         <div class="table-wrap">
-          <table aria-label="Business events">
+          <table aria-label="Business decisions and observable outcomes">
             <thead>
               <tr>
                 <th scope="col">Key</th>
-                <th scope="col">Fact</th>
-                <th scope="col">Publisher</th>
-                <th scope="col">Consumer</th>
+                <th scope="col">Condition</th>
+                <th scope="col">Outcome</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>EV-1</td>
-                <td>DeliveryCompleted</td>
-                <td>Delivery</td>
-                <td>Receipts</td>
+                <td>BR-1 · Invariant</td>
+                <td>A receipt already exists for send_id.</td>
+                <td>Return the existing receipt. Its identity stays the same.</td>
+              </tr>
+              <tr>
+                <td>BR-2 · Validation</td>
+                <td>The completion fact has no send_id.</td>
+                <td>Record the rejection. No receipt is created.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Authoritative records and permitted copies</h3>
+        <div class="table-wrap">
+          <table aria-label="Authoritative records and permitted copies">
+            <thead>
+              <tr>
+                <th scope="col">Data subject</th>
+                <th scope="col">Authority and steward</th>
+                <th scope="col">Other use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DA-1 · Send outcome</td>
+                <td>Delivery ledger · Delivery team</td>
+                <td>Receipts keeps the completion key as evidence.</td>
+              </tr>
+              <tr>
+                <td>DA-2 · Receipt identity</td>
+                <td>Receipt register · Receipts team</td>
+                <td>Records receives an archival copy.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section>
-        <h2>Data and invariants</h2>
+      <section class="detail" id="events">
+        <h2>Business events and coverage</h2>
+        <figure>
+          <h3>Event path across the domain boundary</h3>
+          <ol class="chain">
+            <li>
+              <small>BC-1 · Delivery</small>
+              <strong>Send completes</strong>
+              <span>The Delivery ledger records the terminal send outcome.</span>
+            </li>
+            <li>
+              <small>EV-1 · Completion</small>
+              <strong>Receipts consumes</strong>
+              <span>Use send_id to find or issue the acknowledgement.</span>
+            </li>
+            <li>
+              <small>External · Records</small>
+              <strong>Archive requested</strong>
+              <span>IF-3 files a copy with the neighbouring domain.</span>
+            </li>
+          </ol>
+          <figcaption>The internal event has one publisher. Archival is a separate request to the external domain.</figcaption>
+        </figure>
+        <h3>Event catalogue and lineage</h3>
         <div class="table-wrap">
-          <table aria-label="Data and invariants">
+          <table aria-label="Event catalogue and lineage">
+            <thead>
+              <tr>
+                <th scope="col">Event and meaning</th>
+                <th scope="col">Publisher → consumer</th>
+                <th scope="col">Implementation reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>EV-1 · DeliveryCompleted</td>
+                <td>Delivery → Receipts</td>
+                <td>IF-2 · DeliverySent v1 carries the completion fact.</td>
+              </tr>
+              <tr>
+                <td>Receipt archival request</td>
+                <td>Receipts → Records</td>
+                <td>IF-3 · Synchronous request to file the receipt. This interaction is not a published domain event.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Context coverage</h3>
+        <div class="table-wrap">
+          <table aria-label="Context coverage">
             <thead>
               <tr>
                 <th scope="col">Context</th>
-                <th scope="col">Authoritative record</th>
-                <th scope="col">Rule</th>
+                <th scope="col">Defines / owns</th>
+                <th scope="col">Consumes / enforces</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Receipts</td>
-                <td>Receipt register</td>
-                <td>At most one receipt per completed send</td>
+                <td>BC-1 · Delivery</td>
+                <td>ENT-1, DA-1, EV-1 publisher</td>
+                <td>CAP-1 · decides completion</td>
+              </tr>
+              <tr>
+                <td>BC-2 · Receipts</td>
+                <td>ENT-2, DA-2</td>
+                <td>EV-1, DA-1 reference, BR-1 and BR-2</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </section>
-      <section>
-        <h2>Review questions</h2>
+        <h3>Release 2 review</h3>
         <div class="table-wrap">
-          <table aria-label="Review questions">
+          <table aria-label="Release 2 review">
             <thead>
               <tr>
-                <th scope="col">Question</th>
-                <th scope="col">Decider</th>
+                <th scope="col">Discovery proposition</th>
+                <th scope="col">Disposition</th>
+                <th scope="col">Decision owner</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Does a retry reuse the same send identity?</td>
+                <td>A replay might create another receipt.</td>
+                <td>Revised · BR-1 preserves receipt identity.</td>
+                <td>Receipts owner</td>
+              </tr>
+              <tr>
+                <td>A new send attempt may have a different identity.</td>
+                <td>Open · clarify when an attempt becomes a distinct send.</td>
                 <td>Domain owner</td>
               </tr>
             </tbody>

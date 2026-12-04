@@ -39,6 +39,12 @@ Suppose the owners agree that Delivery publishes `EV-1 DeliveryCompleted`, and R
 
 The agent records the decision in the domain’s `domain-model.md`, derives the context and event views from the records, and produces `domain-model.html` for review. The application specification can then link the business event to an interface. Its platform design owns transport and access controls.
 
-![Synthetic Notifications domain review showing the Delivery and Receipts boundaries, their event, the receipt invariant and an open ownership question.](images/domain-model.png)
+The context map shows why the teams use different models. Delivery decides when a send completes. Receipts translates that fact into an acknowledgement. The capability register also names the neighbouring Records domain as the owner of archival policy.
+
+![Domain context map linking Delivery to Receipts, with capability owners and context-specific meanings.](images/domain-model.png)
+
+Follow the completion into the aggregate model. A send can have zero or one receipt. Each context owns its own aggregate. Replaying the completion returns the same receipt, while a missing send identifier produces a rejection.
+
+![Aggregate model with cross-context cardinality, the uniqueness and validation rules, and the authoritative records.](images/domain-model-detail.png)
 
 Next, [design the application architecture](../../architect/how-to/shape-an-architecture-concept.md).
