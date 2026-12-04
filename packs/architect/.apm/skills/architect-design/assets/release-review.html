@@ -1,24 +1,136 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Release specification · Notifications</title>
-<style>
-* { box-sizing: border-box; }
-body { margin: 0; background: #f6f7f9; color: #1b1f29; font: 1rem/1.55 Inter, system-ui, sans-serif; }
-main { max-width: 64rem; margin: 2rem auto; padding: clamp(1rem, 4vw, 3rem); background: white; border: 1px solid #e3e7ee; border-top: 5px solid #225bd2; }
-header { border-bottom: 1px solid #e3e7ee; padding-bottom: 1.25rem; }
-h1 { margin: .25rem 0; font-size: clamp(1.8rem, 4vw, 2.75rem); line-height: 1.15; }
-h2 { margin: 1.5rem 0 .5rem; font-size: 1.25rem; }
-p { margin: .4rem 0; }
-.meta { color: #4b5468; }
-.state { color: #784d00; background: #fff6df; border-radius: .35rem; padding: .15rem .45rem; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
-th { background: #eef4ff; color: #203f74; }
-@media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
-</style></head><body><main>
-<header><p class="meta">Notifications · Release 2</p><h1>Release specification</h1><p>File a receipt when a notification is sent.</p><p class="meta">Release owner · Delivery team &nbsp; <span class="state">Draft</span></p></header>
-<section><h2>External systems</h2><div class="table-wrap"><table aria-label="External systems"><thead><tr><th scope="col">Key</th><th scope="col">System</th><th scope="col">Owner</th><th scope="col">Interaction</th></tr></thead><tbody><tr><td>EXT-1</td><td>Records service</td><td>Records team</td><td>Outbound HTTPS</td></tr></tbody></table></div></section>
-<section><h2>Interfaces</h2><div class="table-wrap"><table aria-label="Interfaces"><thead><tr><th scope="col">Key</th><th scope="col">Contract</th><th scope="col">Provider or producer</th><th scope="col">Consumer</th></tr></thead><tbody><tr><td>IF-2</td><td>DeliverySent v1</td><td>Notification service</td><td>Receipt worker</td></tr><tr><td>IF-3</td><td>Receipt API v1</td><td>EXT-1 · Records service</td><td>Receipt worker</td></tr></tbody></table></div></section>
-<section><h2>Data structures</h2><div class="table-wrap"><table aria-label="Data structures"><thead><tr><th scope="col">Key</th><th scope="col">Payload</th><th scope="col">Owner</th><th scope="col">Required field</th></tr></thead><tbody><tr><td>DATA-3</td><td>DeliverySent v1</td><td>Notification service</td><td>batch_code · string</td></tr></tbody></table></div></section>
-<section><h2>Component dependencies</h2><div class="table-wrap"><table aria-label="Component dependencies"><thead><tr><th scope="col">Component</th><th scope="col">Depends on</th><th scope="col">Interface</th></tr></thead><tbody><tr><td>Receipt worker</td><td>Notification service event contract</td><td>IF-2</td></tr><tr><td>Receipt worker</td><td>Records service API</td><td>IF-3</td></tr></tbody></table></div></section>
-</main></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>Release specification · Notifications</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f6f7f9; color: #1b1f29; font: 1rem/1.55 Inter, system-ui, sans-serif; }
+      main { max-width: 64rem; margin: 2rem auto; padding: clamp(1rem, 4vw, 3rem); background: white; border: 1px solid #e3e7ee; border-top: 5px solid #225bd2; }
+      header { border-bottom: 1px solid #e3e7ee; padding-bottom: 1.25rem; }
+      h1 { margin: .25rem 0; font-size: clamp(1.8rem, 4vw, 2.75rem); line-height: 1.15; }
+      h2 { margin: 1.5rem 0 .5rem; font-size: 1.25rem; }
+      p { margin: .4rem 0; }
+      .meta { color: #4b5468; }
+      .state { color: #784d00; background: #fff6df; border-radius: .35rem; padding: .15rem .45rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+      th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
+      th { background: #eef4ff; color: #203f74; }
+      @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="meta">Notifications · Release 2</p>
+        <h1>Release specification</h1>
+        <p>File a receipt when a notification is sent.</p>
+        <p class="meta">Release owner · Delivery team &nbsp; <span class="state">Draft</span></p>
+      </header>
+      <section>
+        <h2>External systems</h2>
+        <div class="table-wrap">
+          <table aria-label="External systems">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">System</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Interaction</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>EXT-1</td>
+                <td>Records service</td>
+                <td>Records team</td>
+                <td>Outbound HTTPS</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Interfaces</h2>
+        <div class="table-wrap">
+          <table aria-label="Interfaces">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">Contract</th>
+                <th scope="col">Provider or producer</th>
+                <th scope="col">Consumer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>IF-2</td>
+                <td>DeliverySent v1</td>
+                <td>Notification service</td>
+                <td>Receipt worker</td>
+              </tr>
+              <tr>
+                <td>IF-3</td>
+                <td>Receipt API v1</td>
+                <td>EXT-1 · Records service</td>
+                <td>Receipt worker</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Data structures</h2>
+        <div class="table-wrap">
+          <table aria-label="Data structures">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">Payload</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Required field</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DATA-3</td>
+                <td>DeliverySent v1</td>
+                <td>Notification service</td>
+                <td>batch_code · string</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Component dependencies</h2>
+        <div class="table-wrap">
+          <table aria-label="Component dependencies">
+            <thead>
+              <tr>
+                <th scope="col">Component</th>
+                <th scope="col">Depends on</th>
+                <th scope="col">Interface</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Receipt worker</td>
+                <td>Notification service event contract</td>
+                <td>IF-2</td>
+              </tr>
+              <tr>
+                <td>Receipt worker</td>
+                <td>Records service API</td>
+                <td>IF-3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
