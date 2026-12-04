@@ -44,11 +44,7 @@ Describe the business outcome, users, realizing systems, audience, scope and exc
 |---|---|---|---|---|
 | <key> | <context> | <context> | <customer–supplier, translation layer, shared kernel or other agreed pattern> | <event, API or batch> |
 
-For an application composed of reusable transaction modules, record their application component keys and map them to the contexts they serve. A module can span contexts.
-
-| Module | Transaction | Coordinating and supporting component roles | State and first release |
-|---|---|---|---|
-| <key> | <business transaction> | <component keys and roles, including optional roles where relevant> | <state> |
+Link the implementing application or component from its context row when known. Keep the architecture team's implementation choices in the application design. A conceptual context can have a business owner before a system has been selected.
 
 ## Entities, aggregates and value objects
 
@@ -92,9 +88,9 @@ For an application composed of reusable transaction modules, record their applic
 
 ## Context coverage and derived views
 
-| Context | Modules | Elements defined | Events published | Events consumed | Data consumed | Rules and rule sets | Context relationships |
-|---|---|---|---|---|---|---|---|
-| <key> | <keys> | <keys> | <keys> | <keys> | <owned or external keys> | <keys> | <keys> |
+| Context | Elements defined | Events published | Events consumed | Data consumed | Rules and rule sets | Context relationships |
+|---|---|---|---|---|---|---|
+| <key> | <keys> | <keys> | <keys> | <owned or external keys> | <keys> | <keys> |
 
 Record each relationship once at its owning row. Derive five views from those records: domain and neighbours with labelled exchanges, subdomain boundaries and dependencies, a context map labelled with mapping patterns, an aggregate/entity model with cardinalities, and the business event flow across context boundaries. Label the diagrams with the same keys and include readable captions.
 
@@ -107,5 +103,5 @@ Capture separate dated snapshots for functional, data and regulatory requirement
 | Every in-scope capability maps to a subdomain and every subdomain realizes a capability. Exclusions name their owners. | <result> | <role> | <review> |
 | Every context has a subdomain, system owner and unique trace row. Each modeled element has one defining context. | <result> | <role> | <review> |
 | Each locally defined event has one publisher and a contract reference. Imported events identify the external publisher. Each owned data area has one authority and each imported area names its owner. | <result> | <role> | <review> |
-| Every rule, rule set and applicable transaction module appears in context coverage. All referenced and diagrammed keys resolve individually. Inapplicable links have reasons. | <result> | <role> | <review> |
+| Every rule and rule set appears in context coverage. All referenced and diagrammed keys resolve individually. Inapplicable links have reasons. | <result> | <role> | <review> |
 | Changes and retirements reconcile to the prior revision. Retired keys remain reserved. Capture actual approval or leave the revision in review. | <result> | <role> | <review> |

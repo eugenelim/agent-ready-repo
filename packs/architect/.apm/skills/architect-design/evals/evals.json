@@ -290,6 +290,7 @@
         "Uses the release index template and rebuilds affected views after an owner correction",
         "Populates the interface and data structure registers, draws a numbered sequence and offers to walk through the asynchronous event flow",
         "Retains the retired identity and derives nested roles from membership",
+        "Uses adopter-supplied pattern names, role obligations and revisions when present, and proceeds without a catalogue when none applies",
         "Resolves each event route against producer, consumers and contract",
         "Records external systems by stable key, owner, boundary direction, transport and contract, and reuses each key in affected views",
         "Checks component profiles and budgets against requirements",

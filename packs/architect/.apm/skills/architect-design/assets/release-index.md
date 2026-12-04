@@ -20,6 +20,14 @@ Use the project's keys throughout. Replace placeholder rows and record gaps with
 |---|---|---|---|---|---|
 | <key and name> | <kind, layer> | <purpose> | <team, source> | <parent, role> | <states> |
 
+### Adopted patterns and application archetypes
+
+Complete this section when a team uses an organization-owned or public pattern. Reuse the catalogue's names and role definitions. Record one application of a pattern per row and link its instantiated components.
+
+| Catalogue name and revision | Source and owner | Why it applies | Component keys and roles | Adaptation and decision reference |
+|---|---|---|---|---|
+| <local name> | <catalogue entry> | <conditions> | <keys and local roles> | <difference, rationale and decision if required> |
+
 ### External systems register
 
 Include systems on either side of the application boundary. Reuse their keys in the context diagram, interface register and dependency view. Record inbound, outbound or both relative to the application and name the interaction.

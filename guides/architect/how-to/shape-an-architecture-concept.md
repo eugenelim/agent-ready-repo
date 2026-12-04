@@ -53,6 +53,8 @@ Use architect-design in release-specification mode to draft the application spec
 
 Expect a release index with stable component keys, linked designs and a list of gaps. Use it with the release owner to check coverage before sign-off.
 
+If your organization maintains a pattern catalogue, attach the relevant card. For example, ask, “Use our Receipt Processor archetype, revision 3. Map its required worker and optional audit sink to this release. Show any deviations and who decides them.” The name in this example is synthetic. Use your catalogue’s real name and roles, or omit this step if your team uses no catalogue.
+
 ### Worked example: add a second delivery channel
 
 Suppose the handoff says `REQ-7` requires a receipt after a notification is sent. The owner confirms delivery is queued. The owner also confirms that the worker files each receipt with a separate records service. The **external systems register** records that boundary.
