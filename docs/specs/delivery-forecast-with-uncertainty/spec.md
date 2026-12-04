@@ -1,6 +1,6 @@
 # Spec: delivery forecast with uncertainty
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127
@@ -146,42 +146,42 @@ review. An organization installs Jira or GitHub independently.
 
 ## Acceptance Criteria
 
-- [ ] GIVEN comparable durations 1 through 11 days in reverse order and a
+- [x] GIVEN comparable durations 1 through 11 days in reverse order and a
       July 1, 2026 UTC anchor, WHEN forecasting one unit, THEN p50 is 6 days
       and p75 is 9 days, yielding July 7 and July 10, 2026 at 00:00 UTC.
-- [ ] GIVEN equivalent offsets and fractional days, WHEN deriving endpoints,
+- [x] GIVEN equivalent offsets and fractional days, WHEN deriving endpoints,
       THEN UTC elapsed-second arithmetic preserves instants and never rounds
       an endpoint to an earlier date.
-- [ ] GIVEN n=5 or n=10, WHEN p75 lacks support, THEN the result names
+- [x] GIVEN n=5 or n=10, WHEN p75 lacks support, THEN the result names
       insufficient_sample, n and required n=11, with a remedy and absent
       endpoints. At n=11 both endpoints appear.
-- [ ] GIVEN four dispositions and mixed intent backing, WHEN filtering,
+- [x] GIVEN four dispositions and mixed intent backing, WHEN filtering,
       THEN exact included identities match the eligible population and all
       remaining identities have exclusion reasons.
-- [ ] GIVEN repeated memberships, WHEN rows are deduplicated, THEN n and
+- [x] GIVEN repeated memberships, WHEN rows are deduplicated, THEN n and
       endpoints stay equal. Conflicting duplicates fail validation.
-- [ ] GIVEN missing start, multiple remaining units, incompatible history or
+- [x] GIVEN missing start, multiple remaining units, incompatible history or
       in-flight remaining-time request, WHEN invoked, THEN each produces
       its documented unavailable reason and needed evidence.
-- [ ] GIVEN an as-of-start request, WHEN history ends after the anchor,
+- [x] GIVEN an as-of-start request, WHEN history ends after the anchor,
       THEN input is rejected. Later acquisition or rendering alone leaves
       the original as-of-start range unchanged and labeled.
-- [ ] GIVEN a prospective start scenario, WHEN rendering, THEN its
+- [x] GIVEN a prospective start scenario, WHEN rendering, THEN its
       conditional planned-start label and anchor remain visible.
-- [ ] GIVEN a fixed deadline, WHEN rendering, THEN it has its own label
+- [x] GIVEN a fixed deadline, WHEN rendering, THEN it has its own label
       and the full range or unavailable result leads forecast content.
-- [ ] GIVEN equivalent synthetic provider reports in independent installs,
+- [x] GIVEN equivalent synthetic provider reports in independent installs,
       WHEN invoking the forecast command, THEN semantic results agree
       without either provider importing or requiring the other.
-- [ ] GIVEN provider failures or malformed files, WHEN invoked, THEN a safe
+- [x] GIVEN provider failures or malformed files, WHEN invoked, THEN a safe
       command diagnostic appears and no invented empty sample is returned.
-- [ ] GIVEN a target absent from its report or contradicted by its report
+- [x] GIVEN a target absent from its report or contradicted by its report
       row, WHEN validating, THEN the command fails with a safe diagnostic.
-- [ ] GIVEN omitted matching class members or unresolved membership gaps,
+- [x] GIVEN omitted matching class members or unresolved membership gaps,
       WHEN forecasting, THEN incomplete history is unavailable with reasons.
-- [ ] GIVEN untrusted strings, WHEN HTML renders, THEN content stays
+- [x] GIVEN untrusted strings, WHEN HTML renders, THEN content stays
       escaped and the artifact needs no remote resources.
-- [ ] The command runs on demand and performs no tracker mutation.
+- [x] The command runs on demand and performs no tracker mutation.
 
 ## Follow-ons
 

@@ -58,3 +58,17 @@ The end of the window is exclusive. For this example use June 30 at 00:00 UTC. A
 ![Synthetic GitHub report showing epic progress, AI tag coverage and observed cycle times.](images/github-delivery-flow.png)
 
 A tagged story, an untagged story and a story with unreadable labels belong to separate cohorts. The sample size counts stories with observed start and completion times. A waiting note retains its attribution. An evidenced open prerequisite can mark an issue blocked even while its board status remains Backlog.
+
+## Forecast one unit from comparable completions
+
+Save the delivery report as JSON and select one target in the same provider scope. In the target file, identify the comparable units from the same team and kind, document the comparison assumption and account for exclusions. The installed skill documents the target fields. Run the command from the reporting skill's scripts directory with paths to your files.
+
+```sh
+python intake_adapter.py forecast --report report.json --target target.json --format html > forecast.html
+```
+
+The two dates correspond to the median and 75th percentile of historical cycle times. The forecast needs 11 comparable completions with measurable durations. It preserves the sample's acquisition time and shows a fixed business date separately. A request for an initiative finish date or remaining time on active work returns the reason a range is unavailable.
+
+![Single-unit forecast from a synthetic Github delivery report.](images/github-forecast.png)
+
+When a request includes multiple units, the [unavailable forecast example](images/github-forecast-unavailable.png) shows the reason and the evidence required. Choose `--format json` to supply the result to a [strategic progress review](../../product-engineering/how-to/review-delivery-and-outcomes.md).

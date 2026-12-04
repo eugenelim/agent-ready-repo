@@ -59,6 +59,9 @@ skills:
   - name: align-value-stream
     description: "Coordinates a multi-component product intent across a business-unit value stream."
     humanTouches: 1
+  - name: strategic-progress-review
+    description: "Shows a dated delivery range with its sample, the fixed deadline and each scoped intent’s outcome evidence."
+    humanTouches: 0
 humanGates:
   - id: approve-intent
     globalGate: "G0"

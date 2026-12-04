@@ -27,6 +27,8 @@ claude plugin install product-engineering@agent-ready-repo
 
 ## Skills
 
+- **`strategic-progress-review`** — Renders delivery confidence and explicitly supplied outcome observations as an offline HTML or JSON report.
+
 - **`discovery-loop`** — Runs a supervised discovery from idea to decision brief, and resumes where you left off.
 - **`intent`** — Frames, de-risks, and decomposes product work in three modes.
 - **`frame-situation`** — Classifies a signal and rates capability maturity on a Wardley map.

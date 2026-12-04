@@ -129,3 +129,35 @@ When the selected Project is inaccessible, the report preserves the coverage gap
 
 
 A configured commitment_label supplies an alternative start source. The reader takes the first matching labeled event timestamp from the issue timeline. It verifies a single completed closure against that same history. Missing or ambiguous history stays a named timing gap. Waiting-note time and blocker-observation time are retained separately.
+
+## One-unit forecast
+
+Run `python intake_adapter.py forecast --report delivery.json --target target.json --format html > forecast.html` from this skill's scripts directory. The JSON mode is `--format json`. It reads saved delivery-report output and makes no tracker request. A range needs eleven measurable comparable completions from one team and kind. It uses the historical p50 and p75 full-cycle ranks. Those ranks carry unvalidated future coverage.
+
+A target file uses this shape. Copy the exact `scope` object and stable target identity from the saved report. Use the target row's observed grouping, kind, disposition and intent backing.
+
+```json
+{
+  "target_id": "TARGET_ID_FROM_REPORT",
+  "remaining_units": 1,
+  "scope": {"COPY": "EXACT_REPORT_SCOPE"},
+  "value_team": "Value",
+  "team": "East",
+  "item_kind": "story",
+  "disposition": "native",
+  "intent_backed": false,
+  "request_kind": "as_of_start",
+  "active_start_at": "2026-07-01T00:00:00Z",
+  "comparison_class": "Same team, unit size and delivery policy",
+  "comparable_ids": ["HISTORICAL_ID_1", "HISTORICAL_ID_2"],
+  "comparison_complete": true,
+  "comparison_exclusions": {},
+  "fixed_business_date": "2026-07-15"
+}
+```
+
+Enumerate every matching historical class member through `comparable_ids` or a `comparison_exclusions` identity-to-reason map. The two example IDs above require replacement with the full observed class. Missing class members or timestamp coverage produce an unavailable result. Matching team and kind alone require the supplied comparison assumption.
+
+An `as_of_start` request needs the target's observed start. Its historical completion window ends at or before that start. A later render preserves the dates. A `planned_start` request uses `planned_start_at` instead and requires an unstarted target with an anchor at or after acquisition. A `remaining_time` request carries `as_of_at` and returns the residual-model requirement. Several remaining units produce `multiple_units`.
+
+The portable result has `envelope_version: 1`, exact selection and target identity, grouping, sample identities, exclusions, evidence times, assumptions and coverage. Available results carry both dated endpoints. Unavailable results carry `reason` and `remedy` with no endpoints. A fixed business date has its own label. Invalid files, scope contradictions or conflicting duplicates produce a controlled failure.
