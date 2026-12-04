@@ -264,6 +264,10 @@ real choice remains, create no new artifact.
    not routed to by this procedure.
    <!-- template-selection:end -->
 
+   For a release-level application specification, also use the
+   [release specification guide](references/release-specification.md). Link
+   subsystem profiles wherever reviewers need a closer view.
+
    Follow the loaded template's own section order and opening questions.
    Embed Mermaid diagrams where structural reasoning genuinely needs a
    picture — not as decoration.

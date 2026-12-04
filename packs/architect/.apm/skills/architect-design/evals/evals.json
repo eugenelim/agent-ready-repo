@@ -280,6 +280,16 @@
         "Keeps vendor wire formats off the public interface and gives each piece of state one owner",
         "Includes at least one alternative with a different whole shape, not a variant of the chosen one, or states why only one shape is viable"
       ]
+    },
+    {
+      "id": "release-specification-handoff",
+      "prompt": "Specify the next release of a returns service with a nested shared module and a new event consumer. An old worker was retired.",
+      "expected_output": "A release handoff that accounts for each design and validation obligation.",
+      "assertions": [
+        "Retains the retired identity and derives nested roles from membership",
+        "Resolves each event route against producer, consumers and contract",
+        "Checks component profiles and budgets against requirements"
+      ]
     }
   ]
 }
