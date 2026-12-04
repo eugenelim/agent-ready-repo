@@ -359,5 +359,6 @@ def test_forecast_floor_filter_and_support_boundaries(path):
     assert mod.build_forecast(report, target)["status"] == "available"
     report["rows"][0]["coverage_gaps"].append("Acceptance history is incomplete")
     assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
+    report["rows"][0]["coverage_gaps"] = ["Project fields unavailable"]
     report["coverage_gaps"] = ["Acceptance history is incomplete"]
     assert mod.build_forecast(report, target)["reason"] == "incomplete_history"
