@@ -86,7 +86,8 @@ no carrier absorbs it, so it refuses.
 | Duplicate and collision behaviour | T4 | populated-repository fixture creates nothing |
 | Derived repository scope | T4a | both sides of the brief rule exercised |
 | Return leg on existing issues | T5 | recorded confirmation transcript |
-| `github` changelog entry | T5 | the pack leads its own entry |
+| Release fragment | T5 | Names the GitHub adapter and product-engineering provider table. |
+| Feature handoff and Project membership | T6 | Recorded first-slice equivalence, successful membership readback and partial-write recovery. |
 
 ## Design (LLD)
 
@@ -257,6 +258,8 @@ untouched fields, and `docs/product/changelog.d/<fragment>.md` leads an entry.
 **Touches:** packs/github/.apm/skills/github-refresh/**, docs/product/changelog.d/<fragment>.md
 
 ### T6: recover a feature and its selected Project membership
+
+**Depends on:** T3, T4 and T5.
 
 Exercise both entry routes using installed skills and synthetic issues. Pin the selected repository, Project, issue and admitted revision. Verify the same first worker contract and resume the second wave from repository evidence. Drive issue creation and Project membership through separate failure points, including partial read access, lost replies, duplicate claims and an intervening human edit. Record readback and each approved write independently.
 
