@@ -279,7 +279,7 @@ decision and its provenance.
 
 ## Spec map
 
-The profile table, bounded create action and Jira Software adapter fulfill FEAT-0011. Each spec owns its status. Separate provider deployments are tracked in the [deferred provider brief](deferred-tracker-working-views.md).
+The profile table, bounded create action and Jira Software adapter fulfill FEAT-0011. Each spec owns its status. Separate provider deployments are tracked in the separate [Jira Align](jira-align-intent-working-view.md) and [Linear](linear-intent-working-view.md) briefs.
 
 | Spec | Status |
 | --- | --- |

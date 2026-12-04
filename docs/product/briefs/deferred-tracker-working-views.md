@@ -1,20 +1,14 @@
 # Working views for independent tracker deployments
 
 - **Slug:** `deferred-tracker-working-views`
-- **Status:** Draft
+- **Status:** Withdrawn
 - **Owner:** Platform Core maintainer
 
-## Outcome
+## Disposition
 
-A team using Jira Align or Linear can project canonical work into its own tracker. Each provider has a separate deployment, site capability check and return-write contract. No adopter or delivery date has been selected for these adapters.
-
-## Boundary
-
-The [shipped Jira Software delivery](intent-backed-working-view.md) supplies the reusable classification and create contracts. The [GitHub working view](github-intent-working-view.md) has a separate delivery brief. Jira Align and Linear remain deferred pending adopter demand. This brief records planning scope and grants no execution or remote writes.
+The two provider slices moved to independently owned [Linear](linear-intent-working-view.md) and [Jira Align](jira-align-intent-working-view.md) briefs before implementation. This historical locator carries no active work.
 
 ## Spec map
 
 | Spec | Status |
 | --- | --- |
-| `tracker-working-view-jira-align` | <auto> |
-| `tracker-working-view-linear` | <auto> |

@@ -24,4 +24,4 @@ A coordinator can start from an existing feature issue or publish an approved re
 
 ## Boundaries
 
-The GitHub organization chooses its own Project and fields. Jira supplies a tested design precedent. The implementations can run in different organizations. FEAT-0012 reads observations independently of projection permissions. Jira Align and Linear remain in their [deferred brief](deferred-tracker-working-views.md).
+The GitHub organization chooses its own Project and fields. Jira supplies a tested design precedent. The implementations can run in different organizations. FEAT-0012 reads observations independently of projection permissions. [Jira Align](jira-align-intent-working-view.md) and [Linear](linear-intent-working-view.md) each have a separate intent and brief.
