@@ -79,6 +79,17 @@ Start from an existing brief or supplied requirements. Return the handoff
 directly. In a live discovery, retain its consent gates and G3 submission
 route. Producing a handoff cannot approve a discovery or release.
 
+When the user asks for HTML mode, produce a standalone HTML companion to the
+current Markdown artifact using [the HTML layout](assets/release-review.html).
+Replace every example value and repeat the semantic tables for all applicable
+sections. Preserve keys, evidence gaps, review state and snapshot dates.
+Represent diagrams with numbered steps or edge tables and readable captions
+so the full flow remains available offline. Keep the template's inline styles,
+content security policy and script-free structure. Escape supplied text in
+text nodes, including source locators. Save beside the Markdown artifact
+with the same basename and an HTML extension, or return both inline when
+the user asks for inline output.
+
 `discovery-loop` is **designed to run from a single high-level prompt**: name the
 idea and ask `discovery-lead` to scaffold it. You do **not** need to break it into
 pieces up front — the loop surfaces the right questions at the gates.

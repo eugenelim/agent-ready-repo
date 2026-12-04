@@ -61,6 +61,7 @@
       "prompt": "Prepare sign-off evidence for a release spanning returns and billing. A latency requirement has no parent feature and one test is still pending.",
       "expected_output": "A release handoff that accounts for each design and validation obligation.",
       "assertions": [
+        "When HTML is requested, uses the shipped offline layout and preserves evidence, keys and review state",
         "Uses release-handoff mode and returns scope, dated sources, trace rows and open decisions without granting approval",
         "Includes the quality requirement once with measurement conditions",
         "Distinguishes pending test evidence from inapplicable links",

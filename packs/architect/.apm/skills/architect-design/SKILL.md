@@ -47,6 +47,17 @@ Use the [guided procedure](references/release-specification.md) and fill the
 also applies when the design is settled and the task is to document a release.
 Use the ordinary design procedure below for unresolved design choices.
 
+When the user asks for HTML mode, produce a standalone HTML companion to the
+current Markdown artifact using [the HTML layout](assets/release-review.html).
+Replace every example value and repeat the semantic tables for all applicable
+sections. Preserve keys, evidence gaps, review state and snapshot dates.
+Represent diagrams with numbered steps or edge tables and readable captions
+so the full flow remains available offline. Keep the template's inline styles,
+content security policy and script-free structure. Escape supplied text in
+text nodes, including source locators. Save beside the Markdown artifact
+with the same basename and an HTML extension, or return both inline when
+the user asks for inline output.
+
 For an ordinary design request, confirm:
 
 1. The ask is *design*, not *drawing* — if the user wants a picture more than

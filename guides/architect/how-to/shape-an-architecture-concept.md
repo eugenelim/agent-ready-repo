@@ -112,6 +112,18 @@ The **component dependency view** uses those same endpoints. The message travels
 
 For a synchronous API, the caller depends on the provider. If the owner adds a second consumer, update the interface row and ask the agent to refresh the event view, dependency rows and affected profiles.
 
+## Open the release review as HTML
+
+After checking the Markdown draft, ask:
+
+```text
+Use release-specification mode with HTML output. Save a standalone HTML copy beside the Markdown, using the same release records and review status.
+```
+
+Open the HTML file locally. This screenshot shows the shipped layout with the synthetic receipt example.
+
+![Notifications release-specification review with draft status and the receipt example’s evidence tables.](images/release-specification.png)
+
 ## Draw it
 
 To see the design as a picture, ask:

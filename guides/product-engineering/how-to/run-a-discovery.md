@@ -85,6 +85,18 @@ Suppose the product owner includes `REQ-7` under the notification feature and sa
 
 The tester owns the missing execution result. The release owner can review the design link immediately and return to the same row when the result arrives.
 
+## Open the release review as HTML
+
+After checking the Markdown draft, ask:
+
+```text
+Use release-handoff mode with HTML output. Save a standalone HTML copy beside the Markdown, using the same release records and review status.
+```
+
+Open the HTML file locally. This screenshot shows the shipped layout with the synthetic receipt example.
+
+![Notifications release-handoff review with draft status and the receipt example’s evidence tables.](images/release-handoff.png)
+
 ## When it hands off
 
 At **G3** the brief decomposes into an ordered, dependency-aware backlog (parked sub-ideas carried as first-class entries); the confirmed handoff is submitted through `work-intake`, which is the route into delivery; the plan's `Depends on:` order sequences it; `work-loop` pulls one item at a time. The brief carries a **required success-metrics / North-Star slot** — it cannot reach G3 without a done-criterion the build loop can iterate against.
