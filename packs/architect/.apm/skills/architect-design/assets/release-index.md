@@ -22,13 +22,25 @@ Use the project's keys throughout. Replace placeholder rows and record gaps with
 |---|---|---|---|---|
 | <key and name> | <team> | <relative to app> | <style> | <reference> |
 
+### Interface register
+
 | Interface | Interaction and transport | Provider or producer | Consumers | Endpoint or channel | Contract revision |
 |---|---|---|---|---|---|
 | <key> | <call or message, protocol> | <key> | <keys> | <locator> | <reference> |
 
+### Data structure register
+
 | Data | Owner | Store or channel | Personal data | Fields or schema revision |
 |---|---|---|---|---|
 | <key> | <component> | <location> | <classification> | <types, constraints and allowed values> |
+
+For a structure without a pinned schema, repeat this field dictionary under its data key.
+
+| Field | Type | Required | Constraints, allowed values and meaning |
+|---|---|---|---|
+| <name> | <type> | <yes or no> | <definition> |
+
+### Business rules
 
 | Rule | Implementing component | Trigger | Observable outcome |
 |---|---|---|---|

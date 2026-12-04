@@ -23,7 +23,7 @@ For every component, including a composite, show its design, interfaces provided
 
 Use a context view for people, automated actors and external peers, with each interaction labelled by protocol and interface key. Show the logical components by layer with composite boundaries and distinct synchronous and asynchronous connections. Link detailed composite views showing member roles, stores and message paths. Use stable keys and legends across views.
 
-For each critical flow, number the steps, name the requirement, participants and interfaces, and show responses and failure branches. For messaging, show ordered delivery from each producer to each consumer, including error and dead-letter routes where used. Record why the event view is inapplicable for a synchronous-only release.
+For each critical flow, number the steps, name the requirement, participants and interfaces, and show responses and failure branches. When presenting the sequence, offer to walk the owner through a separate event-flow view for messaging. In the release index, show ordered delivery from each producer to each consumer, including error and dead-letter routes where used. Record why the event view is inapplicable for a synchronous-only release.
 
 ## Check the release evidence
 
