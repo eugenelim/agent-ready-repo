@@ -290,6 +290,7 @@
         "Populates the interface and data structure registers, draws a numbered sequence and offers to walk through the asynchronous event flow",
         "Retains the retired identity and derives nested roles from membership",
         "Resolves each event route against producer, consumers and contract",
+        "Records external systems by stable key, owner, boundary direction, transport and contract, and reuses each key in affected views",
         "Checks component profiles and budgets against requirements",
         "Derives both sides of each component dependency and distinguishes call direction from an event consumer depending on a producer contract"
       ]

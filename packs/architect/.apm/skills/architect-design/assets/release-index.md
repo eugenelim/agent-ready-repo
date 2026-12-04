@@ -18,7 +18,11 @@ Use the project's keys throughout. Replace placeholder rows and record gaps with
 |---|---|---|---|---|---|
 | <key and name> | <kind, layer> | <purpose> | <team, source> | <parent, role> | <states> |
 
-| External peer | Owner | Direction | Transport | Contract reference |
+### External systems register
+
+Include systems on either side of the application boundary. Reuse their keys in the context diagram, interface register and dependency view. Record inbound, outbound or both relative to the application and name the interaction.
+
+| External system key and name | Owner | Direction | Transport | Contract reference |
 |---|---|---|---|---|
 | <key and name> | <team> | <relative to app> | <style> | <reference> |
 
