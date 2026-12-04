@@ -1,6 +1,6 @@
 ---
 name: discovery-loop
-description: Use to turn a raw product idea into a ratified, build-ready decision brief — the upstream discovery loop run by the discovery-lead agent. Triggers on "scaffold the product vision for X", "run a discovery for X", "diverge on the product shape then converge to a brief", "take this idea to a decision brief", "resume the X discovery". It diverges across candidate product shapes, converges the chosen one through a research/product/UX/architecture/safety lens roster, pauses at the consent gates (G0 vision, G1.5 altitude/MVP, G2 the "what"), emits a connected hypothesis with validation hooks, and hands off through work-intake at G3 — with no new engine, scheduler, or service. Do NOT use to build a spec (use new-spec), to ship one (the release loop), or to author one discovery artifact standalone (use frame-domain / explore-options directly).
+description: Use to turn a raw product idea into a ratified, build-ready decision brief — the upstream discovery loop run by the discovery-lead agent. Triggers on "scaffold the product vision for X", "run a discovery for X", "diverge on the product shape then converge to a brief", "take this idea to a decision brief", "resume the X discovery". Release-handoff mode prepares agreed requirements for architecture and validation. It diverges across candidate product shapes, converges the chosen one through a research/product/UX/architecture/safety lens roster, pauses at the consent gates (G0 vision, G1.5 altitude/MVP, G2 the "what"), emits a connected hypothesis with validation hooks, and hands off through work-intake at G3 — with no new engine, scheduler, or service. Do NOT use to build a spec (use new-spec), to ship one (the release loop), or to author one discovery artifact standalone (use frame-domain / explore-options directly).
 metadata:
   type: skill
   boundaries:
@@ -71,6 +71,13 @@ Table — When presenting several items that share the same fields, render a Mar
   [`references/requirements-crosswalk.md`](references/requirements-crosswalk.md).
 
 ## When to invoke
+
+For an agreed release, enter **release-handoff mode** when asked to prepare
+its requirements for architecture and acceptance. Follow the
+[release handoff procedure](references/requirements-crosswalk.md#handoff-for-a-release-level-application-specification).
+Start from an existing brief or supplied requirements. Return the handoff
+directly. In a live discovery, retain its consent gates and G3 submission
+route. Producing a handoff cannot approve a discovery or release.
 
 `discovery-loop` is **designed to run from a single high-level prompt**: name the
 idea and ask `discovery-lead` to scaffold it. You do **not** need to break it into

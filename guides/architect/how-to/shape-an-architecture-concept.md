@@ -43,6 +43,27 @@ Write the full design document for the agreed concept.
 
 The agent drafts the document for the scope you chose, then flags any decision worth recording as an ADR (an architecture decision record).
 
+## Specify a release
+
+Give the agent the agreed design, the previous release inventory if one exists, and the requirements for this increment. For example, ask:
+
+```text
+Use architect-design in release-specification mode to draft the application specification for our notification release. Use the attached design, inventory and requirements. Show which components changed, which are shared, and which retired. Trace the new delivery channel through its interface, data, business rules and latency budget. Flag missing contracts or test links for review.
+```
+
+Expect a release index with stable component keys, linked designs and a list of gaps. Use it with the release owner to check coverage before sign-off.
+
+### Worked example: add a second delivery channel
+
+Suppose the handoff says `REQ-7` requires a receipt after a notification is sent. The owner confirms delivery is queued. Enter the notification service as producer of `IF-2`, the receipt worker as consumer, and `delivery.sent.v1` as the channel. The event view follows directly:
+
+```mermaid
+flowchart LR
+    N["Notification service"] -. "IF-2 · delivery.sent.v1" .-> W["Receipt worker"]
+```
+
+The worker profile lists `IF-2` as consumed. The service profile lists it as produced. If the owner adds a second consumer, update the interface row and ask the agent to rebuild both the event view and affected profiles.
+
 ## Draw it
 
 To see the design as a picture, ask:

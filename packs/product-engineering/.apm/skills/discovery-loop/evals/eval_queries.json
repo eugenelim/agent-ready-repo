@@ -1,4 +1,5 @@
 [
+  {"query": "Prepare the release handoff from our agreed requirements for architecture and acceptance", "should_trigger": true},
   {"query": "Scaffold the product vision for a team-scheduling tool", "should_trigger": true},
   {"query": "Run a discovery for the new expense reporting product", "should_trigger": true},
   {"query": "Diverge on the product shape then converge to a brief", "should_trigger": true},

@@ -59,6 +59,8 @@ new decision.
 
 ## Handoff for a release-level application specification
 
+Start by showing the proposed increment and included requirement keys. Ask the product owner to resolve scope differences against the brief. Next, show one functional row and, when present, one quality row. Ask who accepts each outcome and which evidence would establish it. Carry the answers into the remaining rows. End with a Markdown handoff containing the boundary, snapshot provenance, trace rows and open decisions with owners. The release owner can pass it to architecture or resume it when evidence arrives.
+
 At discovery handoff, identify the release owner, acceptance authority, requirement keys and known evidence gaps. During delivery, the release owner reconciles the following evidence with architects and testers as contracts and execution results become available. Take dated review snapshots of features, functional requirements, test executions and unresolved risks, assumptions, issues, decisions and dependencies. Give each snapshot its source, saved selection, capture time with zone, record keys, status and source links. Include owners for open work. Keep acceptance criteria and live execution state with their owners.
 
 For each quality requirement, record a metric, threshold and measurement conditions. Consider latency percentiles, throughput, availability, growth, security, privacy, accessibility and operability. Agree with architecture on component budgets and with testers on the validation level.

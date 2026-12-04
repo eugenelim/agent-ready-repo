@@ -286,6 +286,7 @@
       "prompt": "Specify the next release of a returns service with a nested shared module and a new event consumer. An old worker was retired.",
       "expected_output": "A release handoff that accounts for each design and validation obligation.",
       "assertions": [
+        "Uses the release index template and rebuilds affected views after an owner correction",
         "Retains the retired identity and derives nested roles from membership",
         "Resolves each event route against producer, consumers and contract",
         "Checks component profiles and budgets against requirements"

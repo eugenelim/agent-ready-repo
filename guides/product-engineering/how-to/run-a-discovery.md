@@ -65,6 +65,26 @@ To resume directly: *Resume the `household-assistant` discovery.* The loop loads
 
 If you already have a BRD / PRD / SRS for a multi-slice or cross-repository outcome, **seed the loop with it** rather than starting from scratch: hand it to `author-delivery-brief create` + `intent frame`'s brownfield ingest. The loop then validates and enriches it — `frame-domain` grounds it, the lenses add the journey/architecture the doc lacks, `intent de-risk` surfaces the assumptions it states as fact. A single-feature document skips the loop and goes to `new-spec`. The **traceability slot serves as your RTM**. Where governance needs a formal BRD/SRS/RTM with sign-off back out, the loop projects its brief + traceability matrix through the converters (md-to-office) path — not a discovery skill. Full crosswalk: the discovery-loop skill's `references/requirements-crosswalk.md`.
 
+## Prepare requirements for release sign-off
+
+At discovery handoff, give the agent the agreed release scope and a dated requirements export. Include any available design and test records. For example, ask:
+
+```text
+Use discovery-loop in release-handoff mode to prepare the handoff for our notification release. Identify the release owner and approver. For each functional or quality requirement, show the primary and supporting components, interfaces, data, rules, tests and validation level. Keep the latency target even though it has no parent feature. Flag missing evidence and pending tests.
+```
+
+The release owner gets one row per requirement and a list of gaps to reconcile with architects and testers during delivery. For the matching component inventory and flows, see [Design the architecture](../../architect/how-to/shape-an-architecture-concept.md#specify-a-release).
+
+### Worked example: hand off a receipt requirement
+
+Suppose the product owner includes `REQ-7` under the notification feature and says, “After a notification is sent, issue a receipt.” The tester identifies `TEST-4` as the integration test and says it is awaiting execution. After architecture confirms the participants, the handoff row reads:
+
+| Requirement | Primary component | Supporting component | Interface | Validation |
+|---|---|---|---|---|
+| REQ-7 | Receipt worker | Notification service | IF-2 | TEST-4 · integration · pending |
+
+The tester owns the missing execution result. The release owner can review the design link immediately and return to the same row when the result arrives.
+
 ## When it hands off
 
 At **G3** the brief decomposes into an ordered, dependency-aware backlog (parked sub-ideas carried as first-class entries); the confirmed handoff is submitted through `work-intake`, which is the route into delivery; the plan's `Depends on:` order sequences it; `work-loop` pulls one item at a time. The brief carries a **required success-metrics / North-Star slot** — it cannot reach G3 without a done-criterion the build loop can iterate against.

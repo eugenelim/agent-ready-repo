@@ -1,6 +1,6 @@
 ---
 name: architect-design
-description: Use when the user is framing a problem, weighing a technical choice, or designing a system or integration without a diagram as the headline ask. Triggers on "how should we", "we need to", "what's the right way to build X", tech-selection, integration design, NFR trade-offs. Shapes a one-page concept first, then authors from one of three model-first templates chosen by architectural scope — a whole application or system, one subsystem, or a change to an existing architecture — leading with the structural, runtime, contract, data, deployment and quality models and following each with its rationale, Mermaid inline, and converges it against review. Cloud well-architected by construction (AWS/Azure/GCP and primitives providers like Hetzner). Also triggers on a solution or system reference architecture for a coordinating repo with no app code. Also offers a physical architecture or bill of materials. Do NOT use when the ask is a diagram (use `architect-diagram`) or a critique (use `architect-review`).
+description: Use when the user is framing a problem, weighing a technical choice, or designing a system or integration without a diagram as the headline ask. Triggers on "how should we", "we need to", "what's the right way to build X", tech-selection, integration design, NFR trade-offs. Shapes a one-page concept first, then authors from one of three model-first templates chosen by architectural scope — a whole application or system, one subsystem, or a change to an existing architecture — leading with the structural, runtime, contract, data, deployment and quality models and following each with its rationale, Mermaid inline, and converges it against review. Supports cloud well-architected design. Also triggers on a solution or system reference architecture for a coordinating repo with no app code. Offers physical architecture, a bill of materials, and release-specification mode. Do NOT use when the ask is a diagram (use `architect-diagram`) or a critique (use `architect-review`).
 metadata:
   boundaries: [filesystem_read_untrusted, filesystem_write, network_fetch]
 ---
@@ -41,7 +41,13 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
-Before drafting, confirm:
+For a release-level application specification, enter **release-specification mode**.
+Use the [guided procedure](references/release-specification.md) and fill the
+[release index](assets/release-index.md) from current evidence. This route
+also applies when the design is settled and the task is to document a release.
+Use the ordinary design procedure below for unresolved design choices.
+
+For an ordinary design request, confirm:
 
 1. The ask is *design*, not *drawing* — if the user wants a picture more than
    a proposal, route to `architect-diagram` (if installed) or tell the user

@@ -1,5 +1,12 @@
 # Designing a release for review
 
+## Guide the release owner
+
+1. **Set the boundary.** Open the [release index template](../assets/release-index.md). Prefill from the supplied handoff or requirements, prior revision and available designs. Show the increment and proposed changes. Ask the owner to settle any ambiguity about what ships before treating that boundary as agreed.
+2. **Build the records.** Populate the inventory and contracts below. Ask the relevant owner one focused question when alternatives change the design, such as whether delivery is synchronous or queued. Keep a draft gap when the evidence is missing. Resume from the current index after an answer.
+3. **Produce the views.** Apply the recipes below to the same records. Show the owner one end-to-end requirement with its implementing and supporting components. If the owner corrects it, update the source row and regenerate affected views.
+4. **Review the increment.** Return the filled Markdown index, diagrams, changes since the prior release and unresolved items with owners. Invite the release owner to confirm or correct the evidence. Record actual reviewer decisions and dates only when supplied.
+
 Identify the application, value stream, release, revision, date, accountable owner, review state and approvers. Name the users, capability, scope boundary and owners of excluded work. Keep a revision log with author, requirement changes and component additions, changes and retirements. Retain retired identities and never reassign them.
 
 Use the release specification as an index. Link the application/system design for its context and container views. Put the complete inventory and trace checks in the release specification, with links to subsystem designs for internal structure. For review, check the linked designs at their own zoom and reconcile their keys against the inventory.
