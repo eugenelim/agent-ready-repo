@@ -289,3 +289,57 @@ def test_absolute_product_path_and_refused_links(project):
     os.link(project / "product/intents/FEAT-0001-first.md", intent)
     result = invoke(project, payload())
     assert result.returncode == 2 and "Traceback" not in result.stderr
+
+
+def test_external_user_layout_requires_explicit_tree(project):
+    (project / "agentbundle-layout.toml").unlink()
+    profile = project / "isolated-home/.agentbundle"
+    profile.mkdir(parents=True)
+    vault = project.parent / (project.name + "-vault")
+    (vault / "intents").mkdir(parents=True)
+    (vault / "intents/first.md").write_text(
+        "- **Slug:** `first`\n\n## Outcome\nExisting reading\n"
+    )
+    (profile / "agentbundle-layout.toml").write_text(
+        "[product]\noutput_dir=" + json.dumps(str(vault))
+    )
+    result = invoke(project, payload())
+    assert result.returncode == 2 and "--product-root" in result.stderr
+    result = invoke(project, payload(), "--product-root", str(vault))
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["outcomes"][0]["declared_outcome"] == "Existing reading\n"
+
+
+def test_helper_parity_and_input_byte_limit(project):
+    helper = SCRIPT.with_name("file_safety.py")
+    assert helper.read_bytes() == (PACK / ".apm/skills/intent/scripts/file_safety.py").read_bytes()
+    result = invoke(project, " " * (4 * 1024 * 1024 + 1))
+    assert result.returncode == 2 and "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("change", [{"status": []}, {"status": {}}, {"request_kind": []}])
+def test_malformed_forecast_values_keep_outcomes(project, change):
+    data = payload()
+    data["forecast"] = dict(forecast(), **change)
+    result = invoke(project, data)
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["delivery"]["status"] == "unavailable"
+    assert len(report["outcomes"]) == 3
+
+
+def test_timestamp_overflow_is_controlled(project):
+    data = payload()
+    data["observations"]["first"]["observed_at"] = "0001-01-01T00:00:00+23:00"
+    result = invoke(project, data)
+    assert result.returncode == 2 and "Traceback" not in result.stderr
+    assert "supported range" in result.stderr
+
+
+def test_slug_headers_inside_outcome_code_cannot_change_identity(project):
+    intent = project / "product/intents/FEAT-0001-first.md"
+    declared = "\nA declared outcome\n\n```markdown\n- **Slug:** `first`\n```\n"
+    intent.write_text("- **Slug:** `first`\n\n## Outcome\n" + declared)
+    result = invoke(project, payload())
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["outcomes"][0]["declared_outcome"] == declared

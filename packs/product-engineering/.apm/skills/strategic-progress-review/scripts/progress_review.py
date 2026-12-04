@@ -8,6 +8,7 @@ import math
 import re
 import sys
 import tomllib
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -40,7 +41,10 @@ def instant(value: Any) -> datetime:
         raise ReviewError("invalid evidence timestamp") from None
     if result.tzinfo is None:
         raise ReviewError("evidence timestamp requires an offset")
-    return result.astimezone(UTC)
+    try:
+        return result.astimezone(UTC)
+    except (ValueError, OverflowError):
+        raise ReviewError("evidence timestamp is outside the supported range") from None
 
 
 def text(value: Any) -> bool:
@@ -58,12 +62,21 @@ def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def finite_number(value: str) -> float:
+    """Reject JSON numeric spellings that cannot be represented as finite values."""
+    result = float(value)
+    if not math.isfinite(result):
+        raise ReviewError("non-finite JSON number")
+    return result
+
+
 def read_json(root: Path, path: Path) -> dict[str, Any]:
     """Read one confined, bounded JSON object with unique keys."""
     value = json.loads(
         read_confined_regular_file(root, path, max_bytes=MAX_BYTES),
         object_pairs_hook=unique_object,
-        parse_constant=lambda _value: (_ for _ in ()).throw(ReviewError("non-finite JSON number")),
+        parse_constant=finite_number,
+        parse_float=finite_number,
     )
     if not isinstance(value, dict):
         raise ReviewError("review input must be an object")
@@ -110,11 +123,30 @@ def product_directory(repo: Path, external_root: Path | None) -> tuple[Path, Pat
     return boundary, path / "intents"
 
 
+def unfenced_lines(content: str) -> Iterator[tuple[int, str]]:
+    """Yield literal Markdown lines outside fenced code with original offsets."""
+    offset = 0
+    fence = ""
+    for line in content.splitlines(keepends=True):
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if marker:
+            token = marker[1]
+            if not fence:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence):
+                fence = ""
+        elif not fence:
+            yield offset, line
+        offset += len(line)
+
+
 def declarations(root: Path, directory: Path, slugs: list[str]) -> list[dict[str, Any]]:
     """Read every selected declaration, retaining absent and malformed members."""
     indexed: dict[str, list[str]] = {slug: [] for slug in slugs}
     if directory.exists() or directory.is_symlink():
-        paths = list_confined_regular_files(root, directory)
+        paths = list_confined_regular_files(
+            root, directory, max_files=10000, max_depth=8, max_entries=12000
+        )
         if len(paths) > 10000:
             raise ReviewError("intent tree exceeds file limit")
         total = 0
@@ -126,7 +158,16 @@ def declarations(root: Path, directory: Path, slugs: list[str]) -> list[dict[str
             if total > 32 * MAX_BYTES:
                 raise ReviewError("intent tree exceeds byte limit")
             content = raw.decode("utf-8")
-            found = re.findall(r"^- \*\*Slug:\*\*\s*\x60?([a-z0-9-]+)\x60?\s*$", content, re.M)
+            preamble = []
+            for _, line in unfenced_lines(content):
+                if line.startswith("## "):
+                    break
+                preamble.append(line)
+            found = re.findall(
+                r"^- \*\*Slug:\*\*\s*\x60?([a-z0-9-]+)\x60?\s*$",
+                "".join(preamble),
+                re.M,
+            )
             for slug in found:
                 if slug in indexed:
                     indexed[slug].append(content)
@@ -139,20 +180,11 @@ def declarations(root: Path, directory: Path, slugs: list[str]) -> list[dict[str
                 "Intent unavailable" if not matches else "Ambiguous intent slug"
             )
         else:
-            sections: list[tuple[str, int, int]] = []
-            offset = 0
-            fence = ""
-            for line in matches[0].splitlines(keepends=True):
-                marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-                if marker:
-                    token = marker[1]
-                    if not fence:
-                        fence = token
-                    elif token[0] == fence[0] and len(token) >= len(fence):
-                        fence = ""
-                elif not fence and line.startswith("## "):
-                    sections.append((line.strip(), offset, offset + len(line)))
-                offset += len(line)
+            sections = [
+                (line.strip(), offset, offset + len(line))
+                for offset, line in unfenced_lines(matches[0])
+                if line.startswith("## ")
+            ]
             outcomes = [i for i, section in enumerate(sections) if section[0] == "## Outcome"]
             if len(outcomes) != 1:
                 item["declaration_error"] = "Outcome section unavailable"
@@ -180,11 +212,36 @@ def calendar_date(value: Any) -> str:
     return value
 
 
+def valid_scope(value: Any) -> bool:
+    """Recognize a complete selection emitted by either independent provider."""
+    if not isinstance(value, dict):
+        return False
+    if value.get("provider") == "jira":
+        return (
+            set(value) == {"provider", "site", "project", "effective_scope"}
+            and text(value["site"])
+            and text(value["project"])
+            and value["effective_scope"] == "project"
+        )
+    if value.get("provider") == "github":
+        return (
+            set(value) == {"provider", "repository", "project_id", "effective_scope"}
+            and text(value["repository"])
+            and (value["project_id"] is None or text(value["project_id"]))
+            and value["effective_scope"] in {"project", "repository", "repository-fallback"}
+        )
+    return False
+
+
 def forecast_result(value: Any, subject: dict[str, Any]) -> dict[str, Any]:
     """Validate the portable forecast boundary and preserve the supplied evidence."""
     if value is None:
         return {"status": "unavailable", "reason": "No delivery forecast supplied"}
-    if not isinstance(value, dict) or value.get("envelope_version") != 1:
+    if (
+        not isinstance(value, dict)
+        or type(value.get("envelope_version")) is not int
+        or value["envelope_version"] != 1
+    ):
         return {"status": "unavailable", "reason": "Unsupported forecast result version"}
     if value.get("scope") != subject["scope"] or value.get("target_id") != subject["target_id"]:
         return {"status": "unavailable", "reason": "Forecast subject mismatch"}
@@ -206,7 +263,11 @@ def forecast_result(value: Any, subject: dict[str, Any]) -> dict[str, Any]:
         "assumptions",
         "coverage_gaps",
     }
-    if not required <= value.keys() or value.get("status") not in {"available", "unavailable"}:
+    if (
+        not required <= value.keys()
+        or not isinstance(value.get("status"), str)
+        or value["status"] not in {"available", "unavailable"}
+    ):
         return {"status": "unavailable", "reason": "Invalid forecast result"}
     try:
         if value["request_kind"] not in {"as_of_start", "planned_start", "remaining_time"}:
@@ -222,7 +283,17 @@ def forecast_result(value: Any, subject: dict[str, Any]) -> dict[str, Any]:
         for key in ("included_ids", "excluded", "assumptions", "coverage_gaps"):
             if not isinstance(value[key], list):
                 raise ReviewError("invalid forecast evidence")
-        if type(value["n"]) is not int or value["n"] < 0 or value["required_n"] != 11:
+        for key in ("included_ids", "assumptions", "coverage_gaps"):
+            if any(not text(item) for item in value[key]):
+                raise ReviewError("invalid forecast evidence text")
+        if type(value["intent_only"]) is not bool or not text(value["comparison_class"]):
+            raise ReviewError("invalid forecast comparison")
+        if (
+            type(value["n"]) is not int
+            or value["n"] < 0
+            or type(value["required_n"]) is not int
+            or value["required_n"] != 11
+        ):
             raise ReviewError("invalid forecast sample")
         if (
             len(value["included_ids"]) != value["n"]
@@ -298,8 +369,7 @@ def build_review(
         not isinstance(subject, dict)
         or set(subject) != {"target_id", "scope"}
         or not text(subject["target_id"])
-        or not isinstance(subject["scope"], dict)
-        or subject["scope"].get("provider") not in {"jira", "github"}
+        or not valid_scope(subject["scope"])
     ):
         raise ReviewError("invalid delivery scope")
     observations = data.get("observations", {})
@@ -350,14 +420,57 @@ def render_html(report: dict[str, Any]) -> str:
     if delivery["status"] == "available":
         delivery_body = (
             '<h3>Forecast range</h3><p class="range">'
-            f"{plain(delivery['earlier_at'])} — {plain(delivery['later_at'])}</p>"
+            f"p50 {plain(delivery['earlier_at'])} — p75 {plain(delivery['later_at'])}</p>"
         )
     else:
         delivery_body = (
             "<h3>Delivery forecast unavailable</h3><p>" + plain(delivery["reason"]) + "</p>"
         )
+    if "envelope_version" in delivery:
+        evidence_keys = (
+            "target_id",
+            "value_team",
+            "team",
+            "item_kind",
+            "n",
+            "required_n",
+            "request_kind",
+            "active_start_at",
+            "planned_start_at",
+            "acquired_at",
+            "window_start",
+            "window_end",
+            "comparison_class",
+            "method",
+            "remedy",
+        )
+        delivery_body += (
+            "<dl>"
+            + "".join(
+                "<dt>"
+                + plain(key.replace("_", " ").capitalize())
+                + "</dt><dd>"
+                + plain(delivery[key])
+                + "</dd>"
+                for key in evidence_keys
+                if key in delivery
+            )
+            + "</dl>"
+        )
+        for field in ("assumptions", "coverage_gaps"):
+            delivery_body += "<h3>" + plain(field.replace("_", " ").capitalize()) + "</h3>"
+            values = delivery[field]
+            delivery_body += (
+                "<ul>" + "".join("<li>" + plain(v) + "</li>" for v in values) + "</ul>"
+                if values
+                else "<p>None supplied</p>"
+            )
+        delivery_body += (
+            "<p>The sample floor concerns support for sampling a historical tail. "
+            "Future delivery coverage and forecast calibration remain unvalidated.</p>"
+        )
     delivery_body += (
-        "<details open><summary>Delivery evidence</summary><pre>"
+        "<details><summary>Full delivery evidence</summary><pre>"
         + plain(json.dumps(delivery, ensure_ascii=False, indent=2))
         + "</pre></details>"
     )
@@ -431,7 +544,7 @@ background:white;
 border:1px solid #c7d0cd;
 margin:20px 0}}
 
-p,li,dd,pre{{overflow-wrap:anywhere}}
+p,li,dd,pre,h1,h2,h3,h4{{overflow-wrap:anywhere}}
 pre{{white-space:pre-wrap;
 font:inherit;
 background:#edf1ef;
@@ -496,7 +609,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except ReviewError as exc:
         print(str(exc), file=sys.stderr)
-    except (OSError, UnicodeError, ValueError, TypeError, KeyError, UnsafeContentError):
+    except (
+        OSError,
+        UnicodeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        RecursionError,
+        UnsafeContentError,
+    ):
         print("Unable to read valid confined review inputs", file=sys.stderr)
     return 2
 

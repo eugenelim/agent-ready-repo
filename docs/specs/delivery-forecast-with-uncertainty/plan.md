@@ -1,7 +1,7 @@
 # Plan: delivery forecast with uncertainty
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Drafting <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the FEAT-0012 delivery_report.py and
   delivery_observation.py modules in each provider's reporting skill,
   docs/architecture/delivery-observations.md and the existing provider
@@ -210,3 +210,5 @@ The comparison declaration remains visible in the review.
 - 2026-09-24 — plan drafted.
 - 2026-12-04 — design reconciled with FEAT-0012 report fields, explicit
   one-unit start anchors and unavailable states.
+
+- 2026-12-04 — installed commands and output verified in the [delivery evidence](../progress-review-two-answers/notes/verification-ledger.md).

@@ -1,6 +1,6 @@
 # Spec: progress review two answers
 
-- **Status:** Draft <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0127
@@ -136,36 +136,36 @@ section stays visible as declared text.
 
 ## Acceptance Criteria
 
-- [ ] GIVEN a v1 result from either provider WHEN its full selection and target ID match THEN both answers render. A changed selection, target ID or unsupported result version yields an explicit delivery-input diagnostic with the outcome section preserved. Conflicting fixed business dates fail the review input before output.
+- [x] GIVEN a v1 result from either provider WHEN its full selection and target ID match THEN both answers render. A changed selection, target ID or unsupported result version yields an explicit delivery-input diagnostic with the outcome section preserved. Conflicting fixed business dates fail the review input before output.
 
-- [ ] GIVEN three explicit scope members WHEN the review renders THEN all three
+- [x] GIVEN three explicit scope members WHEN the review renders THEN all three
       identities appear exactly once, including any missing or malformed intent.
-- [ ] GIVEN an available outcome section WHEN rendered THEN its full text is
+- [x] GIVEN an available outcome section WHEN rendered THEN its full text is
       reproduced verbatim under "Declared outcome".
-- [ ] GIVEN a complete supplied observation WHEN its scoped intent renders THEN
+- [x] GIVEN a complete supplied observation WHEN its scoped intent renders THEN
       measure, baseline, observed value, source, observation time and owner appear.
-- [ ] GIVEN no record for a scoped intent WHEN its section renders THEN "No outcome
+- [x] GIVEN no record for a scoped intent WHEN its section renders THEN "No outcome
       observation supplied" appears, regardless of claims in the declaration.
-- [ ] GIVEN duplicate keys, an out-of-scope slug, an incomplete record or a
+- [x] GIVEN duplicate keys, an out-of-scope slug, an incomplete record or a
       future observation WHEN input is validated THEN a controlled diagnostic
       identifies the invalid input and no successful review is emitted.
-- [ ] GIVEN a matching forecast WHEN composed THEN its scope, sample,
+- [x] GIVEN a matching forecast WHEN composed THEN its scope, sample,
       uncertainty, method and original evidence time remain visible.
-- [ ] GIVEN a refusal or missing forecast WHEN composed THEN the delivery part
+- [x] GIVEN a refusal or missing forecast WHEN composed THEN the delivery part
       states that condition while every scoped outcome remains visible.
-- [ ] GIVEN a forecast for another delivery subject WHEN composed THEN the
+- [x] GIVEN a forecast for another delivery subject WHEN composed THEN the
       delivery input is rejected with an explicit mismatch.
-- [ ] GIVEN a fixed date and forecast WHEN rendered THEN "Fixed business date"
+- [x] GIVEN a fixed date and forecast WHEN rendered THEN "Fixed business date"
       and "Forecast range" identify their respective values in distinct fields.
-- [ ] GIVEN supplied scope and risks WHEN rendered THEN both appear alongside
+- [x] GIVEN supplied scope and risks WHEN rendered THEN both appear alongside
       the delivery answer, with explicit absence labels for omitted fields.
-- [ ] GIVEN escaped markup in any supplied text WHEN HTML renders THEN it stays
+- [x] GIVEN escaped markup in any supplied text WHEN HTML renders THEN it stays
       text and source links cause no requests.
-- [ ] GIVEN configuration and file-boundary cases WHEN invoked THEN resolution
+- [x] GIVEN configuration and file-boundary cases WHEN invoked THEN resolution
       follows the intent skill and invalid inputs return controlled diagnostics.
-- [ ] GIVEN an independently installed product-engineering pack WHEN the review
+- [x] GIVEN an independently installed product-engineering pack WHEN the review
       runs THEN it needs no provider pack and leaves no resident process.
-- [ ] GIVEN the synthetic guide example WHEN opened THEN both answers and the
+- [x] GIVEN the synthetic guide example WHEN opened THEN both answers and the
       absent observation are readable at narrow and desktop widths.
 
 ## Follow-ons
