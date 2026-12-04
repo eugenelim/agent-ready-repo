@@ -29,6 +29,28 @@ Add a physical architecture and bill of materials to this design.
 
 The agent drafts where each deployable part runs, then lists every item it needs.
 
+## Review the platform design
+
+Give the agent the application release revision, component and interface keys, quality targets, and available platform decisions. Ask:
+
+```text
+Use architect-design in platform-design mode for Notifications release 2. Take the receipt worker through placement, sizing, network and permission boundaries, and the operational settings for IF-3. Draw the five architecture views. Flag missing recovery and load evidence with owners. Produce platform-design.md and its standalone HTML companion.
+```
+
+The platform owner confirms placement, the security owner reviews permitted actions, and operations reviews sizing and recovery. The agent maps their decisions back to the release keys. The separate platform design links to the logical specification, deployment plan and BOM.
+
+### Worked example
+
+Suppose the receipt worker files a receipt through `IF-3`. The platform owner places runtime unit `UNIT-1` in the application zone. The records service sits in the partner zone. Security confirms that the workload identity may create receipts. The records service enforces that grant. Throughput remains open until the platform team supplies a load test.
+
+| Component | Unit | Zone crossing | Permission | Evidence still due |
+|---|---|---|---|---|
+| Receipt worker | UNIT-1 | FLOW-1 · application to partner | PERM-1 · create receipt | Capacity target and measured load |
+
+The screenshot shows the corresponding synthetic HTML review. Open `platform-design.html` locally to share the same revision with platform, security and operations reviewers.
+
+![Platform design for the receipt worker showing deployment, network and trust, permission boundaries and an open capacity check.](images/platform-design.png)
+
 ## Read the bill of materials
 
 To see what each line costs and what is still missing, ask:

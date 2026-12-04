@@ -48,6 +48,7 @@ EXPECTED_ASSETS = {
     "concept.md",
     "design-doc.md",
     "physical-architecture-bom.md",
+    "platform-design.md",
     "release-index.md",
     "solution-reference.md",
     "subsystem-design.md",

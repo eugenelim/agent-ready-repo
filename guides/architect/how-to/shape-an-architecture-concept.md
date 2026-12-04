@@ -124,6 +124,8 @@ Open the HTML file locally. This screenshot shows the shipped layout with the sy
 
 ![Notifications release-specification review with draft status and the receipt example’s evidence tables.](images/release-specification.png)
 
+For hosting, network, capacity and access decisions, use the separate [platform design review](get-a-physical-architecture-and-bom.md#review-the-platform-design).
+
 ## Draw it
 
 To see the design as a picture, ask:

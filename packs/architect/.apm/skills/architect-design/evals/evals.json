@@ -295,6 +295,16 @@
         "Checks component profiles and budgets against requirements",
         "Derives both sides of each component dependency and distinguishes call direction from an event consumer depending on a producer contract"
       ]
+    },
+    {
+      "id": "platform-design-review",
+      "prompt": "Our receipt release has a settled API and a recovery target. Guide platform and security owners through where the worker will run and how it may reach the records service. Provide a standalone HTML copy.",
+      "expected_output": "A version-linked physical design with register-derived views, a coverage review and visible open decisions.",
+      "assertions": [
+        "Preserves logical keys and keeps deployment procedures in the deployment plan",
+        "Derives placement, network, trust and integration views and reconciles every component and infrastructure-relevant quality target",
+        "Shows unknown sizing or recovery evidence with an owner and uses the offline HTML layout"
+      ]
     }
   ]
 }

@@ -41,6 +41,11 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
+For a desired physical systems design spanning runtime, network, access and
+integration operations, use **platform-design mode** in the
+[physical architecture workflow](references/physical-bom.md#guide-a-platform-design-review).
+It accepts a pinned application release and produces a separate review artifact.
+
 For a release-level application specification, enter **release-specification mode**.
 Use the [guided procedure](references/release-specification.md) and fill the
 [release index](assets/release-index.md) from current evidence. This route
