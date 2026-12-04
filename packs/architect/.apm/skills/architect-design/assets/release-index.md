@@ -59,8 +59,15 @@ Reuse the supplied handoff as the editable trace table, or populate this table w
 - **Context and logical structure.** Link the context and container diagrams. Group inventory members by layer and composite parent in the detailed logical view. Label edges with interface keys and distinguish calls from messages.
 - **Composite layout.** For each composite, select direct members by parent. Match their roles to its declared required and optional roles. Show missing roles and reasons. Repeat for nested groups.
 - **Component profile.** Repeat for each component. Describe its design and budget. Select interfaces by provider and consumer, peers from the opposite endpoint, owned data by owner, used data by trace evidence and rules by implementing component. Confirm ambiguous usage with the owner.
-- **Dependencies.** For each interface emit a row for each provider–consumer pair. Label who calls whom for a request and who sends to whom for a message.
 - **Runtime.** Draw a numbered Mermaid sequence for each critical requirement, including failure branches. For asynchronous delivery, draw a separate ordered event view showing every consumer and known error route.
+
+### Component dependency view
+
+Derive one row per component, interface and peer. For calls, the caller depends on the provider. For messages, the consumer depends on the producer's event contract. Show the inverse row for each in-scope peer. Keep external keys, include each consumer of a shared interface, and explain components with no registered dependencies. Record a known dependency without an interface as an open design item.
+
+| Component | Depends on | Depended on by | Interface | Relationship |
+|---|---|---|---|---|
+| <component key> | <peer or inapplicable> | <peer or inapplicable> | <key> | <calls, serves, consumes from or produces for> |
 
 ## Review record
 

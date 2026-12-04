@@ -48,7 +48,7 @@ The agent drafts the document for the scope you chose, then flags any decision w
 Give the agent the agreed design, the previous release inventory if one exists, and the requirements for this increment. For example, ask:
 
 ```text
-Use architect-design in release-specification mode to draft the application specification for our notification release. Use the attached design, inventory and requirements. Show which components changed, which are shared, and which retired. Produce the interface and data structure registers. Draw a numbered sequence for the delivery flow and show its error path. Walk me through the event flow if delivery is queued. Flag missing contracts or test links for review.
+Use architect-design in release-specification mode to draft the application specification for our notification release. Use the attached design, inventory and requirements. Show which components changed, which are shared, and which retired. Produce the interface and data structure registers and derive each component’s dependencies from the interface endpoints. Draw a numbered sequence for the delivery flow and show its error path. Walk me through the event flow if delivery is queued. Flag missing contracts or test links for review.
 ```
 
 Expect a release index with stable component keys, linked designs and a list of gaps. Use it with the release owner to check coverage before sign-off.
@@ -93,7 +93,14 @@ flowchart LR
 
 *The notification service publishes on delivery.sent through IF-2. The receipt worker consumes the event.*
 
-The worker profile lists `IF-2` as consumed. The service profile lists it as produced. If the owner adds a second consumer, update the interface row and ask the agent to rebuild both the event view and affected profiles.
+The **component dependency view** uses those same endpoints. The message travels to the worker, while the worker depends on the producer’s contract.
+
+| Component | Depends on | Depended on by | Interface |
+|---|---|---|---|
+| Receipt worker | Notification service’s event contract | None for this interface | IF-2 |
+| Notification service | None for this interface | Receipt worker | IF-2 |
+
+For a synchronous API, the caller depends on the provider. If the owner adds a second consumer, update the interface row and ask the agent to refresh the event view, dependency rows and affected profiles.
 
 ## Draw it
 
