@@ -7,6 +7,7 @@ static extraction identifies a JavaScript shell.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -75,6 +76,7 @@ _AD_CLASSES = {
     "cookie-consent",
     "related-articles",
 }
+_PREVIEW_CLASSES = {"public-preview", "standfirst", "dek"}
 _GATE_CLASSES = {
     "paywall",
     "subscription-wall",
@@ -112,18 +114,26 @@ class _Node:
     children: list[_Node | str] = field(default_factory=list)
     excluded: bool = False
     selectors: frozenset[str] = frozenset()
+    exact_selectors: frozenset[str] = frozenset()
+    boilerplate: bool = False
+    public_preview: bool = False
+    json_script: bool = False
 
 
-def _text(node: _Node, *, headings: bool = True) -> str:
+def _text(
+    node: _Node, *, headings: bool = True, blocked_ids: set[int] | None = None
+) -> str:
     """Flatten visible text while preserving structural boundaries."""
     if (
         node.excluded
+        or (blocked_ids is not None and id(node) in blocked_ids)
         or node.tag == "title"
         or (not headings and node.tag in {"h1", "h2", "h3", "h4", "h5", "h6"})
     ):
         return ""
     values = [
-        _text(child, headings=headings) if isinstance(child, _Node) else child
+        _text(child, headings=headings, blocked_ids=blocked_ids)
+        if isinstance(child, _Node) else child
         for child in node.children
     ]
     if node.tag == "tr":
@@ -154,6 +164,8 @@ class _ArticleParser(HTMLParser):
         self.hidden_selectors: set[str] = set()
         self.nodes: list[_Node] = []
         self.has_restricted_schema = False
+        self.restricted_documents: list[tuple[bool, str]] = []
+        self.descriptions: list[tuple[_Node, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """Ignore known boilerplate and hidden subtrees before extraction."""
@@ -186,7 +198,29 @@ class _ArticleParser(HTMLParser):
             or bool(classes & _AD_CLASSES)
         )
         selectors = frozenset({tag, "#" + identity} | {"." + item for item in classes if item})
-        node = _Node(tag, excluded=excluded, selectors=selectors)
+        node = _Node(
+            tag,
+            excluded=excluded,
+            selectors=selectors,
+            exact_selectors=frozenset(
+                {"#" + (attributes.get("id") or "")}
+                | {"." + value for value in (attributes.get("class") or "").split()}
+            ),
+            boilerplate=tag in {"aside", "nav", "footer"} or bool(classes & _AD_CLASSES),
+            public_preview=bool(classes & _PREVIEW_CLASSES)
+            or attributes.get("itemprop") in {"description", "abstract"}
+            or attributes.get("data-preview") == "true",
+            json_script=attributes.get("type") == "application/ld+json",
+        )
+        if (
+            tag == "meta"
+            and self.stack[-1].tag == "head"
+            and not excluded
+            and (attributes.get("name") or attributes.get("property") or "").lower()
+            in {"description", "og:description", "twitter:description"}
+            and attributes.get("content")
+        ):
+            self.descriptions.append((node, _clean(attributes["content"] or "")))
         self.nodes.append(node)
         self.stack[-1].children.append(node)
         if not excluded:
@@ -225,12 +259,143 @@ class _ArticleParser(HTMLParser):
                     self.hidden_selectors.update(
                         part.strip().lower() for part in selector.split(",")
                     )
-        if self.stack[-1].tag == "script" and re.search(
-            r'"isAccessibleForFree"\s*:\s*(?:false|"false")', data, re.I
-        ):
-            self.has_restricted_schema = True
+        if self.stack[-1].tag == "script":
+            restricted = bool(re.search(
+                r'"isAccessibleForFree"\s*:\s*(?:false|"false")', data, re.I
+            ))
+            self.has_restricted_schema |= restricted
+            if restricted or self.stack[-1].json_script:
+                self.restricted_documents.append((self.stack[-1].json_script, data))
         if not self.truncated and not self.stack[-1].excluded:
             self.stack[-1].children.append(data)
+
+
+def _subtree(node: _Node) -> list[_Node]:
+    """Visit a bounded parsed subtree without recursive schema traversal."""
+    pending = [node]
+    result = []
+    while pending:
+        current = pending.pop()
+        result.append(current)
+        pending.extend(child for child in current.children if isinstance(child, _Node))
+    return result
+
+
+def _restriction_scope(parser: _ArticleParser, selected: _Node) -> tuple[bool, set[int]]:
+    """Find protected subtrees and retain ambiguous restrictions conservatively."""
+    scopes: set[str] = set()
+    ambiguous = False
+    ambiguous_scope = False
+    for is_json, text in parser.restricted_documents:
+        if not is_json:
+            ambiguous = True
+            ambiguous_scope |= "cssSelector" in text
+            continue
+        try:
+            pending = [json.loads(text)]
+        except (ValueError, RecursionError):
+            ambiguous |= parser.has_restricted_schema
+            ambiguous_scope |= "cssSelector" in text
+            continue
+        while pending:
+            item = pending.pop()
+            if isinstance(item, list):
+                pending.extend(item)
+            elif isinstance(item, dict):
+                value = item.get("isAccessibleForFree")
+                if value is False or (isinstance(value, str) and value.casefold() == "false"):
+                    selector = item.get("cssSelector")
+                    if (
+                        item.get("@type") == "WebPageElement"
+                        and isinstance(selector, str)
+                        and re.fullmatch(r"[.#][a-zA-Z_][a-zA-Z0-9_-]*", selector)
+                    ):
+                        scopes.add(selector)
+                    else:
+                        ambiguous = True
+                        ambiguous_scope |= selector is not None
+                pending.extend(item.values())
+    if len(scopes) > 16:
+        return True, {id(node) for node in parser.nodes}
+    blocked_ids: set[int] = set()
+    matched: set[str] = set()
+    overlaps = False
+    nodes = [(parser.root, False, False, False)]
+    while nodes:
+        node, protected, in_article, boilerplate = nodes.pop()
+        matches = scopes.intersection(node.exact_selectors)
+        matched.update(matches)
+        protected |= bool(matches)
+        in_article |= node is selected
+        boilerplate |= node.boilerplate
+        if matches and not in_article and not boilerplate:
+            ambiguous_scope = True
+        if protected:
+            blocked_ids.add(id(node))
+            overlaps |= in_article
+        nodes.extend(
+            (child, protected, in_article, boilerplate)
+            for child in node.children if isinstance(child, _Node)
+        )
+    ambiguous_scope |= matched != scopes
+    if ambiguous_scope:
+        blocked_ids.update(id(node) for node in _subtree(selected))
+        blocked_ids.update(id(node) for node, _ in parser.descriptions)
+    return ambiguous or ambiguous_scope or overlaps, blocked_ids
+
+
+def _public_preview(
+    parser: _ArticleParser, selected: _Node, blocked_ids: set[int]
+) -> str:
+    """Keep explicitly public summaries while withholding an ambiguous body."""
+    pending = [selected]
+    parts: list[str] = []
+    while pending:
+        node = pending.pop()
+        if node.excluded or id(node) in blocked_ids:
+            continue
+        if node.public_preview:
+            parts.append(_text(node, blocked_ids=blocked_ids))
+        else:
+            pending.extend(
+                child for child in reversed(node.children) if isinstance(child, _Node)
+            )
+    candidates = parts or [
+        text for node, text in parser.descriptions
+        if not node.excluded and id(node) not in blocked_ids
+    ]
+    public: list[str] = []
+    for text in candidates:
+        normalized = _clean(text).casefold()
+        if not _GATE_TEXT.match(normalized) and not any(
+            normalized.startswith(challenge.rstrip(".… ")) for challenge in _CHALLENGES
+        ):
+            public.append(text)
+    return "\n\n".join(public) if parts else next(iter(public), "")
+
+
+def _candidate_score(node: _Node) -> tuple[float, int]:
+    """Favor article prose over link indexes while retaining linked data tables.
+
+    Readability's link-density pattern helps reject an article-shaped index.
+    Long linked passages and table cells retain their weight as evidence.
+    A nonzero floor lets long linked reference material beat a small teaser.
+    """
+    length = len(_clean(_text(node)))
+    linked = 0
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        if current.excluded or current.tag == "table":
+            continue
+        if current.tag == "a":
+            link_length = len(_clean(_text(current)))
+            if link_length < 160:
+                linked += link_length
+        else:
+            pending.extend(child for child in current.children if isinstance(child, _Node))
+    density = min(linked / max(length, 1), 1.0)
+    return length * max(1.0 - density, 0.2), length
 
 
 def extract(document: str) -> tuple[str, str, str]:
@@ -255,8 +420,6 @@ def extract(document: str) -> tuple[str, str, str]:
         if parser.titles
         else ""
     )
-    if parser.has_restricted_schema:
-        return "preview", title, ""
     if parser.hidden_selectors:
         # Apply simple document styles even when their declarations follow the article.
         for node in parser.nodes:
@@ -275,9 +438,13 @@ def extract(document: str) -> tuple[str, str, str]:
         or [node for node in parser.mains if not node.excluded]
         or [parser.root]
     )
-    body, selected = max(
-        ((_text(node), node) for node in candidates), key=lambda pair: len(pair[0])
-    )
+    selected = max(candidates, key=_candidate_score) if len(candidates) > 1 else candidates[0]
+    body = _text(selected)
+    restricted, blocked_ids = _restriction_scope(parser, selected)
+    if restricted:
+        body = _public_preview(parser, selected, blocked_ids)
+        if not body.strip():
+            return "preview", title, ""
     lines = [_clean(line) for line in body.splitlines() if line.strip()]
     content = "\n\n".join(lines)
     # Title, navigation or loading text alone cannot stand in for article evidence.
@@ -288,7 +455,7 @@ def extract(document: str) -> tuple[str, str, str]:
         return "denied", title, ""
     gate_lines = [line for line in lines if len(line) < 120 and _GATE_TEXT.match(line)]
     gate_text = bool(gate_lines)
-    if parser.has_gate or gate_text:
+    if restricted or parser.has_gate or gate_text:
         content = "\n\n".join(line for line in lines if line not in gate_lines)
         status = "preview"
     elif parser.has_scripts and not parser.truncated and evidence in {

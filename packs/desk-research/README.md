@@ -60,4 +60,4 @@ Works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and Kiro IDE.
 
 ## Details
 
-Scope: user (default), repo · Version: 1.2.0 · Source: [packs/desk-research](https://github.com/eugenelim/agent-ready-repo/tree/main/packs/desk-research)
+Scope: user (default), repo · Version: 1.2.1 · Source: [packs/desk-research](https://github.com/eugenelim/agent-ready-repo/tree/main/packs/desk-research)

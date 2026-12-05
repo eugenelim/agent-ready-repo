@@ -133,3 +133,168 @@ def test_malformed_declaration_preserves_available_evidence():
     assert title == "Result"
     assert "First evidence." in content
     assert len(content) <= load().MAX_CONTENT_CHARS
+
+
+def test_restricted_article_keeps_only_marked_public_preview():
+    """A public standfirst survives while an unmarked gated body stays excluded."""
+    page = """<title>Report</title>
+    <script type="application/ld+json">{"isAccessibleForFree":false}</script>
+    <article><p class="standfirst">Public summary with an important qualification.</p>
+    <p>Unmarked restricted body.</p></article>"""
+    assert load().extract(page) == (
+        "preview", "Report", "Public summary with an important qualification."
+    )
+
+
+def test_restricted_article_can_return_public_meta_description():
+    """A published description supplies a preview when no visible summary is marked."""
+    page = """<head><head><meta name="description" content="Public description."></head></head>
+    <script type="application/ld+json">{"isAccessibleForFree":false}</script>
+    <article>Unmarked restricted body.</article>"""
+    assert load().extract(page) == ("preview", "", "Public description.")
+
+
+def test_scoped_restriction_outside_article_does_not_hide_public_evidence():
+    """Every restricted schema part is explicitly tied to an unrelated subtree."""
+    page = """<script type="application/ld+json">
+    {"@graph":[{"@type":"WebPageElement","isAccessibleForFree":false,
+    "cssSelector":"#paid-offer"}]}</script>
+    <aside id="paid-offer">Subscription offer.</aside>
+    <article><p>Public article evidence.</p></article>"""
+    assert load().extract(page) == ("usable", "", "Public article evidence.")
+
+
+def test_nested_unscoped_restriction_retains_fail_closed_behavior():
+    """A nested restricted record needs a usable scope before allowing a body."""
+    page = """<script type="application/ld+json">
+    {"@graph":[{"@type":"NewsArticle","isAccessibleForFree":true},
+    {"hasPart":{"isAccessibleForFree":false}}]}</script>
+    <article><p>Ambiguous body.</p><p class="public-preview">Public preview.</p></article>"""
+    assert load().extract(page) == ("preview", "", "Public preview.")
+
+
+def test_missing_or_mixed_schema_scope_does_not_allow_article_body():
+    """One unrelated scoped record cannot cancel a second ambiguous restriction."""
+    page = """<script type="application/ld+json">
+    {"@graph":[{"isAccessibleForFree":false,"cssSelector":"#paid-offer"},
+    {"isAccessibleForFree":false,"cssSelector":"#missing"}]}</script>
+    <aside id="paid-offer">Subscription offer.</aside>
+    <article>Ambiguous body.</article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_hidden_summary_is_not_public_preview():
+    """A preview marker still obeys visibility and gate exclusions."""
+    page = """<script type="application/ld+json">{"isAccessibleForFree":false}</script>
+    <article><p class="summary" hidden>Hidden preview.</p>
+    <div class="paywall"><p class="public-preview">Gated preview.</p></div>
+    <p>Unmarked body.</p></article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_article_restriction_cannot_be_reassigned_to_unrelated_selector():
+    """Only explicit page-element scoping can exempt unrelated restrictions."""
+    page = """<script type="application/ld+json">
+    {"@type":"NewsArticle","isAccessibleForFree":false,"cssSelector":"#paid-offer"}
+    </script><aside id="paid-offer">Offer.</aside><article>Ambiguous body.</article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_encoded_json_key_still_marks_restricted_content():
+    """JSON decoding applies before restriction checks."""
+    page = r'''<script type="application/ld+json">
+    {"isAccessibleFor\u0046ree":false}
+    </script><article>Unmarked body.</article>'''
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_case_mismatched_scope_is_ambiguous():
+    """An exact CSS identifier must exist before exempting a restriction."""
+    page = """<script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#paid"}
+    </script><aside id="PAID">Offer.</aside><article>Ambiguous body.</article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_schema_protected_summary_stays_excluded():
+    """An explicit restriction wins over a preview marker on its descendant."""
+    page = """<script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#paid"}
+    </script><article><p class="standfirst">Public standfirst.</p>
+    <section id="paid"><p class="public-preview">Protected summary.</p></section></article>"""
+    assert load().extract(page) == ("preview", "", "Public standfirst.")
+
+
+def test_generic_containers_and_body_metadata_cannot_supply_preview():
+    """Body markup cannot masquerade as a publisher head description."""
+    page = """<script type="application/ld+json">{"isAccessibleForFree":false}</script>
+    <article><meta name="description" content="Body metadata.">
+    <div class="summary">Unmarked summary container.</div>
+    <div class="preview">Unmarked preview container.</div></article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_ambiguous_combined_selector_never_exposes_body():
+    """Unsupported selector lists remain ambiguous, including preview descendants."""
+    page = """<script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":".paid, .premium"}
+    </script><article><p class="public-preview">Ambiguous preview.</p></article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_multiple_protected_parts_exclude_all_preview_descendants():
+    """Every scoped protected subtree applies to preview extraction."""
+    page = """<script type="application/ld+json">{"@graph":[
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#paid"},
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#premium"}]}
+    </script><article><section id="paid"><p class="standfirst">Protected A.</p></section>
+    <section id="premium"><p class="public-preview">Protected B.</p></section></article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_challenge_description_never_becomes_public_preview():
+    """Barrier text in published metadata remains metadata about a barrier."""
+    page = """<head><meta name="description" content="Checking your browser. Please wait."></head>
+    <script type="application/ld+json">{"isAccessibleForFree":false}</script>
+    <article>Unmarked body.</article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_restricted_head_description_stays_excluded():
+    """Publisher metadata still obeys a restriction on itself or its ancestor."""
+    for scope in ("#head", "#summary"):
+        page = """<head id="head"><meta id="summary" name="description" content="Restricted summary.">
+        <script type="application/ld+json">
+        {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"SCOPE"}
+        </script></head><article>Ambiguous body.</article>""".replace("SCOPE", scope)
+        assert load().extract(page) == ("preview", "", "")
+
+
+def test_other_article_restriction_is_not_proven_unrelated():
+    """A restricted competing content block cannot establish this article's scope."""
+    page = """<script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#other"}
+    </script><div id="other">A different restricted report.</div>
+    <article><p>Selected report.</p></article>"""
+    assert load().extract(page) == ("preview", "", "")
+
+
+def test_public_preview_ancestor_excludes_restricted_child_text():
+    """Flattening a public preview still honors protected descendants."""
+    page = """<script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":"#paid"}
+    </script><article><div class="public-preview"><p>Public introduction.</p>
+    <section id="paid"><p>Protected child body.</p></section>
+    <p>Public qualification.</p></div></article>"""
+    assert load().extract(page) == (
+        "preview", "", "Public introduction.\n\nPublic qualification."
+    )
+
+
+def test_unresolved_element_scope_suppresses_head_description():
+    """An unsupported element selector could protect head metadata too."""
+    page = """<head><meta class="paid" name="description" content="Protected description."></head>
+    <script type="application/ld+json">
+    {"@type":"WebPageElement","isAccessibleForFree":false,"cssSelector":".paid, .premium"}
+    </script><article>Unmarked body.</article>"""
+    assert load().extract(page) == ("preview", "", "")
