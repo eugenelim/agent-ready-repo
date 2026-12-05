@@ -390,7 +390,9 @@ def render_json(report: Report) -> bytes:
     return _serialize(rounded)
 
 
-def render_jsonl(rows: Iterable[PerIssueRow]) -> Iterator[bytes]:
+def render_jsonl(
+    rows: Iterable[PerIssueRow], *, acquired_at: str | None = None
+) -> Iterator[bytes]:
     """Stream per-issue rows as JSONL bytes, one object per line.
 
     Each row's keys are codepoint-sorted (no bucket-order exceptions
@@ -405,6 +407,8 @@ def render_jsonl(rows: Iterable[PerIssueRow]) -> Iterator[bytes]:
     """
     for row in rows:
         d = _per_issue_row_to_dict(row)
+        if acquired_at is not None:
+            d["acquired_at"] = acquired_at
         rounded = _round_floats(d)
         yield _serialize(rounded) + b"\n"
 
@@ -587,7 +591,8 @@ def render_csv(report: Report) -> bytes:
     """
     buf = io.StringIO()
     writer = _csv_writer(buf)
-    writer.writerow(list(CSV_HEADER))
+    stamp = report.meta.get("acquired_at")
+    writer.writerow([*CSV_HEADER, "acquired_at"] if stamp else CSV_HEADER)
 
     scope_str = _format_scope(report.meta.get("scope", {}))
     metrics = list(report.metrics_requested)
@@ -609,7 +614,7 @@ def render_csv(report: Report) -> bytes:
         )
 
     for r in rows:
-        writer.writerow(r)
+        writer.writerow([*r, stamp] if stamp else r)
     return buf.getvalue().encode("utf-8")
 
 

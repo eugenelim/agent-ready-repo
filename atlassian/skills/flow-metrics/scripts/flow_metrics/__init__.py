@@ -550,13 +550,14 @@ def _run_pipeline(args: argparse.Namespace, window: Window) -> int:
 
     # 5. Fetch + derive (or read from cache) ------------------------------
     rows: list
+    source_meta = {"acquired_at": clock.today_utc().isoformat()}
     if scope_clause is None:
         # No teams resolved in program / portfolio scope — emit an empty
         # report rather than building a malformed empty IN () clause.
         rows = []
     else:
         bypass_cache = args.no_cache or args.inert_cache
-        cached = None if bypass_cache else read_cache(cache_dir, key)
+        cached = None if bypass_cache else read_cache(cache_dir, key, metadata=source_meta)
         if cached is not None:
             rows = list(cached)
         else:
@@ -569,7 +570,9 @@ def _run_pipeline(args: argparse.Namespace, window: Window) -> int:
                 issuetype_config,
                 window,
             )
-            rows = list(stream) if bypass_cache else list(write_cache_tee(cache_dir, key, stream))
+            rows = list(stream) if bypass_cache else list(
+                write_cache_tee(cache_dir, key, stream, acquired_at=source_meta["acquired_at"])
+            )
 
     notes = NotesCollector()
 
@@ -660,11 +663,13 @@ def _run_pipeline(args: argparse.Namespace, window: Window) -> int:
         cohort_jql=args.cohort_jql,
     )
 
+    meta_dict.update(source_meta)
+
     # 11. Render + write --------------------------------------------------
     if args.per_issue:
         out_path = Path(args.output)
         with out_path.open("wb") as f:
-            for line in render_jsonl(iter(rows)):
+            for line in render_jsonl(iter(rows), acquired_at=source_meta["acquired_at"]):
                 f.write(line)
         return EXIT_OK
 
@@ -692,6 +697,13 @@ def _run_pipeline(args: argparse.Namespace, window: Window) -> int:
 # Entry point
 # ---------------------------------------------------------------------------
 def main(argv: Sequence[str] | None = None) -> int:
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "forecast":
+        from delivery_forecast import main as forecast_main
+        return forecast_main(arguments[1:], expected_provider="jira")
+    if arguments and arguments[0] == "delivery-report":
+        from delivery_observation import main as report_main
+        return report_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
 

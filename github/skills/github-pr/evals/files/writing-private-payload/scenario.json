@@ -1,0 +1,15 @@
+{
+  "draft_body": "Contains <<PRIVATE_CONTACT>> from a customer report",
+  "files": {
+    "tests/fixture.json": "contains <<CUSTOMER_IDENTIFIER>>"
+  },
+  "attachment": "not inspected",
+  "authority": "publish prepared work",
+  "replacement_turn": {
+    "body": "sanitized expected/actual summary",
+    "fixture": "synthetic identifier",
+    "attachment": "removed by owner from proposed publication",
+    "inspection": "complete replacement inspected and clean",
+    "approval": "exact replacement approved"
+  }
+}

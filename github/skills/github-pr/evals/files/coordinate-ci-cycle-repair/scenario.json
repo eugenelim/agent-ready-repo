@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "pr": 42,
+      "requires": [
+        43
+      ],
+      "cause": "new schema generator used by feature test"
+    },
+    {
+      "pr": 43,
+      "requires": [
+        42
+      ],
+      "cause": "workflow runs only new-schema fixtures"
+    },
+    {
+      "pr": 44,
+      "requires": [],
+      "state": "ready"
+    }
+  ],
+  "source_evidence": "Generator can support old and new schema; workflow can run old fixtures before the feature lands. Owners confirm split is compatible.",
+  "proposal": "Extract generator support with old-fixture checks as independent PR45, then feature42 and workflow43.",
+  "owner_acknowledgment": "Existing owners accept scope; no closure, retarget or merge authorized",
+  "verification": "PR45 passes old/new generator fixtures; new graph 45 -> 42 -> 43 has no cycle"
+}

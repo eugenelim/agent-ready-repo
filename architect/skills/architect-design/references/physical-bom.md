@@ -83,3 +83,12 @@ taxes.
 Save as the sibling `physical-architecture.md` in the same per-effort folder,
 using step 8's operating modes and confinement. If the design is not saved yet,
 one confirmation covers both files. If it is saved, the BOM saves alone.
+
+## Guide a platform design review
+
+Use platform-design mode for a physical blueprint. Start with the pinned release inventory, interfaces and quality targets. A supplied logical model can seed a draft before placement is decided. Ask the platform owner to decide missing hosting or failure-domain choices and mark unconfirmed proposals in the draft. The costing procedure above applies when a BOM is requested and deployment units are known.
+
+1. Show the release revision, intended environments and logical keys. Ask the owner to confirm the boundary. Keep logical definitions with the application release and reference them by key.
+2. Fill the [platform design template](../assets/platform-design.md) from approved environment, capacity and policy evidence. Show one workload through its placement, sizing basis, integration and narrowly scoped permission. Ask platform, security and operations owners to resolve material trade-offs. Keep unknown settings visible with owners. Record only credential classes and policy references.
+3. Generate the overview, deployment, network, trust and integration views from those records. Review the coverage matrix against the release inventory, record findings and ask the named approver for a decision. A proposed target carries draft status until a decision is supplied.
+4. Use the normal save procedure for a separate sibling named `platform-design.md`. Link it and the release index by revision. On an HTML request, use the [platform HTML layout](../assets/platform-design.html) and the release HTML rendering rules in the parent skill. Render every applicable section and all five physical diagrams with their text equivalents from the Markdown into `platform-design.html`.

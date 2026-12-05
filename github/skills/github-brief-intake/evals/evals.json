@@ -33,6 +33,16 @@
       "files": [
         "evals/files/cognitive-load/ordinary-prose.md"
       ]
+    },
+    {
+      "id": "feature-working-view",
+      "prompt": "Resume delivery from an existing feature issue and its architecture guidance.",
+      "expected_output": "Verify the acquired issue and pinned repository context before preparing the next eligible contract.",
+      "assertions": [
+        "Checks source provenance",
+        "Keeps all waves under one coordinator",
+        "Treats intake as read-only"
+      ]
     }
   ]
 }

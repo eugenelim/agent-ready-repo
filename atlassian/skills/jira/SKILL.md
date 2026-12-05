@@ -342,7 +342,8 @@ refuses any other field write with exit code 10 and sends nothing.
 5. Run `update-issue PROJ-123 --plan <plan_file> --approved-digest <digest>`.
    It checks the digest, re-reads the issue, and refuses with exit code 10
    if a named field changed since the preview. Otherwise it saves the old
-   values to a record file (path on stderr) and then sends one request.
+   values to a record file (path on stderr), writes once and reads back the affected
+   fields. If readback differs or fails, inspect the issue before considering another edit.
 6. In the final report give the preview's old values and the record path.
    Never commit or log the record file.
 

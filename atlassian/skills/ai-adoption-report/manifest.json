@@ -2,7 +2,7 @@
   "id": "ai-adoption-report",
   "name": "AI-adoption report",
   "version": "1.0",
-  "description": "Pair flow-metrics JSON outputs, subtract, and render a Markdown comparison report in one of three modes: baseline (one scope, two windows — pre-AI vs current), cohort (within-window AI-cohort vs control split that flow-metrics already computed via --cohort-jql), and program (roll up many scopes for a single window). Read-only: consumes flow-metrics JSON files, never invokes flow-metrics / jira / jira-align, and writes only the Markdown report and an optional JSON sidecar. Stdlib only.",
+  "description": "Render local Jira and flow exports into story-level delivery reports, cohort or baseline comparisons, and program rollups. Writes Markdown and JSON.",
   "category": "workflows",
   "tags": ["flow-metrics", "ai-adoption", "report", "workflow", "read-only"],
   "license": "MIT",
@@ -15,7 +15,7 @@
     "_pip_rationale": "No deps.pip entry: v1 is stdlib only. Same posture as flow-metrics — argparse, json, statistics, pathlib, tempfile, datetime are sufficient. The output schema is enforced by hand-written serialisation rules (see scripts/ai_adoption_report/render.py + scripts/ai_adoption_report/write.py), not a jsonschema validator."
   },
   "input": {
-    "arguments": "Required: subcommand MODE (one of baseline / cohort / program) plus --output FILE. baseline mode also requires --baseline PATH --current PATH; cohort mode requires --input PATH; program mode requires --inputs DIR --window FROM..TO. Common optional flags: --format {markdown,json,both} (default both), --overwrite (replace existing output without prompting), --title TITLE, --verbose. Mode-specific optional flags: --include-cohort-breakdown (baseline + program).",
+    "arguments": "Required: subcommand MODE (one of baseline / cohort / program / delivery) plus --output FILE. baseline mode also requires --baseline PATH --current PATH; cohort mode requires --input PATH; program mode requires --inputs DIR --window FROM..TO. delivery mode accepts --input SNAPSHOT or --jira-input ISSUES --config CONFIG with optional --flow-input JSONL. Scope selectors include --value-team, --team and --epic. Common optional flags: --format {markdown,json,both} (default both), --overwrite (replace existing output without prompting), --title TITLE, --verbose. Mode-specific optional flags: --include-cohort-breakdown (baseline + program).",
     "env": {
       "AI_ADOPTION_REPORT_GENERATED_AT": "Optional. When set, the skill uses this ISO-8601 string verbatim for the report's meta.generated_at instead of reading the runtime clock. Intended for deterministic-build tests and golden-file diffs (the golden tests rely on this). Unset in normal operation."
     },

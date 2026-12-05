@@ -40,6 +40,10 @@ payload destination. Every remote mutation consumes one fresh shared refresh
 confirmation, records a pending receipt before `gh` is invoked, and returns a
 redacted result.
 
+## Project a feature into GitHub Issues and Projects
+
+Use the [working-view procedure](references/working-view.md) when publishing a canonical feature, explicitly linking an existing issue, or returning shaped content to its team. Issue creation, a versioned projection comment, a parent link and Project membership are separate actions. Each requires a matching grant and verified readback.
+
 ## Output rendering
 
 <!-- agentbundle:output-rendering:start -->

@@ -10,6 +10,7 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -187,15 +188,23 @@ def run_gh_read(
 
 
 def _run_gh_bounded(
-    argv: list[str], *, timeout: float, max_bytes: int
+    argv: list[str], *, timeout: float, max_bytes: int, input: bytes | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run approved gh argv while bounding stdout and stderr before buffering."""
-    process = subprocess.Popen(  # noqa: S603 — argv is built by build_gh_argv
-        list(argv),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        shell=False,
-    )
+    if input is not None and len(input) > max_bytes:
+        raise IntakePolicyError("GitHub request exceeded the profile byte budget")
+    with tempfile.TemporaryFile() as request_body:
+        if input is not None:
+            request_body.write(input)
+            request_body.seek(0)
+        process = subprocess.Popen(  # noqa: S603 — argv is built by build_gh_argv
+            list(argv),
+            stdin=request_body if input is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            shell=False, env=env,
+        )
     assert process.stdout is not None and process.stderr is not None
     captures: dict[str, tuple[bytes, bool]] = {}
 
@@ -454,6 +463,13 @@ def _reject_constant(value: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Expose deterministic validation and argv construction without credentials."""
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "forecast":
+        from delivery_forecast import main as forecast_main
+        return forecast_main(arguments[1:], expected_provider="github")
+    if arguments and arguments[0] == "delivery-report":
+        from delivery_observation import main as report_main
+        return report_main(arguments[1:])
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command", required=True)
     command = subparsers.add_parser("build-argv")

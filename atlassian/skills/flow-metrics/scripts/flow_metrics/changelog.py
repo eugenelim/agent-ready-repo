@@ -33,6 +33,7 @@ before any subprocess fires.
 
 Stdlib only. Python >= 3.10.
 """
+
 from __future__ import annotations
 
 import re
@@ -56,6 +57,7 @@ class ChangelogEntry:
     instants without worrying about Jira's mixed ``+0000`` / ``+0530`` /
     no-offset shapes (Cloud / Server / older Server respectively).
     """
+
     timestamp: datetime
     author: str
     field: str  # "status" | "issuetype"
@@ -139,7 +141,10 @@ def _histories(envelope: Any) -> list[dict]:
     return []
 
 
-def _entries_from_history(history: Mapping[str, Any]) -> Iterator[ChangelogEntry]:
+def _entries_from_history(
+    history: Mapping[str, Any],
+    kept_fields: frozenset[str] = _KEPT_FIELDS,
+) -> Iterator[ChangelogEntry]:
     """Yield one :class:`ChangelogEntry` per kept item in a history record.
 
     A single ``history`` entry can carry multiple ``items`` (e.g. a
@@ -165,7 +170,7 @@ def _entries_from_history(history: Mapping[str, Any]) -> Iterator[ChangelogEntry
         if not isinstance(item, Mapping):
             continue
         field = item.get("field")
-        if field not in _KEPT_FIELDS:
+        if field not in kept_fields:
             continue
         from_value = item.get("fromString")
         if not isinstance(from_value, str):
@@ -216,6 +221,8 @@ def iter_issue_changelog(
     jira: JiraClient,
     issue_key: str,
     inline: Any,
+    *,
+    kept_fields: frozenset[str] = _KEPT_FIELDS,
 ) -> Iterator[ChangelogEntry]:
     """Stream every kept changelog entry for ``issue_key``.
 
@@ -226,6 +233,9 @@ def iter_issue_changelog(
     ``total`` / ``isLast`` / ``nextPageToken``) is what's needed —
     without the metadata we can't tell whether to drain. A bare list is
     still tolerated and treated as a complete, unpaginated changelog.
+
+    The default kept_fields preserves status and issue-type events. A caller
+    can explicitly request resolution events for acceptance-aware reporting.
 
     The follow-up ``raw_get`` calls go through the upstream wrapper's allowlist:
     ``issue/<KEY>/changelog`` is one of the three permitted patterns;
@@ -244,7 +254,7 @@ def iter_issue_changelog(
     drained = 0
     for history in _histories(envelope):
         if isinstance(history, Mapping):
-            for entry in _entries_from_history(history):
+            for entry in _entries_from_history(history, kept_fields):
                 yield entry
         drained += 1
 
@@ -274,7 +284,7 @@ def iter_issue_changelog(
                 break
             for history in page_histories:
                 if isinstance(history, Mapping):
-                    for entry in _entries_from_history(history):
+                    for entry in _entries_from_history(history, kept_fields):
                         yield entry
             start_at += len(page_histories)
             # Refresh ``total`` from the latest response in case Jira
@@ -300,7 +310,7 @@ def iter_issue_changelog(
         page = resp if isinstance(resp, Mapping) else {}
         for history in _histories(page):
             if isinstance(history, Mapping):
-                for entry in _entries_from_history(history):
+                for entry in _entries_from_history(history, kept_fields):
                     yield entry
         if page.get("isLast") is True:
             break

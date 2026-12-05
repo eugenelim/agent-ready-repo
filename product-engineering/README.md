@@ -27,6 +27,8 @@ claude plugin install product-engineering@agent-ready-repo
 
 ## Skills
 
+- **`strategic-progress-review`** — Renders delivery confidence and explicitly supplied outcome observations as an offline HTML or JSON report.
+
 - **`discovery-loop`** — Runs a supervised discovery from idea to decision brief, and resumes where you left off.
 - **`intent`** — Frames, de-risks, and decomposes product work in three modes.
 - **`frame-situation`** — Classifies a signal and rates capability maturity on a Wardley map.
@@ -44,7 +46,7 @@ Subagents: **`discovery-lead`** supervises the loop. **`discovery-reliability-re
 
 ## Works with
 
-Works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and Kiro IDE. [Product Strategy](../product-strategy/README.md) supplies goals and opportunity assessments as anchors. [Core](../core/README.md) takes each result as a delivery contract or brief, and Core is optional. [Experience Design](../experience-design/README.md) owns the screen flows and their UI copy. When the `architect` pack is installed, `frame-domain` and `intent de-risk` offer `architect-assess`, `intent frame` and `map-capabilities` offer `architect-design`, and `intent de-risk` and `intent decompose` offer `architect-design` before the work is cut. Without it, they say nothing about it. Guides: [Shape an idea](../../guides/product-engineering/how-to/frame-the-intent.md) and [Run a discovery](../../guides/product-engineering/how-to/run-a-discovery.md).
+Works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, and Kiro IDE. [Product Strategy](../product-strategy/README.md) supplies goals and opportunity assessments as anchors. [Core](../core/README.md) takes each result as a delivery contract or brief, and Core is optional. [Experience Design](../experience-design/README.md) owns the screen flows and their UI copy. When the `architect` pack is installed, `frame-domain` and `intent de-risk` offer `architect-assess`, `intent frame` and `map-capabilities` offer `architect-design`, and `intent de-risk` and `intent decompose` offer `architect-design` before the work is cut. Without it, they say nothing about it. Guides: [Shape an idea](https://eugenelim.github.io/agent-ready-repo/docs/guides/product-engineering/how-to/frame-the-intent/), [Model a business domain](https://eugenelim.github.io/agent-ready-repo/docs/guides/product-engineering/how-to/model-a-domain/), and [Prepare requirements for release sign-off](https://eugenelim.github.io/agent-ready-repo/docs/guides/product-engineering/how-to/run-a-discovery/#prepare-requirements-for-release-sign-off).
 
 ## Questions
 

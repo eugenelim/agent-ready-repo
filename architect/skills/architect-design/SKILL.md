@@ -1,6 +1,6 @@
 ---
 name: architect-design
-description: Use when the user is framing a problem, weighing a technical choice, or designing a system or integration without a diagram as the headline ask. Triggers on "how should we", "we need to", "what's the right way to build X", tech-selection, integration design, NFR trade-offs. Shapes a one-page concept first, then authors from one of three model-first templates chosen by architectural scope — a whole application or system, one subsystem, or a change to an existing architecture — leading with the structural, runtime, contract, data, deployment and quality models and following each with its rationale, Mermaid inline, and converges it against review. Cloud well-architected by construction (AWS/Azure/GCP and primitives providers like Hetzner). Also triggers on a solution or system reference architecture for a coordinating repo with no app code. Also offers a physical architecture or bill of materials. Do NOT use when the ask is a diagram (use `architect-diagram`) or a critique (use `architect-review`).
+description: Use when the user is framing a problem, weighing a technical choice, or designing a system or integration without a diagram as the headline ask. Triggers on "how should we", "we need to", "what's the right way to build X", tech-selection, integration design, NFR trade-offs. Shapes a one-page concept first, then authors from one of three model-first templates chosen by architectural scope — a whole application or system, one subsystem, or a change to an existing architecture — leading with the structural, runtime, contract, data, deployment and quality models and following each with its rationale, Mermaid inline, and converges it against review. Supports cloud well-architected design. Also triggers on a solution or system reference architecture for a coordinating repo with no app code. Offers physical architecture, a bill of materials, and release-specification mode. Do NOT use when the ask is a diagram (use `architect-diagram`) or a critique (use `architect-review`).
 metadata:
   boundaries: [filesystem_read_untrusted, filesystem_write, network_fetch]
 ---
@@ -41,7 +41,30 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
-Before drafting, confirm:
+For a desired physical systems design spanning runtime, network, access and
+integration operations, use **platform-design mode** in the
+[physical architecture workflow](references/physical-bom.md#guide-a-platform-design-review).
+It accepts a pinned application release and produces a separate review artifact.
+
+For a release-level application specification, enter **release-specification mode**.
+Use the [guided procedure](references/release-specification.md) and fill the
+[release index](assets/release-index.md) from current evidence. This route
+also applies when the design is settled and the task is to document a release.
+Use the ordinary design procedure below for unresolved design choices.
+
+When the user asks for HTML mode, produce a standalone HTML companion to the
+current Markdown artifact using [the HTML layout](assets/release-review.html).
+Replace every example value and repeat the semantic tables for all applicable
+sections. Preserve keys, evidence gaps, review state and snapshot dates.
+Draw the applicable model diagrams in the offline HTML with the shipped static
+diagram shapes. Include captions and retain the supporting sequence or edge
+records. Use source labels only as escaped text in trusted shapes. Keep the template's inline styles,
+content security policy and script-free structure. Escape supplied text in
+text nodes, including source locators. Save beside the Markdown artifact
+with the same basename and an HTML extension, or return both inline when
+the user asks for inline output.
+
+For an ordinary design request, confirm:
 
 1. The ask is *design*, not *drawing* — if the user wants a picture more than
    a proposal, route to `architect-diagram` (if installed) or tell the user
@@ -263,6 +286,10 @@ real choice remains, create no new artifact.
    `assets/design-doc.md` is retained for backward compatibility only; it is
    not routed to by this procedure.
    <!-- template-selection:end -->
+
+   For a release-level application specification, also use the
+   [release specification guide](references/release-specification.md). Link
+   subsystem profiles wherever reviewers need a closer view.
 
    Follow the loaded template's own section order and opening questions.
    Embed Mermaid diagrams where structural reasoning genuinely needs a

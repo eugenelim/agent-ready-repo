@@ -838,7 +838,9 @@ async def _read_fields(client: JiraClient, key: str, names: list[str]) -> dict[s
     fields = issue.get("fields") if isinstance(issue, dict) else None
     if not isinstance(fields, dict):
         raise JiraError(f"issue {key} returned no fields")
-    return {n: fields.get(n) for n in names}
+    if issue.get("key") != key or any(n not in fields for n in names):
+        raise JiraError(f"issue {key} or its requested fields could not be verified")
+    return {n: fields[n] for n in names}
 
 
 async def _cmd_plan_update(client: JiraClient, args: argparse.Namespace) -> int:
@@ -889,6 +891,38 @@ async def _cmd_plan_update(client: JiraClient, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _matches_written_field(name: str, expected: Any, observed: Any) -> bool:
+    """Compare Jira reference fields by their submitted selectors and other fields exactly."""
+
+    selectors = {
+        "assignee": {"accountId", "name"},
+        "reporter": {"accountId", "name"},
+        "priority": {"id", "name"},
+        "issuetype": {"id", "name"},
+        "resolution": {"id", "name"},
+    }
+    if isinstance(expected, list) and isinstance(observed, list):
+        if name == "labels" and all(isinstance(v, str) for v in [*expected, *observed]):
+            return sorted(observed) == sorted(expected)
+        if name in {"components", "versions", "fixVersions"} and expected:
+            for key in ("id", "name"):
+                if all(
+                    isinstance(v, dict) and set(v) == {key} and isinstance(v[key], str)
+                    for v in expected
+                ) and all(isinstance(v, dict) and isinstance(v.get(key), str) for v in observed):
+                    return sorted(v[key] for v in expected) == sorted(v[key] for v in observed)
+    if (
+        name in selectors
+        and isinstance(expected, dict)
+        and len(expected) == 1
+        and isinstance(observed, dict)
+    ):
+        key, value = next(iter(expected.items()))
+        if key in selectors[name] and isinstance(value, str) and value:
+            return observed.get(key) == value
+    return json.dumps(observed, sort_keys=True) == json.dumps(expected, sort_keys=True)
+
+
 async def _cmd_update_issue(
     client: JiraClient, args: argparse.Namespace
 ) -> int:
@@ -911,7 +945,10 @@ async def _cmd_update_issue(
     names = list(plan.fields)
     current = await _read_fields(client, args.issue_key, names)
     write = pw.prepare_write(verified, current, allow_lossy=args.allow_lossy)
-    written = write.body["fields"]
+    written = dict(write.body["fields"])
+    label_additions = [op["add"] for op in write.body.get("update", {}).get("labels", [])]
+    if label_additions:
+        written["labels"] = plan.fields["labels"].proposed
     record = pw.build_prior_record(
         identifier=plan.target,
         plan_digest=plan.digest,
@@ -933,11 +970,23 @@ async def _cmd_update_issue(
         await send
     except (JiraError, pw.GuardRefused):
         print(
-            "note: the write failed; prior values are saved at the record path printed above",
+            "note: the write was not verified. Inspect Jira before retrying. "
+            "Prior values are saved at the record path printed above",
             file=sys.stderr,
         )
         raise
-    print(f"ok: updated {args.issue_key}", file=sys.stderr)
+    try:
+        observed = await _read_fields(client, args.issue_key, list(written))
+    except JiraError as exc:
+        raise JiraError("readback unavailable after write. Inspect Jira before retrying") from exc
+    verified_fields = all(
+        (isinstance(observed[n], list) and all(label in observed[n] for label in label_additions))
+        if n == "labels" and label_additions else _matches_written_field(n, v, observed[n])
+        for n, v in written.items()
+    )
+    if not verified_fields:
+        raise JiraError("fields differ on readback after write. Inspect Jira before retrying")
+    print(f"ok: updated {args.issue_key} (verified by readback)", file=sys.stderr)
     return EXIT_OK
 
 

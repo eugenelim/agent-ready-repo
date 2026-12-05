@@ -1,0 +1,16 @@
+{
+  "policy": "Repository requires merge queue; no branch update solely for target parity",
+  "native_stack": false,
+  "source_head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "branch_contains_old_target": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "current_target": "cccccccccccccccccccccccccccccccccccccccc",
+  "merge_group": {
+    "revision": "dddddddddddddddddddddddddddddddddddddddd",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "target": "cccccccccccccccccccccccccccccccccccccccc",
+    "checks": "all required pass"
+  },
+  "reviews": "current and approved",
+  "authority": "observe only",
+  "evidence_kind": "Canned independent GitHub queue/check/review readbacks with complete required-job inventory"
+}

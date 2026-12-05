@@ -14,6 +14,14 @@ items are right, agree one plan with the user, and only then change anything.
 
 ## 1. Gather (read-only)
 
+Apply [stack membership](stacks.md) at gather and before each remote mutation.
+Native members or unknown membership remain read-only. For shared work,
+coordinate the current owner before assigning repairs or changing the branch.
+For a stale target or shared CI blocker, use [Coordinate](coordinate.md) to
+refresh through the owner and requalify. Re-gather after an owner update; prior
+plans and green runs do not qualify changed head/target content.
+
+
 Take `<N>` from the user. Work in the user's checkout of the PR branch, called
 `<worktree>` below.
 
@@ -70,6 +78,10 @@ or already addressed. Then judge merit in your own words:
 
 Read what a comment points to in the current head first, and whether a later
 commit already fixed it. A failing check is a claim to diagnose, not a task to silence.
+
+Read [PR writing](writing.md) when the final scope needs a title/body refresh.
+Include the exact replacement text in this plan, and recheck stack membership
+and the current head/base before applying the approved metadata edit.
 
 ## 3. Plan, then wait
 
@@ -281,3 +293,14 @@ cannot be undone by this skill; send exactly the approved text.
 
 Finish by reading checks and threads once more. New feedback goes back through
 the gather step. Report what changed, what is still open, and the check status.
+
+### Approved PR description refresh
+
+For a title/body edit named in the approved plan, pass the title as a literal
+argument and body from a private temporary file outside the worktree. Recheck
+the head/base and stack membership first, then read back the exact text:
+
+```text
+gh pr edit <N> --repo <owner>/<repo> --title <approved-title> --body-file <body-file>
+gh pr view <N> --repo <owner>/<repo> --json title,body,headRefOid,baseRefName
+```
