@@ -1,6 +1,6 @@
 ---
 name: desk-research-project-synthesize
-description: "Synthesize a research project into its typed verdict and a self-contained governance brief. Triggers on project-lifecycle phrasing — \"synthesize the project\", \"write up the findings\", \"produce the brief\" — inside an existing project folder. Reads synthesis-matrix.md + memos.md and writes BOTH the project's own typed synthesis (<type>.md, named by the project's shape) AND a single-file <topic-slug>-brief.md that governance can lift whole into an RFC. Applies GRADE confidence + ≥3-source triangulation; warns when the matrix is empty (digest was skipped). The brief is answer-first, self-contained, cited and per-finding confidence-tagged, with a Known unknowns section. Prompt-only: advances no phase on its own."
+description: "Synthesize a research project into its typed verdict and a self-contained governance brief. Triggers on project-lifecycle phrasing — \"synthesize the project\", \"write up the findings\", \"produce the brief\" — inside an existing project folder. Reads synthesis-matrix.md + memos.md and writes BOTH the project's own typed synthesis (<type>.md, named by the project's shape) AND a single-file <topic-slug>-brief.md that governance can lift whole into an RFC. Applies GRADE confidence + ≥3-source triangulation for empirical claims; warns when the matrix is empty (digest was skipped). The brief is answer-first, self-contained, cited and per-finding confidence-tagged, with a Known unknowns section. Prompt-only: advances no phase on its own."
 ---
 
 # /desk-research-project-synthesize
@@ -65,8 +65,9 @@ a `structural` shape writes `blueprint.md`, a `methodology` shape writes
 `../research/references/methodology-shape-template.md` — here the shape-name
 equals the type-stem, so `methodology → methodology.md` follows the ordinary
 `<shape-name>.md` rule, not the `adjudication → hypotheses.md` exception).
-**Bare-named inside the folder** (the folder namespaces the topic). Every material claim carries GRADE confidence and
-is backed by **≥3-source triangulation** per the `/research` confidence schema;
+**Bare-named inside the folder** (the folder namespaces the topic). Every finding carries GRADE confidence. Apply **≥3-source triangulation** to
+material empirical claims and the controlling-record rule to official status
+claims per the `/research` confidence schema;
 the optional `reliability`/`credibility` provenance axes inform the rating.
 
 ### 2. The governance brief `<topic-slug>-brief.md`
@@ -123,7 +124,7 @@ verdict, governance conclusions, or phase ownership.
 The sole positive gate is `research-project-synthesis-complete`. It fires once
 per completed invocation only after `synthesis-matrix.md` and `memos.md` have
 been consumed; the resolved typed verdict and governance brief exist; citations,
-per-finding confidence, three-source triangulation, and known unknowns are
+per-finding confidence, empirical three-source triangulation, and known unknowns are
 complete; and linked counterpoints have completed the required per-finding
 challenge. This skill still never advances `phase`.
 

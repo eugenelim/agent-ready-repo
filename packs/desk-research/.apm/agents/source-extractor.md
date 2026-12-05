@@ -24,6 +24,22 @@ synthesis.
 4. Group entries by primacy when the main session asked for it
    (`primary` first, then `secondary`, then `tertiary`).
 
+For a focused claim, use the host reader's passage search or bounded read
+when available. Keep the heading, nearby qualifications, and any table
+labels or footnotes needed to interpret the passage. Widen the read for
+context, contrary evidence, or a whole-source synthesis.
+
+For a public or authorized document that loads its body with JavaScript,
+use a rendered read if the host offers one, or ask the parent for one.
+Use the passages available to the current reader. A login or subscription
+prompt with only a visible preview supports preview-level claims.
+
+Check what the reader actually returned before citing it. A preview
+supports only claims visible in it. If the result is a denial, a browser
+challenge, a JavaScript-only shell, or an unexplained failure, report that
+outcome for the URL. An article discussing a 403 can still be evidence
+when its own body is readable.
+
 ## Output discipline
 
 Return synthesis with citations only; do not return raw fetched HTML

@@ -59,7 +59,7 @@ Report a **qualitative** judgment across three questions, read by eye:
 2. **Are recent sources adding columns or just confirming?** Confirmation
    without new structure is the saturation signal (grounded theory's
    theoretical saturation).
-3. **Are load-bearing claims corroborated?** A claim the whole verdict rests on,
+3. **Are load-bearing claims corroborated?** An empirical claim the whole verdict rests on,
    still single-sourced, is a reason to keep gathering regardless of structural
    saturation.
 

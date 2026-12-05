@@ -52,9 +52,9 @@ Mode parameter: `mode: quick | standard | applied | deep`. Default: `quick`.
 | Mode | Default? | Artifact? | Discipline | Retrievers | Triangulation |
 |---|---|---|---|---|---|
 | `quick` | yes | no — inline answer | n/a | built-in WebFetch + WebSearch only; ≤5 fetches | not required |
-| `standard` | no | `<topic-slug>-survey.md` | academic / primary-source | all available: built-in + MCP + script retrievers + subagents | ≥3 independent sources per material claim |
-| `applied` | no | `<topic-slug>-survey.md` + discipline marker | practitioner / grey-literature | all available | ≥3 independent sources per material claim; independence calibrated against practitioner taxonomy (same vendor / same employer count as one) |
-| `deep` | no | `<topic-slug>-survey.md` + `<topic-slug>-counterpoints.md` | academic / primary-source | all available | ≥3 independent sources per material claim |
+| `standard` | no | `<topic-slug>-survey.md` | academic / primary-source | all available: built-in + MCP + script retrievers + subagents | ≥3 independent sources per material empirical claim |
+| `applied` | no | `<topic-slug>-survey.md` + discipline marker | practitioner / grey-literature | all available | ≥3 independent sources per material empirical claim; independence calibrated against practitioner taxonomy (same vendor / same employer count as one) |
+| `deep` | no | `<topic-slug>-survey.md` + `<topic-slug>-counterpoints.md` | academic / primary-source | all available | ≥3 independent sources per material empirical claim |
 
 Artifact names follow the typed, topic-named scheme defined in
 [§ Typed, topic-named artifacts](#typed-topic-named-artifacts) below; the table's
@@ -90,8 +90,8 @@ Fires on explicit academic-discipline signals: `research with citations`,
 cue is also present — see Cue precedence above). Produces
 `<topic-slug>-survey.md` in the working directory. Every finding carries a confidence tag from
 the closed set `[high]` / `[moderate]` / `[low]` / `[uncertain]`.
-Material claims (those tagged `[high]` or `[moderate]`) require ≥3
-independent sources (triangulation). Findings tagged `[low]` or
+Material empirical claims (those tagged `[high]` or `[moderate]`) require ≥3
+independent sources (triangulation). For the narrower claim that an issuing authority recorded a specific status or decision, verify its controlling record, effective date, and later amendments. That record can settle its own contents. Findings tagged `[low]` or
 `[uncertain]` name the downgrade reason. Confidence schema is the base
 GRADE set in `references/confidence-schema.md`. Sources: see the pack
 README.
@@ -134,7 +134,7 @@ rule-set selector (the `mode` parameter is — see
 `references/confidence-schema.md` § Applied-mode overlay).
 
 **Practitioner-independence rule.** Triangulation requires ≥3 sources
-per material claim, but in the practitioner surface independence is
+per material empirical claim, but in the practitioner surface independence is
 calibrated against the taxonomy: three sources from the same vendor
 count as one; three sources in the same employer cohort count as one;
 three retweets / re-blogs of the same original post count as one. The
@@ -316,6 +316,16 @@ This applies in every retrieval mode (quick / standard / applied / deep) and to 
 8. **Adversarial review (deep mode only)** — auto-invoke
    `/devils-advocate` on `<topic-slug>-survey.md`; emit
    `<topic-slug>-counterpoints.md`.
+
+For standard, applied, and deep surveys, include a compact search record:
+which collections were searched, the queries and dates, where contrary
+evidence was sought, and any inaccessible collection that limits coverage.
+Group reports of the same study, dataset, or incident before counting
+independent evidence. Check the deciding source for corrections,
+retractions, and superseding versions. Before handing off the synthesis,
+match each decision-driving claim to its passage and keep the population,
+denominator, version, comparison conditions, and qualifications that
+change its meaning.
 
 ## Project-knowledge handoff
 

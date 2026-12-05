@@ -66,7 +66,7 @@ Every candidate gets three tags:
    encyclopedias).
 
 The primacy tag is the most load-bearing — `/desk-research` triangulation
-requires ≥3 independent sources, and independence depends on primacy:
+requires ≥3 independent sources for material empirical claims, and independence depends on primacy:
 three tertiary sources citing the same primary source count as one.
 
 ## Procedure
