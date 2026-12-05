@@ -126,6 +126,7 @@ def test_connects_to_checked_ip_with_original_tls_name(monkeypatch, over_cap):
 
     class TLS:
         def wrap_socket(self, sock, *, server_hostname):
+            assert self.minimum_version == transport.ssl.TLSVersion.TLSv1_2
             seen["tls_name"] = server_hostname
             return sock
 

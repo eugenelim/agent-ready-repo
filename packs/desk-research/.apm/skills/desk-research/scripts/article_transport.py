@@ -139,7 +139,9 @@ def _request(url: str, deadline: float, transfer: list[int]) -> tuple[int, dict[
             sock.settimeout(_remaining(deadline))
             sock.connect(address)
             sock.settimeout(_remaining(deadline))
-            tls = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+            context = ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            tls = context.wrap_socket(sock, server_hostname=host)
             conn.sock = tls
             timer = threading.Timer(_remaining(deadline), _close_socket, (tls,))
             timer.daemon = True
