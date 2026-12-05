@@ -42,7 +42,7 @@ target, a variable, an alternative, and a criterion. PICO is the
 decomposition mechanic under `/build-outline`. Second, the
 **triangulation discipline**: a finding in a systematic review must
 rest on multiple independent studies, not a single paper. This pack
-borrows the ≥3 independent sources rule for material claims in
+borrows the ≥3 independent sources rule for material empirical claims in
 `/desk-research` standard / deep mode.
 
 ## ACH
