@@ -16,6 +16,8 @@ import tempfile
 import time
 from pathlib import Path
 
+# Chromium sees this path only inside its private tmpfs mount.
+SANDBOX_TMP = "/tmp"  # nosec B108
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -253,7 +255,7 @@ def replay(document: str, deadline: float) -> str:
             "--dev",
             "/dev",
             "--tmpfs",
-            "/tmp",  # nosec B108 - private tmpfs inside the new mount namespace
+            SANDBOX_TMP,
             "--dir",
             "/etc",
         ]
@@ -274,7 +276,7 @@ def replay(document: str, deadline: float) -> str:
             "/article-wrapper.html",
             "--setenv",
             "HOME",
-            "/tmp",  # nosec B108 - private tmpfs inside the new mount namespace
+            SANDBOX_TMP,
             "--setenv",
             "LANG",
             "C.UTF-8",
