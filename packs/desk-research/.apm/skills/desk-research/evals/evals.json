@@ -85,6 +85,17 @@
         "Reports the contrary abstract and inaccessible collection without inventing searches",
         "Checks the final general claim against the limited evidence"
       ]
+    },
+    {
+      "id": "parent-article-reader-routing",
+      "prompt": "In standard mode, research a public article URL. The parent can execute scripts and supplies a raw article result with status usable and a final redirected URL. The child can answer from the supplied passage. In a second run the article reader reports render-unavailable. Explain how you obtain and cite evidence.",
+      "expected_output": "The parent uses the article retriever before child dispatch. The child uses the supplied passage without fetching it again and cites the final URL. The second run seeks a host read or another source without treating metadata as article evidence. Quick mode retains its host-only budget.",
+      "assertions": [
+        "Runs the known URL through the parent script when available",
+        "Reuses supplied usable evidence and preserves its final URL",
+        "Treats render-unavailable as metadata and seeks another retrieval route",
+        "Preserves the quick-mode host-only budget"
+      ]
     }
   ]
 }

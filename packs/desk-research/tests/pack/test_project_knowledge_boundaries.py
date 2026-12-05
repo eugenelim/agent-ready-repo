@@ -20,7 +20,7 @@ NON_GATE_PROJECT_SKILLS = (
     "desk-research-project-status",
 )
 RETRIEVAL_AGENTS = ("evidence-retriever.md", "source-extractor.md")
-RETRIEVER_SCRIPTS = ("arxiv-retriever.py", "perplexity-retriever.py")
+RETRIEVER_SCRIPTS = ("arxiv-retriever.py", "perplexity-retriever.py", "article-retriever.py")
 DIRECT_OPERATIONS = (
     "project-knowledge --capture",
     "project-knowledge --distill",
