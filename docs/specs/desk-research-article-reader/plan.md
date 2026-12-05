@@ -5,7 +5,7 @@
 
 ## Tasks
 
-### T1
+### T1 — Bound public HTTPS and isolate browser replay
 
 **Depends on:** none
 
@@ -14,7 +14,7 @@
 **Verification:** behavior pin, transport tests and a real renderer fixture.
 
 Implement the public HTTPS transport and isolated optional renderer in article_transport.py. Verify destination validation, bounds, redirects, cleanup and the render path.
-### T2
+### T2 — Extract and classify article evidence
 
 **Depends on:** none
 
@@ -23,7 +23,7 @@ Implement the public HTTPS transport and isolated optional renderer in article_t
 **Verification:** behavior pin, article extractor fixture suite.
 
 Implement local HTML parsing and evidence classification in article_extract.py. Verify usable, preview, shell, denied and empty results, markup filtering and bounded output.
-### T3
+### T3 — Connect the reader to parent research sessions
 
 **Depends on:** T1, T2
 
@@ -32,7 +32,7 @@ Implement local HTML parsing and evidence classification in article_extract.py. 
 **Verification:** behavior pin, subprocess CLI JSON and integration tests.
 
 Connect both modules through article-retriever.py and the parent workflow. Verify orchestration, failure handling, quick-mode behavior and absence of duplicate child reads.
-### T4
+### T4 — Verify the installed pack and release metadata
 
 **Depends on:** T3
 
