@@ -3,6 +3,7 @@
 import html
 import importlib.util
 import json
+import os
 import selectors
 import socket
 import threading
@@ -138,6 +139,7 @@ try {
     assert accepted == []
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Linux renderer uses POSIX process groups")
 def test_replay_output_and_lifetime_are_bounded(monkeypatch):
     """A browser process exceeding its budget is killed and reaped."""
     import subprocess
@@ -168,9 +170,10 @@ def test_replay_output_and_lifetime_are_bounded(monkeypatch):
     assert time.monotonic() - start < 2
 
 
-def test_native_macos_fails_before_launch(monkeypatch):
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_unsupported_host_fails_before_launch(monkeypatch, platform):
     """An ordinary browser or deny proxy cannot provide OS isolation."""
-    monkeypatch.setattr(replay.sys, "platform", "darwin")
+    monkeypatch.setattr(replay.sys, "platform", platform)
     monkeypatch.setattr(
         replay.subprocess, "Popen", lambda *a, **kw: pytest.fail("browser launched")
     )

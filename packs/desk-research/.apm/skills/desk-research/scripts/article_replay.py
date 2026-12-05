@@ -178,6 +178,7 @@ def _runtime() -> tuple[str, str]:
         (
             path
             for path in (
+                "/usr/lib/chromium/chromium",
                 "/usr/bin/chromium",
                 "/usr/bin/chromium-browser",
                 "/opt/google/chrome/chrome",
@@ -252,7 +253,7 @@ def replay(document: str, deadline: float) -> str:
             "--dev",
             "/dev",
             "--tmpfs",
-            "/tmp",
+            "/tmp",  # nosec B108 - private tmpfs inside the new mount namespace
             "--dir",
             "/etc",
         ]
@@ -273,7 +274,7 @@ def replay(document: str, deadline: float) -> str:
             "/article-wrapper.html",
             "--setenv",
             "HOME",
-            "/tmp",
+            "/tmp",  # nosec B108 - private tmpfs inside the new mount namespace
             "--setenv",
             "LANG",
             "C.UTF-8",

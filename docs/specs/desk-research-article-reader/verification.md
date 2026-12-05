@@ -9,3 +9,5 @@ Transport tests cover validated TLS destinations, redirects, shared limits, robo
 ## Browser boundary
 
 The native macOS Chrome trial rendered inline JavaScript but a WebRTC probe reached a local UDP listener despite the deny-all proxy. The release design therefore requires an operating-system network boundary. macOS readers return a status for a JavaScript shell and can use the host reader. This path requires no Chrome keychain access.
+
+A fresh Debian 13 ARM64 VM ran all ten replay tests with the distribution's Chromium 156 and bubblewrap. All ten passed in 1.85 seconds. The browser rendered inline JavaScript and preserved table context. The host TCP and UDP listeners received no connections or packets. On a kernel that denied namespace creation, the preflight reported an unavailable renderer before launching Chromium.

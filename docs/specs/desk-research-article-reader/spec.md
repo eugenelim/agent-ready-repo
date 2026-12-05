@@ -1,6 +1,6 @@
 # Parent-side article retrieval
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Depends on:** none
 - **Plan:** [Implementation plan](plan.md)
 
@@ -14,10 +14,10 @@ The parent research session reads a known public article URL once and hands a bo
 
 ## Acceptance Criteria
 
-- [ ] AC-0001: An ordinary public HTTPS article produces the established raw retriever envelope and a citation for its final URL. Extract meaningful headings, paragraphs and table context locally. Exclude markup, navigation, scripts, recognized ad containers and content marked hidden by HTML, inline styles or simple embedded CSS selectors. Static extraction cannot compute the full external CSS cascade. Bound both source input and model-facing output, and identify truncation.
-- [ ] AC-0002: Classify empty pages, previews, denials and challenge pages honestly. Only a public JavaScript shell qualifies for one browser attempt. Missing Chrome or an unsuccessful render yields a concise status. No credentials, real profiles or access-control bypass.
-- [ ] AC-0003: Treat URLs, redirects, subresources and page code as untrusted. Validate network destinations including resolved addresses and bound retrieval time, bytes and renderer lifetime. Keep browser sandboxing enabled. Fail closed when isolation cannot be provided.
-- [ ] AC-0004: Script-enabled research routes known articles through the parent before child dispatch. The child consumes available evidence without opening the same URL again by default. Hosts without this capability retain the existing host-reader path.
+- [x] AC-0001: An ordinary public HTTPS article produces the established raw retriever envelope and a citation for its final URL. Extract meaningful headings, paragraphs and table context locally. Exclude markup, navigation, scripts, recognized ad containers and content marked hidden by HTML, inline styles or simple embedded CSS selectors. Static extraction cannot compute the full external CSS cascade. Bound both source input and model-facing output, and identify truncation.
+- [x] AC-0002: Classify empty pages, previews, denials and challenge pages honestly. Only a public JavaScript shell qualifies for one browser attempt. Missing Chrome or an unsuccessful render yields a concise status. No credentials, real profiles or access-control bypass.
+- [x] AC-0003: Treat URLs, redirects, subresources and page code as untrusted. Validate network destinations including resolved addresses and bound retrieval time, bytes and renderer lifetime. Keep browser sandboxing enabled. Fail closed when isolation cannot be provided.
+- [x] AC-0004: Script-enabled research routes known articles through the parent before child dispatch. The child consumes available evidence without opening the same URL again by default. Hosts without this capability retain the existing host-reader path.
 
 ## Testing Strategy
 

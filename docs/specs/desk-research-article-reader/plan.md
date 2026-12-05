@@ -1,6 +1,6 @@
 # Article reader implementation plan
 
-- **Status:** Executing
+- **Status:** Done
 - **Spec:** [Article reader](spec.md)
 
 ## Tasks
