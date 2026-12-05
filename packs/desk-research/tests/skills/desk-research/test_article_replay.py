@@ -192,3 +192,12 @@ def test_blocked_kernel_is_an_unavailable_runtime(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="namespace permission"):
         replay.check_isolation("/usr/bin/bwrap", time.monotonic() + 2)
+
+
+def test_browser_launcher_alone_does_not_enable_replay(monkeypatch):
+    """Distribution shell launchers need host services outside the sandbox."""
+    monkeypatch.setattr(replay.sys, "platform", "linux")
+    installed = {"/usr/bin/bwrap", "/usr/bin/chromium-browser", "/opt/google/chrome/chrome"}
+    monkeypatch.setattr(replay.Path, "is_file", lambda path: str(path) in installed)
+    with pytest.raises(RuntimeError, match="Debian-packaged Chromium"):
+        replay._runtime()

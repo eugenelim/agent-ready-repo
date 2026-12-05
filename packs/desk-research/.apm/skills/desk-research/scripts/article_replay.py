@@ -176,21 +176,11 @@ def _runtime() -> tuple[str, str]:
     wrapper = next(
         (path for path in ("/usr/bin/bwrap", "/bin/bwrap") if Path(path).is_file()), None
     )
-    executable = next(
-        (
-            path
-            for path in (
-                "/usr/lib/chromium/chromium",
-                "/usr/bin/chromium",
-                "/usr/bin/chromium-browser",
-                "/opt/google/chrome/chrome",
-            )
-            if Path(path).is_file()
-        ),
-        None,
-    )
-    if wrapper is None or executable is None:
-        raise RuntimeError("Isolated browser replay requires installed bubblewrap and Chromium")
+    # Debian's distribution executable runs directly in the minimal mount tree.
+    # Snap launcher scripts and browser vendor wrappers require host services.
+    executable = "/usr/lib/chromium/chromium"
+    if wrapper is None or not Path(executable).is_file():
+        raise RuntimeError("Isolated replay requires bubblewrap and Debian-packaged Chromium")
     return wrapper, executable
 
 
@@ -264,7 +254,6 @@ def replay(document: str, deadline: float) -> str:
             "/lib",
             "/lib64",
             "/bin",
-            "/opt/google/chrome",
             "/etc/ld.so.cache",
             "/etc/fonts",
         ):

@@ -25,7 +25,7 @@ claude plugin install desk-research@agent-ready-repo
 - Run a research project over days or weeks, then write a brief with each claim graded by evidence quality.
 - Reconstruct why a past decision was made from commits, pull requests, and design docs.
 
-**How are articles read?** In script-enabled surveys, the parent uses Python to fetch public HTTPS articles and extract headings, text, and tables before handing evidence to a research agent. A public JavaScript shell can get one offline replay with Chromium and bubblewrap on Linux. On macOS, JavaScript shells fall back to the host reader. Pages that require live API calls can still need the host reader. Quick mode uses the host directly.
+**How are articles read?** In script-enabled surveys, the parent uses Python to fetch public HTTPS articles and extract headings, text, and tables before handing evidence to a research agent. A public JavaScript shell can get one offline replay with Debian-packaged Chromium and bubblewrap on Linux. On macOS, JavaScript shells fall back to the host reader. Pages that require live API calls can still need the host reader. Quick mode uses the host directly.
 
 ## Skills
 

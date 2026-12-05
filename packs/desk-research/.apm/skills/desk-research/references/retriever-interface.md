@@ -101,7 +101,7 @@ This skill ships three retrievers:
 - `scripts/article-retriever.py` — read one public HTTPS article with Python's
   standard library. It filters markup and boilerplate locally, preserves
   headings and table context, and bounds the model-facing text. A public
-  JavaScript shell can use one offline replay with Chromium and bubblewrap on Linux. On macOS, the parent can use its host reader.
+  JavaScript shell can use one offline replay with Debian-packaged Chromium and bubblewrap on Linux. On macOS, the parent can use its host reader.
   External scripts and API data remain unavailable in replay. Pass
   `--no-browser` to keep the read HTTP-only. A citation records `status`,
   `transport`, and `original_url` beside its final `url`. A `usable` or
