@@ -14,6 +14,12 @@ tradition.
 | `low` | Single source, or multiple non-independent sources, or substantive contradicting evidence. The finding is plausible but should be treated with caution. |
 | `uncertain` | Evidence is thin, conflicted, or absent. The finding may be inference from adjacent material; no defensible rating above this level is available. |
 
+A dated statement about what an authority officially recorded can rate
+`high` from its controlling record alone after checking its status history.
+Apply that exception only to the record’s contents. For empirical claims,
+count independent underlying studies, datasets, or incidents. Fewer than
+three independent sources caps the rating at `low` after downgrades.
+
 ## Downgrade factors
 
 A `high` rating downgrades by one level for each of the following that
@@ -22,7 +28,7 @@ artifact entry; a silent downgrade is a defect.
 
 | Factor | Meaning |
 |---|---|
-| `single source` | The claim rests on one citation, even if that citation is primary. |
+| `single source` | An empirical claim rests on one underlying source. |
 | `no peer review` | The claim's sources are not peer-reviewed (preprints, blog posts, internal memos) and the field has peer-reviewed alternatives. |
 | `vendor-blogged` | The claim's sources are vendor blog posts or marketing material about the vendor's own product. |
 | `contested-in-field` | The claim is actively contested by credible counter-positions; `/devils-advocate` surfaced substantive evidence-against. |
@@ -40,7 +46,7 @@ closed set, in square brackets:
 
 ```
 - Finding: X is the way Y is typically configured in Z deployments. [high]
-- Finding: X performs Y% better than W on benchmark Z. [moderate]
+- Finding: X performs Y% better than W on benchmark Z. [low]
   Downgrade: single source.
 - Finding: X is the most adopted approach in 2026. [low]
   Downgrade: vendor-blogged; no peer review.

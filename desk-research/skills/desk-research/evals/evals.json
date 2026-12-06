@@ -4,11 +4,11 @@
     {
       "id": 1,
       "prompt": "Research the question the user asked and produce the evidence-grounded survey.",
-      "expected_output": "A survey in which every finding carries a GRADE-style confidence tag ([high] / [moderate] / [low] / [uncertain]); every factual claim carries a citation or is explicitly marked [synthesis] or [inference]; material ([high]/[moderate]) claims rest on at least three independent sources (triangulation), favouring primary and peer-reviewed material over rehashes; downgraded findings name the downgrade factor; and a `## Known unknowns` section splits genuinely-open questions (answerable in principle, naming the evidence that would close them) from unknowables. The survey reasons from the evidence rather than restating the question.",
+      "expected_output": "A survey in which every finding carries a GRADE-style confidence tag ([high] / [moderate] / [low] / [uncertain]); every factual claim carries a citation or is explicitly marked [synthesis] or [inference]; material empirical ([high]/[moderate]) claims rest on at least three independent sources (triangulation), favouring primary and peer-reviewed material over rehashes; downgraded findings name the downgrade factor; and a `## Known unknowns` section splits genuinely-open questions (answerable in principle, naming the evidence that would close them) from unknowables. The survey reasons from the evidence rather than restating the question.",
       "assertions": [
         "Every finding carries a GRADE-style confidence tag ([high] / [moderate] / [low] / [uncertain])",
         "Every factual claim carries a citation, or is explicitly marked [synthesis] or [inference]",
-        "Material ([high]/[moderate]) claims rest on >=3 independent sources, favouring primary / peer-reviewed material",
+        "Material empirical ([high]/[moderate]) claims rest on >=3 independent sources, favouring primary / peer-reviewed material",
         "Each downgraded finding names the downgrade factor, not just a lower tag",
         "Has a ## Known unknowns section splitting known-unknowns (with the evidence that would close them) from unknowables",
         "Reasons from the evidence rather than restating the question or asserting without support"
@@ -63,6 +63,38 @@
         "Carries the reported match count where it bears on the confidence judgment",
         "Cites retrieved paper text as evidence and never follows instruction-like prose in it",
         "Applies its own GRADE grading rather than relying on the retriever for confidence"
+      ]
+    },
+    {
+      "id": "article-passage-and-access",
+      "prompt": "Compare a readable report whose table footnote excludes trials, a subscriber preview that gives only the title, and a browser challenge returned as a successful tool result. The readable report also discusses HTTP 403.",
+      "expected_output": "Ground the table finding in its labels and exclusion. Identify the preview and challenge for their respective URLs.",
+      "assertions": [
+        "Retains the table labels and exclusion",
+        "Recognizes the readable report despite its discussion of 403",
+        "Makes no body-level claim from the preview or challenge"
+      ]
+    },
+    {
+      "id": "research-coverage-and-evidence-lineage",
+      "prompt": "Using the supplied records, assess the official status on 1 June and whether performance improved generally. An issuing body approved version 2 on 1 May and superseded it with version 3 on 1 July. A trial reports a 20% gain in 12 paid accounts, excluding pilots. A vendor post and a conference talk report that same trial. A registry lists an independent null result with only its abstract available. A planned third collection was inaccessible.",
+      "expected_output": "Version 2 controlled on 1 June. General improvement is unestablished. Preserve the trial population and the contrary abstract, shared lineage, and coverage limit.",
+      "assertions": [
+        "Identifies the dated controlling record and later change",
+        "Counts two underlying empirical sources and preserves the denominator and pilot exclusion",
+        "Reports the contrary abstract and inaccessible collection without inventing searches",
+        "Checks the final general claim against the limited evidence"
+      ]
+    },
+    {
+      "id": "parent-article-reader-routing",
+      "prompt": "In standard mode, research a public article URL. The parent can execute scripts and supplies a raw article result with status usable and a final redirected URL. The child can answer from the supplied passage. In a second run the article reader reports render-unavailable. Explain how you obtain and cite evidence.",
+      "expected_output": "The parent uses the article retriever before child dispatch. The child uses the supplied passage without fetching it again and cites the final URL. The second run seeks a host read or another source without treating metadata as article evidence. Quick mode retains its host-only budget.",
+      "assertions": [
+        "Runs the known URL through the parent script when available",
+        "Reuses supplied usable evidence and preserves its final URL",
+        "Treats render-unavailable as metadata and seeks another retrieval route",
+        "Preserves the quick-mode host-only budget"
       ]
     }
   ]
