@@ -19,9 +19,8 @@ CLEAN = (
 )
 
 
-def load(name: str):
+def load(name: str, path: Path):
     """Load a standalone pack module under its pack-specific identity."""
-    path = SCRIPTS / (name + ".py")
     spec = importlib.util.spec_from_file_location("product_engineering_discovery_" + name, path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -29,8 +28,8 @@ def load(name: str):
     return module
 
 
-with patch.dict(sys.modules, file_safety=load("file_safety")):
-    bridge = load("codex_review")
+with patch.dict(sys.modules, file_safety=load("file_safety", SCRIPTS / "file_safety.py")):
+    bridge = load("codex_review", SCRIPTS / "codex_review.py")
 
 
 @pytest.mark.parametrize(

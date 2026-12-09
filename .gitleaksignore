@@ -55,3 +55,7 @@ f036b2f0a03709193ee128ca9fb1d4d3b79ab2ca:packs/atlassian/.apm/skills/jira/script
 # first described the line, which quoted it and was flagged in turn.
 a626b00ff98ded8d2c05aba7a3a89247cea0448d:packs/atlassian/tests/skills/jira/test_preserve_write_cli.py:generic-api-key:843
 f8bf5ea954c566b4f2fb5ee5ce24486ce18c1e07:.gitleaksignore:generic-api-key:50
+
+# Generated copies of a TLS keyword argument and an example HTTP idempotency UUID.
+f36c23c0b10a5d1e6db5b3466883f70df425dbcc:.github/plugins/atlassian/skills/confluence-publisher/scripts/publish_page.py:generic-api-key:534
+f36c23c0b10a5d1e6db5b3466883f70df425dbcc:.github/plugins/contracts/skills/api-contract/references/http-methods-and-status-codes.md:generic-api-key:120

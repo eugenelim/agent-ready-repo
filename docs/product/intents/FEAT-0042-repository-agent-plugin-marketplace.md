@@ -3,7 +3,7 @@
 - **Slug:** repository-agent-plugin-marketplace
 - **Level:** feature
 - **Status:** Fulfilled
-- **Accepted:** 2026-12-08. The requester approved automatic role projection with explicit fallback and excluded the broker plugin.
+- **Accepted:** 2026-12-08 requester approved automatic role projection with explicit fallback and excluded the broker plugin.
 - **Fulfilled:** 2026-12-08 by the repository maintainer on the [shipped spec](../../specs/repository-agent-plugin-marketplace/spec.md) and [verification record](../../specs/repository-agent-plugin-marketplace/verification.md). Codex installed all 15 plugins from a Git fixture. Copilot CLI installed Architect. VS Code desktop installation and live host enforcement of role controls remain unverified.
 - **Shaping-reviewed:** 2026-12-08
 - **Owner:** Catalogue maintainers
