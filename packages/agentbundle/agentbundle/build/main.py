@@ -1276,7 +1276,7 @@ def _role_policies(pack: Pack, metadata: dict) -> dict[str, str]:
 
 
 def _plugin_role_files(
-    pack: Pack, policies: dict[str, str], skills: list[Path]
+    pack: Pack, policies: dict[str, str], skills: list[Path], copilot_dispatch: str
 ) -> dict[Path, bytes]:
     """Render declared roles from confined bytes before publishing any output."""
     if not policies:
@@ -1311,7 +1311,7 @@ def _plugin_role_files(
             (Path("skills") / role / "SKILL.md", skill),
             (Path("com.github.copilot/agents") / (role + ".agent.md"), native),
         ):
-            encoded = content.encode()
+            encoded = (content + copilot_dispatch).encode()
             size += len(encoded)
             if len(encoded) > _AGENT_PLUGIN_FILE_MAX_BYTES or size > _AGENT_PLUGIN_TOTAL_BYTES_MAX:
                 raise _agent_plugin_error(pack.name, "agent", "source-limit")
@@ -1340,10 +1340,21 @@ def _prepare_agent_plugin(
     total_bytes = 0
     skills = _agent_plugin_skill_directories(pack)
     policies = _role_policies(pack, metadata)
-    role_files = _plugin_role_files(pack, policies, skills)
     routing = b""
+    copilot_dispatch = ""
     if policies:
         names = ", ".join(sorted(policies))
+        agent_ids = ", ".join(f"`{pack.name}:{role}`" for role in sorted(policies))
+        copilot_dispatch = (
+            "\n\n## Copilot agent names\n\n"
+            f"In GitHub Copilot CLI, dispatch this plugin's agents by their registered "
+            f"identifiers: {agent_ids}. The calling session launches each required "
+            "agent separately. A child that needs another role returns the request "
+            "to its caller. Relay consent questions to the user and resume from "
+            "their answer. In other Copilot hosts, resolve the matching role in "
+            "this plugin's registered agents. If it is absent, apply the role's "
+            "fallback requirements.\n"
+        )
         controllers = "".join(
             f"In Codex, run {role} as the current user-facing controller by opening "
             "its packaged role skill. Apply its foreground execution requirements. "
@@ -1357,7 +1368,9 @@ def _prepare_agent_plugin(
             "either guarantee is unavailable, open the same-named role skill in this plugin "
             "and apply its execution requirements before invoking the procedure. "
             "Use this dispatch wherever the workflow or a reference invokes the role.\n"
+            f"{copilot_dispatch}"
         ).encode()
+    role_files = _plugin_role_files(pack, policies, skills, copilot_dispatch)
     for path, data in role_files.items():
         prepared.append(_AgentPluginSourceFile(path, spool.tell(), len(data), False))
         spool.write(data)

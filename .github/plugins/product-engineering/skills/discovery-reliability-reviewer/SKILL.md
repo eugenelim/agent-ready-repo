@@ -110,3 +110,8 @@ If everything is clean, say so with `SHIP IT` — no manufactured findings.
   construction.
 - **Degrade to nothing.** Name the absent depth; never silently pass.
 - **Write the review to disk.** Reviews are throwaway; return them inline.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `product-engineering:discovery-lead`, `product-engineering:discovery-reliability-reviewer`, `product-engineering:discovery-threat-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

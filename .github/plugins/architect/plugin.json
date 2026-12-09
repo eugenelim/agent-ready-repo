@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "architect",
-  "version": "0.15.31",
+  "version": "0.15.32",
   "description": "Understand the architecture you have, decide what to do next, design the future, diagram it, and review the evidence.",
   "license": "Apache-2.0 OR MIT",
   "author": {

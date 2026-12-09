@@ -65,3 +65,8 @@ not invent content to fill the gap.
 - Not a recursive dispatcher — you do not invoke other subagents.
 - Not a script executor — your tool surface excludes `Bash`. Script
   retrievers run in the main session.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `desk-research:evidence-retriever`, `desk-research:source-extractor`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

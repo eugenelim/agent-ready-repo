@@ -104,6 +104,8 @@ For Product Engineering, replace `architect` with `product-engineering` in the i
 
 The packaged Codex review helper requires Python 3.11 or later and a signed-in `codex` CLI version 0.173.0 on your path. It submits the selected design evidence to each reviewer in a fresh session. If a prerequisite or permission check fails, Codex reports the missing review and keeps the decision open. Confirm the delivery handoff yourself at the final gate. For a repository that uses the `work-intake` handoff, install the `core` pack there.
 
+GitHub Copilot CLI registers the packaged agents under qualified names. The parent session calls `product-engineering:discovery-lead` and separately calls `product-engineering:discovery-threat-reviewer` and `product-engineering:discovery-reliability-reviewer` at G2. Start the full discovery loop from an ordinary Copilot session so the caller can launch the sibling reviewers. For lead-only intake, use `copilot --agent product-engineering:discovery-lead`. Running the agents requires Copilot CLI access for your account.
+
 For Atlassian, Figma or Linear, install the required broker pack before using credentialed skills. For Codex, run this command. In VS Code, replace `codex` with `copilot`:
 
 ```bash

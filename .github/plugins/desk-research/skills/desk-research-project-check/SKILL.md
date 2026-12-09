@@ -114,3 +114,8 @@ optional `verdict_status` marker.
 ## Plugin role dispatch
 
 For these roles (evidence-retriever, source-extractor), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `desk-research:evidence-retriever`, `desk-research:source-extractor`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

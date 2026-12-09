@@ -149,3 +149,8 @@ job being performed on the software and belong to whoever called you.
   guessing.
 - Return raw command dumps. Distil; that is why you were forked.
 - Recommend a change. Report what is true and stop.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `code-intelligence:code-investigator`, `code-intelligence:impact-analyst`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

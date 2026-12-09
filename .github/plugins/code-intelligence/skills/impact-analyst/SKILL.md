@@ -191,3 +191,8 @@ performed on the software, and they belong to whoever called you.
 - Invent a `wicked-estate` verb; check the skill's
   `references/capability-map.md` or `wicked-estate --help`.
 - Recommend whether to make the change. That is not your question.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `code-intelligence:code-investigator`, `code-intelligence:impact-analyst`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

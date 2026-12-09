@@ -464,3 +464,8 @@ operating-model doctrine).
 ## Plugin role dispatch
 
 In Codex, run discovery-lead as the current user-facing controller by opening its packaged role skill. Apply its foreground execution requirements. For delegation, follow the rules below. For these roles (discovery-lead, discovery-reliability-reviewer, discovery-threat-reviewer), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `product-engineering:discovery-lead`, `product-engineering:discovery-reliability-reviewer`, `product-engineering:discovery-threat-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

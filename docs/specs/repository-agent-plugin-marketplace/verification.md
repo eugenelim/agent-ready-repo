@@ -32,7 +32,7 @@ The native review used a fresh history, disabled approvals, an empty execution e
 
 In a separate read-only Codex session, the packaged `lean-canvas` skill requested the initiative slug. With `shared-kiln-calendar` supplied, it produced a nine-box draft inline and marked its cost and value assumptions. This exercised a standalone skill from the same package.
 
-Copilot CLI recognized the same Product Engineering 2.1.3 directory through `--plugin-dir`. The account's Copilot policy denied the model request before role dispatch, leaving native execution unverified.
+Copilot CLI 1.0.107 recognized Product Engineering 2.1.4 through `--plugin-dir`. A bare `--agent discovery-reliability-reviewer` failed lookup and listed all three registered names with the `product-engineering:` prefix. With the qualified reviewer name, the CLI reached the model request, which the account's Copilot policy denied. A fresh marketplace profile installed and enabled the corrected 2.1.5 package. The signed-in CLI also listed all three qualified names from the generated 2.1.5 directory. This checks installation, native registration and name resolution. Live review execution and the VS Code UI remain unverified.
 
 ## Review
 

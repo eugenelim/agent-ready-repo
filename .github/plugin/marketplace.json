@@ -14,7 +14,7 @@
       "name": "architect",
       "source": "./.github/plugins/architect",
       "description": "Understand the architecture you have, decide what to do next, design the future, diagram it, and review the evidence.",
-      "version": "0.15.31"
+      "version": "0.15.32"
     },
     {
       "name": "atlassian",
@@ -26,7 +26,7 @@
       "name": "code-intelligence",
       "source": "./.github/plugins/code-intelligence",
       "description": "Find out what is actually true about your codebase before you change it. Index the repository once, then ask what calls this, what breaks if I change it, and which parts are load-bearing \u2014 answered from a resolved call graph that reports what it could not resolve, rather than a grep that quietly misses.",
-      "version": "0.1.11"
+      "version": "0.1.12"
     },
     {
       "name": "contracts",
@@ -44,13 +44,13 @@
       "name": "desk-research",
       "source": "./.github/plugins/desk-research",
       "description": "Ask a question, get an answer with citations you can check. It runs from a two-minute lookup to a multi-week investigation with its own folder, and argues against its own findings before handing them over.",
-      "version": "1.2.2"
+      "version": "1.2.3"
     },
     {
       "name": "experience-design",
       "source": "./.github/plugins/experience-design",
       "description": "Start from what the customer is trying to do and end at a screen someone could build. Journey, copy, flows, visual craft \u2014 and a reviewer that asks about the empty state and the focus ring you forgot.",
-      "version": "4.2.4"
+      "version": "4.2.5"
     },
     {
       "name": "figma",
@@ -62,7 +62,7 @@
       "name": "frontend-engineering",
       "source": "./.github/plugins/frontend-engineering",
       "description": "Build the web surface, then prove it holds up. HTML, CSS, and JS with a real token system, a WCAG 2.2 AA target, and Core Web Vitals measured rather than asserted. A reviewer reads the diff for the regressions those three tend to hide.",
-      "version": "0.4.6"
+      "version": "0.4.7"
     },
     {
       "name": "github",
@@ -86,7 +86,7 @@
       "name": "product-engineering",
       "source": "./.github/plugins/product-engineering",
       "description": "The messy part, before there is anything to build. Name the outcome, find the assumption that would sink it, and test that one first. What survives gets cut into specs a delivery loop can pick up.",
-      "version": "2.1.4"
+      "version": "2.1.5"
     },
     {
       "name": "product-strategy",

@@ -1261,6 +1261,13 @@ def test_default_build_emits_complete_agent_plugin_roster(
     lead = (pack / "skills/discovery-lead/SKILL.md").read_text(encoding="utf-8")
     assert "Use only the authority the user granted the current workflow" in lead
     assert "Pause for an actual human verdict at each consent gate" in lead
+    native_dir = pack / "com.github.copilot/agents"
+    for profile in native_dir.glob("*.agent.md"):
+        role_name = profile.name.removesuffix(".agent.md")
+        qualified = f"`{pack.name}:{role_name}`"
+        for caller in (discovery, lead, profile.read_text(encoding="utf-8")):
+            assert qualified in caller
+        assert f"name: {role_name}\n" in profile.read_text(encoding="utf-8").split("---", 2)[1]
     for name in ("discovery-reliability-reviewer", "discovery-threat-reviewer"):
         reviewer_skill = (pack / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
         assert "A separate child context is required" in reviewer_skill

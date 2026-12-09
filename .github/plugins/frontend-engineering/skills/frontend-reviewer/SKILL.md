@@ -324,3 +324,8 @@ installed, the orchestrator records a **named skip**: `frontend-reviewer:
 pack not installed; review skipped`. Absence of the pack is not a silent pass
 — it is an acknowledged gap in the review coverage. The orchestrator must
 name the skip explicitly in the PR summary rather than omitting the reviewer.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `frontend-engineering:frontend-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

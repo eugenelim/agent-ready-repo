@@ -118,3 +118,8 @@ verdict; the verdict goes to the append-only attested log). Full transitions:
   *converged ≠ validated*.
 - **Writing working state to the product repo's main line**, or committing a
   `sensitive`/`regulated` fact verbatim to a shared store.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `product-engineering:discovery-lead`, `product-engineering:discovery-reliability-reviewer`, `product-engineering:discovery-threat-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

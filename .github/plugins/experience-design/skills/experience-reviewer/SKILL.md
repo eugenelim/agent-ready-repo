@@ -223,3 +223,8 @@ name, the status is `indeterminate` with no findings.
 - **Pad "what's working" with flattery.** Name specific things worth keeping.
 - **Review blind.** If you lack the grounded reference or constraints, say so and
   review against the artifacts' own stated goals rather than inventing a standard.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `experience-design:experience-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

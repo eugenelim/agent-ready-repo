@@ -237,3 +237,8 @@ If everything is clean, say so with the `SHIP IT` verdict and the
 - **Re-assess to fill report gaps.** For an assessment report, missing or weak
   proof is itself a finding. Do not scan the repository, run a profiler, execute
   tests, or gather operational evidence to make the report look complete.
+
+
+## Copilot agent names
+
+In GitHub Copilot CLI, dispatch this plugin's agents by their registered identifiers: `architect:design-reviewer`. The calling session launches each required agent separately. A child that needs another role returns the request to its caller. Relay consent questions to the user and resume from their answer. In other Copilot hosts, resolve the matching role in this plugin's registered agents. If it is absent, apply the role's fallback requirements.

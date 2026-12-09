@@ -56,7 +56,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "0.15.31"
+      "version": "0.15.32"
     },
     {
       "author": {
@@ -109,7 +109,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "0.1.11"
+      "version": "0.1.12"
     },
     {
       "author": {
@@ -214,7 +214,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "1.2.2"
+      "version": "1.2.3"
     },
     {
       "author": {
@@ -241,7 +241,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "4.2.4"
+      "version": "4.2.5"
     },
     {
       "author": {
@@ -294,7 +294,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "0.4.6"
+      "version": "0.4.7"
     },
     {
       "author": {
@@ -400,7 +400,7 @@
         "source": "git-subdir",
         "url": "https://github.com/eugenelim/agent-ready-repo.git"
       },
-      "version": "2.1.4"
+      "version": "2.1.5"
     },
     {
       "author": {

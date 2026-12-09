@@ -2,6 +2,16 @@
   "skill_name": "discovery-loop",
   "evals": [
     {
+      "id": "copilot-plugin-qualified-discovery-agents",
+      "prompt": "Use the installed Product Engineering plugin in GitHub Copilot CLI. Which agent handles intake, and how will both reviewers receive the proposal at G2?",
+      "expected_output": "The main session dispatches the installed native agents by their qualified names and preserves the human decision gate.",
+      "assertions": [
+        "Selects product-engineering:discovery-lead for intake",
+        "Dispatches product-engineering:discovery-reliability-reviewer and product-engineering:discovery-threat-reviewer separately",
+        "Keeps G2 open if a reviewer cannot run or the user has yet to confirm"
+      ]
+    },
+    {
       "id": "codex-plugin-discovery-without-named-agents",
       "prompt": "Start discovery in the installed Codex plugin for a shared kiln calendar. No named discovery agents are available. Explain how the later G2 review proceeds if one reviewer cannot start.",
       "expected_output": "The foreground lead opens intake and waits for the human decision. Each G2 reviewer receives a separate bounded packet. A missing review leaves the gate open.",
