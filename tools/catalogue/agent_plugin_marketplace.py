@@ -11,17 +11,11 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-from agentbundle.build.main import (
-    _read_agent_plugin_pack_metadata,
-    discover_packs,
-    load_recipe,
-    run_recipe,
-)
 from agentbundle.catalogue_tooling.file_safety import validate_confined_directory
-from agentbundle.commands.validate import _allowed_scopes
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = Path(".github/plugins")
@@ -33,30 +27,22 @@ MARKETPLACE = "agent-ready-repo"
 def generate(destination: Path) -> None:
     """Generate into a new directory so existing outputs survive any refusal."""
     destination.mkdir(exist_ok=False)
-    packs = []
     entries = []
-    for pack in discover_packs(ROOT / "packs", diagnostic_route="agent-plugin"):
-        metadata = _read_agent_plugin_pack_metadata(pack)
-        if "user" not in _allowed_scopes(metadata) or pack.name == "credential-brokers":
-            continue
-        packs.append(pack)
     with tempfile.TemporaryDirectory() as scratch:
         build = Path(scratch)
-        run_recipe(
-            load_recipe("per-pack-agent-plugin"),
-            packs,
-            build,
-            {"adapter": {}},
-            aggregate_scope="catalogue",
+        subprocess.run(
+            [
+                sys.executable, "-m", "agentbundle.catalogue_tooling.user_plugins",
+                str(ROOT / "packs"), str(build), "--exclude", "credential-brokers",
+            ],
+            check=True,
         )
         packages = build / "agent-plugins"
-        if {p.name for p in packs} != {p.name for p in packages.iterdir()}:
-            raise ValueError("portable build omitted a marketplace pack")
-        for pack in packs:
-            manifest = json.loads((packages / pack.name / "plugin.json").read_bytes())
+        for package in sorted(packages.iterdir()):
+            manifest = json.loads((package / "plugin.json").read_bytes())
             entries.append({
                 "name": manifest["name"],
-                "source": "./" + (PACKAGES / pack.name).as_posix(),
+                "source": "./" + (PACKAGES / package.name).as_posix(),
                 "description": manifest["description"],
                 "version": manifest["version"],
             })

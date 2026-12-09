@@ -1261,10 +1261,16 @@ def _agent_plugin_extension_directories(
     return admitted
 
 
-def _role_policies(pack: Pack, metadata: dict) -> dict[str, str]:
+def _role_policies(
+    pack: Pack, metadata: dict, route_metadata_key: str | None = None
+) -> dict[str, str]:
     """Read the opt-in role names and their explicit execution constraints."""
     meta = metadata.get("pack", {}).get("metadata", {})
-    config = meta.get("agent-plugin", {}) if isinstance(meta, dict) else {}
+    if route_metadata_key is None:
+        route_metadata_key = route_lookup.route_agent_plugin.identity_from_contract(
+            _load_distribution_route_contract()
+        )
+    config = meta.get(route_metadata_key, {}) if isinstance(meta, dict) else {}
     policies = config.get("role-fallbacks", {}) if isinstance(config, dict) else {}
     if not isinstance(policies, dict) or any(
         not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", k) or len(k) > 64
@@ -1339,7 +1345,7 @@ def _prepare_agent_plugin(
     prepared: list[_AgentPluginSourceFile] = []
     total_bytes = 0
     skills = _agent_plugin_skill_directories(pack)
-    policies = _role_policies(pack, metadata)
+    policies = _role_policies(pack, metadata, route_metadata_key)
     routing = b""
     copilot_dispatch = ""
     if policies:
@@ -1453,7 +1459,7 @@ def _run_per_pack_agent_plugin(
         for pack in packs:
             _validate_agent_plugin_pack_root(pack)
             metadata = _read_agent_plugin_pack_metadata(pack)
-            policies = _role_policies(pack, metadata)
+            policies = _role_policies(pack, metadata, resolved_route.identity)
             primitives = _agent_plugin_excluding_primitives(pack, policies)
             if primitives:
                 excluded[pack.name] = primitives
