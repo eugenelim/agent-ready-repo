@@ -1,5 +1,5 @@
 {
   "name": "core",
-  "version": "5.0.13",
+  "version": "5.0.14",
   "description": "Plan, build, verify, and review in one session. The agent writes a spec, works it, runs your gates, and hands the diff to reviewers that argue with it before you ever look."
 }

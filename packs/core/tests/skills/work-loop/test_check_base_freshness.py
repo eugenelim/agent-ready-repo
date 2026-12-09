@@ -1636,3 +1636,42 @@ def test_unmerged_files_message_is_truthful(tmp: Path) -> None:
         )
         return
     ok("unmerged_files_message_is_truthful")
+
+
+def test_observed_target_compares_live_oid_offline(tmp_path: Path) -> None:
+    """An unreachable remote cannot affect an explicit observation."""
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "remote", "add", "origin", str(tmp_path / "absent"))
+    git(tmp_path, "commit", "--allow-empty", "-m", "base")
+
+    def head() -> str:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+
+    def compare(oid: str) -> str:
+        _, output, _ = run_freshness(tmp_path, "--target=origin/main", f"--observed-oid={oid}")
+        return json.loads(output)["status"]
+
+    base = head()
+    assert compare(base) == "ok"
+    git(tmp_path, "commit", "--allow-empty", "-m", "tip")
+    tip = head()
+    assert compare(base) == "ok"
+    git(tmp_path, "checkout", "-b", "topic", base)
+    assert compare(tip) == "surface"
+    assert compare("1" * len(base)) == "skipped"
+    assert compare("HEAD") == "surface"
+    assert compare("0" * len(base)) == "surface"
+
+
+def test_observed_shallow_negative_is_unknown(tmp_path: Path) -> None:
+    """A shallow boundary can hide a real ancestor even if both objects exist."""
+    origin = tmp_path / "origin"
+    git(tmp_path, "init", "-b", "main", str(origin))
+    git(origin, "commit", "--allow-empty", "-m", "base")
+    git(origin, "branch", "base")
+    git(origin, "commit", "--allow-empty", "-m", "tip")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "--depth=1", "--no-single-branch", origin.as_uri(), str(clone))
+    base = subprocess.check_output(["git", "rev-parse", "origin/base"], cwd=clone, text=True).strip()
+    _, output, _ = run_freshness(clone, "--target=origin/base", f"--observed-oid={base}")
+    assert json.loads(output)["status"] == "skipped"

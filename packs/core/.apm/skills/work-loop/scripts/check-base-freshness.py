@@ -151,10 +151,11 @@ def _surface(message: str, target: str = "") -> int:
     return 1
 
 
-def _skipped(reason: str, target: str = "") -> int:
+def _skipped(reason: str, target: str = "", *, host_lookup: bool = False) -> int:
     _emit(
         {
             "status": "skipped",
+            **({"host_lookup": True} if host_lookup else {}),
             "message": (
                 f"base freshness was not verified ({reason}); work may continue, "
                 "but the user may want to update the branch separately"
@@ -470,6 +471,30 @@ def _target_is_contained(oid: str) -> tuple[bool | None, str | None]:
     return None, "could not compare advertised target against HEAD"
 
 
+def _local_verdict(oid: str, target: str) -> int:
+    """Compare a live commit with HEAD without fetching missing objects."""
+    git = ["git", "--no-lazy-fetch", "--no-replace-objects"]
+    rc, head = _run([*git, "rev-parse", "--verify", "HEAD"])
+    if rc or not _looks_like_full_object_id(head):
+        return _surface("could not resolve local HEAD", target)
+    if not _looks_like_full_object_id(oid) or len(oid) != len(head) or not oid.strip("0"):
+        return _surface("invalid observed commit ID for this repository", target)
+    oid = oid.lower()
+    if oid == head:
+        return _ok("head is current", target)
+    rc, kind = _run([*git, "cat-file", "-t", oid])
+    if rc:
+        return _skipped("observed object is unavailable locally", target)
+    if kind != "commit":
+        return _surface("observed object is not a commit", target)
+    rc, _ = _run([*git, "merge-base", "--is-ancestor", oid, head])
+    if rc == 0:
+        return _ok("head is current", target)
+    if rc == 1 and _run([*git, "rev-parse", "--is-shallow-repository"]) == (0, "false"):
+        return _surface("branch is stale relative to the observed target — update separately", target)
+    return _skipped("local history could not settle ancestry", target)
+
+
 # ── Argument parser ──────────────────────────────────────────────────────────
 
 
@@ -499,7 +524,10 @@ def main() -> int:
             "--target=-mirror/main"
         ),
     )
+    parser.add_argument("--observed-oid", help="full live commit ID from the authorized host lookup")
     args = parser.parse_args()
+    if args.observed_oid is not None and args.target is None:
+        return _surface("--observed-oid requires the resolved --target REMOTE/BRANCH")
 
     # In-progress rebase check first — applies even to local-only repos.
     # --git-path resolves correctly inside linked worktrees (.git is a file).
@@ -540,6 +568,8 @@ def main() -> int:
             "make an initial commit before running the work-loop"
         )
     if not cur or cur == "HEAD":
+        if args.observed_oid is not None:
+            return _surface("observed comparison requires a checked-out branch")
         return _ok("not on a branch (detached HEAD)")
 
     # Validate --target or require it when the integration branch is ambiguous
@@ -588,6 +618,9 @@ def main() -> int:
         source = "HEAD"
         destination = f"refs/remotes/{fetch_remote}/HEAD"
 
+    if args.observed_oid is not None:
+        return _local_verdict(args.observed_oid, target)
+
     advertised_oid, advertise_err = _read_only_advertised_target(
         fetch_remote, source, destination
     )
@@ -613,6 +646,7 @@ def main() -> int:
             f"read-only remote advertisement from {fetch_remote!r} could not complete: "
             f"{advertise_err}",
             target,
+            host_lookup=advertise_err != "remote repository is unavailable",
         )
     if advertised_oid is None:
         return _surface(
