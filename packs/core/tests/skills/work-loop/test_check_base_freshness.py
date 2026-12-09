@@ -201,6 +201,7 @@ def test_unavailable_remote_head_skips(tmp: Path) -> None:
     data = json.loads(out)
 
     assert rc == 0
+    assert "host_lookup" not in data
     assert_skipped_notice(
         data,
         err,
@@ -230,6 +231,8 @@ def test_stale_fetch_denied_remote_tracking_ref_surfaces(
     (origin / "b.txt").write_text("b")
     git(origin, "add", ".")
     git(origin, "commit", "-m", "B")
+
+    git(clone, "fetch", "origin", "main")  # Locally present tip proves staleness.
 
     module = load_freshness_module()
     original = module._run_with_stderr
@@ -725,6 +728,7 @@ def test_fetch_timeout_skips(tmp: Path, monkeypatch: pytest.MonkeyPatch, capsys:
 
     assert rc == 0
     assert data.get("target") == "origin/main"
+    assert data["host_lookup"] is True
     assert_skipped_notice(data, captured.err)
 
 
@@ -1636,3 +1640,76 @@ def test_unmerged_files_message_is_truthful(tmp: Path) -> None:
         )
         return
     ok("unmerged_files_message_is_truthful")
+
+
+def test_observed_target_compares_live_oid_offline(tmp_path: Path) -> None:
+    """An unreachable remote cannot affect an explicit observation."""
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "remote", "add", "origin", str(tmp_path / "absent"))
+    git(tmp_path, "commit", "--allow-empty", "-m", "base")
+
+    def head() -> str:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+
+    def compare(oid: str) -> str:
+        _, output, _ = run_freshness(tmp_path, "--target=origin/main", f"--observed-oid={oid}")
+        return json.loads(output)["status"]
+
+    base = head()
+    assert compare(base) == "ok"
+    git(tmp_path, "commit", "--allow-empty", "-m", "tip")
+    tip = head()
+    assert compare(base) == "ok"
+    git(tmp_path, "checkout", "-b", "topic", base)
+    assert compare(tip) == "surface"
+    assert compare("1" * len(base)) == "skipped"
+    assert compare("HEAD") == "surface"
+    assert compare("0" * len(base)) == "surface"
+
+
+def test_observed_shallow_negative_is_unknown(tmp_path: Path) -> None:
+    """A shallow boundary can hide a real ancestor even if both objects exist."""
+    origin = tmp_path / "origin"
+    git(tmp_path, "init", "-b", "main", str(origin))
+    git(origin, "commit", "--allow-empty", "-m", "base")
+    git(origin, "branch", "base")
+    git(origin, "commit", "--allow-empty", "-m", "tip")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "--depth=1", "--no-single-branch", origin.as_uri(), str(clone))
+    base = subprocess.check_output(["git", "rev-parse", "origin/base"], cwd=clone, text=True).strip()
+    _, output, _ = run_freshness(clone, "--target=origin/base", f"--observed-oid={base}")
+    assert json.loads(output)["status"] == "skipped"
+    (clone / "new.txt").write_text("new")
+    git(clone, "add", "new.txt")
+    git(clone, "commit", "-m", "local tip")
+    tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=clone, text=True).strip()
+    git(clone, "checkout", "-b", "older", "HEAD^")
+    rc, output, _ = run_freshness(clone, "--target=origin/main", f"--observed-oid={tip}")
+    assert rc == 1 and "stale" in json.loads(output)["message"]
+
+
+def test_observed_promised_commit_stays_offline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reachable promisor must receive no request and the checkout must stay unchanged."""
+    origin = tmp_path / "origin"
+    clone = tmp_path / "clone"
+    git(tmp_path, "init", "-b", "main", str(origin))
+    git(origin, "commit", "--allow-empty", "-m", "base")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    git(tmp_path, "clone", "--filter=blob:none", origin.as_uri(), str(clone))
+    git(origin, "commit", "--allow-empty", "-m", "new tip")
+    tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=origin, text=True).strip()
+
+    def metadata() -> dict[Path, bytes]:
+        return {p: p.read_bytes() for p in (clone / ".git").rglob("*") if p.is_file()}
+
+    before = metadata()
+    trace = tmp_path / "trace.jsonl"
+    monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
+    rc, output, _ = run_freshness(clone, "--target=origin/main", f"--observed-oid={tip}")
+    assert rc == 0 and json.loads(output)["status"] == "skipped"
+    assert metadata() == before
+    assert "upload-pack" not in trace.read_text()
+    git(clone, "cat-file", "-e", tip)
+    assert "upload-pack" in trace.read_text()
