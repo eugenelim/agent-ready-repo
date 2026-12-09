@@ -2949,3 +2949,101 @@ pattern = "docs/specs/workspace-status-next-actions/*"
 class = "historical"
 consumer = "workspace-status next-actions procedure: active-spec, parallel-session and work-intake choices"
 owner = "none"
+
+[[row]]
+pattern = ".github/plugins/atlassian/skills/jira-align-brief-intake/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the atlassian skill"
+owner = "rfc-0067"
+source = "packs/atlassian/.apm/skills/jira-align-brief-intake/*"
+
+[[row]]
+pattern = ".github/plugins/atlassian/skills/jira-brief-intake/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the atlassian skill"
+owner = "rfc-0067"
+source = "packs/atlassian/.apm/skills/jira-brief-intake/*"
+
+[[row]]
+pattern = ".github/plugins/github/skills/github-brief-intake/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the github skill"
+owner = "rfc-0067"
+source = "packs/github/.apm/skills/github-brief-intake/*"
+
+[[row]]
+pattern = ".github/plugins/linear/skills/linear-brief-intake/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the linear skill"
+owner = "rfc-0067"
+source = "packs/linear/.apm/skills/linear-brief-intake/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/diverge-solutions/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/diverge-solutions/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/diverge-solutions/evals/evals.json"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/diverge-solutions/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/frame-situation/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/frame-situation/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/frame-situation/evals/evals.json"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/frame-situation/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/identify-opportunities/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/identify-opportunities/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/intent/references/agentbundle-layout.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/intent/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/lean-canvas/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/lean-canvas/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/map-capabilities/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/map-capabilities/*"
+
+[[row]]
+pattern = ".github/plugins/product-engineering/skills/place-bet/SKILL.md"
+class = "projection"
+consumer = "Repository marketplace copy of the product-engineering skill"
+owner = "rfc-0067"
+source = "packs/product-engineering/.apm/skills/place-bet/*"
+
+[[row]]
+pattern = ".github/plugins/product-strategy/skills/run-okr-cascade/evals/evals.json"
+class = "projection"
+consumer = "Repository marketplace copy of the product-strategy skill"
+owner = "rfc-0067"
+source = "packs/product-strategy/.apm/skills/run-okr-cascade/*"
