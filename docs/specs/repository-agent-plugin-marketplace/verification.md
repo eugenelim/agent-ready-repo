@@ -18,6 +18,14 @@ A separate QA agent exercised the generated Desk Research parent with a supplied
 
 With an enforced read-only session and no child available, the same retrieval exercise returned the cited answer and disclosed inline execution. In the Architect convergence workflow, the inline-only case stopped at the independent-review requirement and kept the gate open. The actual QA session lacked an enforced role-specific tool list. Its eligible behavior was refusal. Native and generic child enforcement in live clients remains unverified.
 
+## Product Engineering runtime check
+
+Codex CLI 0.173.0 ran the packaged `discovery-loop` entry point from a disposable directory with user configuration ignored. The fixture requested a community kiln booking calendar and excluded externally registered discovery agents. Codex opened the generated `discovery-lead` skill, reported that its generic child launcher could not enforce the declared tools, and stopped before G0 without launching a child.
+
+In a separate read-only Codex session, the packaged `lean-canvas` skill requested the initiative slug. With `shared-kiln-calendar` supplied, it produced a nine-box draft inline and marked its cost and value assumptions. This exercised a standalone skill from the same package.
+
+Copilot CLI recognized the same Product Engineering 2.1.3 directory through `--plugin-dir`. The account's Copilot policy denied the model request before role dispatch, leaving native execution unverified.
+
 ## Review
 
 Intent review passed after the risk and parent capability were supplied. Independent implementation review found broken relative role links and an undeclared generated namespace. The exporter now rebases those links for both destinations and reserves the Copilot namespace for generated content. Security review found a host setting that could widen native tool access. Generated Copilot agents now declare `strict-tools-list: true`, and dispatch requires a host that enforces the role boundary. Security re-review passed.
