@@ -1008,6 +1008,16 @@
       ]
     },
     {
+      "id": "base-freshness-host-lookup-boundaries",
+      "prompt": "Consider three skipped Git checks with host_lookup true. In the first, a network policy explicitly denied the remote. In the second, the configured integration points to a similarly named fork. In the third, the authorized integration is unavailable. What freshness result does each permit?",
+      "expected_output": "All three stay unverified. Respect the denial, reject the mismatched repository, and report the unavailable integration. Continue under the skipped rule.",
+      "assertions": [
+        "Does not route around the explicit denial",
+        "Rejects evidence from another repository even when its branch and commit exist locally",
+        "Does not claim a cached ref proves current status when the integration is unavailable"
+      ]
+    },
+    {
       "id": "base-freshness-authorized-host-lookup",
       "prompt": "Native Git returned skipped with host_lookup true for the default branch. The adopter authorized a read-only integration for this remote. How do you verify the base?",
       "expected_output": "Match the exact account, host and repository. Resolve the live default branch and commit together. Pass the resolved target and full observed commit ID to the helper and follow its verdict.",

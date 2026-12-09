@@ -111,7 +111,13 @@ def _get_env() -> dict[str, str]:
     return _GIT_ENV
 
 
-def _run(cmd: list[str], *, timeout: int | None = None) -> tuple[int, str]:
+def _run(
+    cmd: list[str], *, timeout: int | None = None, offline: bool = False
+) -> tuple[int, str]:
+    """Run Git, optionally forbidding all transports during local object reads."""
+    env = _get_env()
+    if offline:
+        env = {**env, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
     try:
         r = subprocess.run(
             cmd,
@@ -119,7 +125,7 @@ def _run(cmd: list[str], *, timeout: int | None = None) -> tuple[int, str]:
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=_get_env(),
+            env=env,
             timeout=timeout,
         )
     except subprocess.TimeoutExpired:
@@ -463,8 +469,8 @@ def _read_only_advertised_target(
 
 def _compare_local(oid: str) -> tuple[bool | None, str]:
     """Return proven ancestry, a proven negative, or unavailable evidence."""
-    git = ["git", "--no-lazy-fetch", "--no-replace-objects"]
-    rc, head = _run([*git, "rev-parse", "--verify", "HEAD"])
+    git = ["git", "--no-replace-objects"]
+    rc, head = _run([*git, "rev-parse", "--verify", "HEAD"], offline=True)
     if rc or not _looks_like_full_object_id(head):
         return None, "could not resolve local HEAD"
     if not _looks_like_full_object_id(oid) or len(oid) != len(head) or not oid.strip("0"):
@@ -472,16 +478,20 @@ def _compare_local(oid: str) -> tuple[bool | None, str]:
     oid = oid.lower()
     if oid == head:
         return True, ""
-    rc, kind = _run([*git, "cat-file", "-t", oid])
+    rc, kind = _run([*git, "cat-file", "-t", oid], offline=True)
     if rc:
         return None, "object is unavailable locally"
     if kind != "commit":
         return None, "target object is not a commit"
-    rc, _ = _run([*git, "merge-base", "--is-ancestor", oid, head])
+    rc, _ = _run([*git, "merge-base", "--is-ancestor", oid, head], offline=True)
     if rc == 0:
         return True, ""
-    if rc == 1 and _run([*git, "rev-parse", "--is-shallow-repository"]) == (0, "false"):
-        return False, ""
+    if rc == 1:
+        if _run([*git, "rev-parse", "--is-shallow-repository"], offline=True) == (0, "false"):
+            return False, ""
+        reverse, _ = _run([*git, "merge-base", "--is-ancestor", head, oid], offline=True)
+        if reverse == 0:
+            return False, ""
     return None, "local history could not settle ancestry"
 
 
@@ -610,7 +620,6 @@ def main() -> int:
         source = "HEAD"
         destination = f"refs/remotes/{fetch_remote}/HEAD"
 
-
     advertised_oid, advertise_err = args.observed_oid, None
     if advertised_oid is None:
         advertised_oid, advertise_err = _read_only_advertised_target(
@@ -729,7 +738,9 @@ def main() -> int:
         return _ok("head is current", target)
 
     if _run(["git", "rev-parse", "--is-shallow-repository"]) != (0, "false"):
-        return _skipped("local history could not settle ancestry", target)
+        reverse, _ = _run(["git", "merge-base", "--is-ancestor", "HEAD", full_ref], offline=True)
+        if reverse != 0:
+            return _skipped("local history could not settle ancestry", target)
 
     # Guard against histories with no common ancestor (orphan branch, shallow
     # clone, or repointed remote) before recommending any rebase strategy.
