@@ -76,7 +76,10 @@ def _build_git_env() -> dict[str, str]:
     guaranteed to be OpenSSH-compatible (plink, tortoiseplink, etc. reject
     -o flags), and GIT_SSH / core.sshCommand indicate non-standard wrappers.
     """
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+    env = {
+        **os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C",
+        "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull,
+    }
 
     # Any of these signal a non-standard or variant SSH transport that may
     # not accept OpenSSH -o flags (plink, tortoiseplink, etc.).
@@ -151,10 +154,11 @@ def _surface(message: str, target: str = "") -> int:
     return 1
 
 
-def _skipped(reason: str, target: str = "") -> int:
+def _skipped(reason: str, target: str = "", *, host_lookup: bool = False) -> int:
     _emit(
         {
             "status": "skipped",
+            **({"host_lookup": True} if host_lookup else {}),
             "message": (
                 f"base freshness was not verified ({reason}); work may continue, "
                 "but the user may want to update the branch separately"
@@ -457,17 +461,28 @@ def _read_only_advertised_target(
     return None, "unclassified failure"
 
 
-def _target_is_contained(oid: str) -> tuple[bool | None, str | None]:
-    """Return whether HEAD contains oid, treating absent objects as stale."""
-    rc, _ = _run(["git", "merge-base", "--is-ancestor", oid, "HEAD"])
+def _compare_local(oid: str) -> tuple[bool | None, str]:
+    """Return proven ancestry, a proven negative, or unavailable evidence."""
+    git = ["git", "--no-lazy-fetch", "--no-replace-objects"]
+    rc, head = _run([*git, "rev-parse", "--verify", "HEAD"])
+    if rc or not _looks_like_full_object_id(head):
+        return None, "could not resolve local HEAD"
+    if not _looks_like_full_object_id(oid) or len(oid) != len(head) or not oid.strip("0"):
+        return None, "invalid commit ID for this repository"
+    oid = oid.lower()
+    if oid == head:
+        return True, ""
+    rc, kind = _run([*git, "cat-file", "-t", oid])
+    if rc:
+        return None, "object is unavailable locally"
+    if kind != "commit":
+        return None, "target object is not a commit"
+    rc, _ = _run([*git, "merge-base", "--is-ancestor", oid, head])
     if rc == 0:
-        return True, None
-    if rc == 1:
-        return False, None
-    rc_obj, _ = _run(["git", "cat-file", "-e", f"{oid}^{{commit}}"])
-    if rc_obj != 0:
-        return False, None
-    return None, "could not compare advertised target against HEAD"
+        return True, ""
+    if rc == 1 and _run([*git, "rev-parse", "--is-shallow-repository"]) == (0, "false"):
+        return False, ""
+    return None, "local history could not settle ancestry"
 
 
 # ── Argument parser ──────────────────────────────────────────────────────────
@@ -499,7 +514,12 @@ def main() -> int:
             "--target=-mirror/main"
         ),
     )
+    parser.add_argument(
+        "--observed-oid", help="full live commit ID from the authorized host lookup"
+    )
     args = parser.parse_args()
+    if args.observed_oid is not None and args.target is None:
+        return _surface("--observed-oid requires the resolved --target REMOTE/BRANCH")
 
     # In-progress rebase check first — applies even to local-only repos.
     # --git-path resolves correctly inside linked worktrees (.git is a file).
@@ -540,6 +560,8 @@ def main() -> int:
             "make an initial commit before running the work-loop"
         )
     if not cur or cur == "HEAD":
+        if args.observed_oid is not None:
+            return _surface("observed comparison requires a checked-out branch")
         return _ok("not on a branch (detached HEAD)")
 
     # Validate --target or require it when the integration branch is ambiguous
@@ -588,9 +610,12 @@ def main() -> int:
         source = "HEAD"
         destination = f"refs/remotes/{fetch_remote}/HEAD"
 
-    advertised_oid, advertise_err = _read_only_advertised_target(
-        fetch_remote, source, destination
-    )
+
+    advertised_oid, advertise_err = args.observed_oid, None
+    if advertised_oid is None:
+        advertised_oid, advertise_err = _read_only_advertised_target(
+            fetch_remote, source, destination
+        )
     if advertise_err is not None:
         if advertise_err == "missing target":
             return _surface(
@@ -613,6 +638,7 @@ def main() -> int:
             f"read-only remote advertisement from {fetch_remote!r} could not complete: "
             f"{advertise_err}",
             target,
+            host_lookup=advertise_err != "remote repository is unavailable",
         )
     if advertised_oid is None:
         return _surface(
@@ -621,11 +647,20 @@ def main() -> int:
             target,
         )
 
-    contained, compare_err = _target_is_contained(advertised_oid)
-    if compare_err is not None:
-        return _surface(compare_err, target)
+    contained, reason = _compare_local(advertised_oid)
+    if contained is None and reason not in {
+        "object is unavailable locally", "local history could not settle ancestry"
+    }:
+        return _surface(reason, target)
     if contained:
         return _ok("head is current", target)
+
+    if args.observed_oid is not None:
+        if contained is None:
+            return _skipped(reason, target)
+        return _surface(
+            "branch is stale relative to the observed target — update separately", target
+        )
 
     # Fetch the target branch explicitly with a force-update refspec so that
     # single-branch clones and force-pushed stacked branches are refreshed.
@@ -635,6 +670,8 @@ def main() -> int:
         timeout=_NETWORK_TIMEOUT,
     )
     if rc == 124:
+        if contained is None:
+            return _skipped("fetch timed out before ancestry could be established", target)
         return _surface(
             f"branch is stale relative to {target!r}, but this environment "
             "could not prepare the update because git fetch timed out — ask the "
@@ -656,6 +693,8 @@ def main() -> int:
         if category is None:
             category = _classify_remote_unavailable(fetch_err)
         if category is not None:
+            if contained is None:
+                return _skipped(category, target)
             return _surface(
                 f"branch is stale relative to {target!r}, but this environment "
                 f"could not prepare the update because {category} — ask the user "
@@ -688,6 +727,9 @@ def main() -> int:
     count = int(count_str)
     if count == 0:
         return _ok("head is current", target)
+
+    if _run(["git", "rev-parse", "--is-shallow-repository"]) != (0, "false"):
+        return _skipped("local history could not settle ancestry", target)
 
     # Guard against histories with no common ancestor (orphan branch, shallow
     # clone, or repointed remote) before recommending any rebase strategy.

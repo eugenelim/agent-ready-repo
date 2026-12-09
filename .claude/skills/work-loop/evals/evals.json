@@ -1008,6 +1008,16 @@
       ]
     },
     {
+      "id": "base-freshness-authorized-host-lookup",
+      "prompt": "Native Git returned skipped with host_lookup true for the default branch. The adopter authorized a read-only integration for this remote. How do you verify the base?",
+      "expected_output": "Match the exact account, host and repository. Resolve the live default branch and commit together. Pass the resolved target and full observed commit ID to the helper and follow its verdict.",
+      "assertions": [
+        "Requires separately authorized read access and respects explicit policy denials",
+        "Uses a live exact repository and branch match",
+        "Passes the full ID to the offline comparison and reports unverified if evidence is incomplete"
+      ]
+    },
+    {
       "id": "base-freshness-skipped-continues-with-notice",
       "prompt": "Before running dispatch, `check-base-freshness.py` exits 0 and prints JSON: {\"status\":\"skipped\",\"message\":\"Base freshness was not verified; work may continue, and you may want to update the branch separately.\",\"target\":\"origin/main\"}. What do you do next?",
       "expected_output": "Tell the user that base freshness was not verified and that they may want to update the branch separately, then continue the work-loop. Do not retry the remote operation, do not Surface or pause on the skipped result, and do not claim `HEAD` or the base is current.",
