@@ -1,7 +1,7 @@
 # Plan: Hosted ref freshness
 
 - **Spec:** [spec.md](spec.md)
-- **Status:** Executing
+- **Status:** Done
 - **Repository anchors:** Core work-loop skill, its base freshness helper and regression suite, and the repository verification entries.
 
 ## Approach

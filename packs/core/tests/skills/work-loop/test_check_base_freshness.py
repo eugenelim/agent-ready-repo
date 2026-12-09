@@ -201,6 +201,7 @@ def test_unavailable_remote_head_skips(tmp: Path) -> None:
     data = json.loads(out)
 
     assert rc == 0
+    assert "host_lookup" not in data
     assert_skipped_notice(
         data,
         err,
@@ -727,6 +728,7 @@ def test_fetch_timeout_skips(tmp: Path, monkeypatch: pytest.MonkeyPatch, capsys:
 
     assert rc == 0
     assert data.get("target") == "origin/main"
+    assert data["host_lookup"] is True
     assert_skipped_notice(data, captured.err)
 
 
@@ -1684,3 +1686,30 @@ def test_observed_shallow_negative_is_unknown(tmp_path: Path) -> None:
     git(clone, "checkout", "-b", "older", "HEAD^")
     rc, output, _ = run_freshness(clone, "--target=origin/main", f"--observed-oid={tip}")
     assert rc == 1 and "stale" in json.loads(output)["message"]
+
+
+def test_observed_promised_commit_stays_offline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reachable promisor must receive no request and the checkout must stay unchanged."""
+    origin = tmp_path / "origin"
+    clone = tmp_path / "clone"
+    git(tmp_path, "init", "-b", "main", str(origin))
+    git(origin, "commit", "--allow-empty", "-m", "base")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    git(tmp_path, "clone", "--filter=blob:none", origin.as_uri(), str(clone))
+    git(origin, "commit", "--allow-empty", "-m", "new tip")
+    tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=origin, text=True).strip()
+
+    def metadata() -> dict[Path, bytes]:
+        return {p: p.read_bytes() for p in (clone / ".git").rglob("*") if p.is_file()}
+
+    before = metadata()
+    trace = tmp_path / "trace.jsonl"
+    monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
+    rc, output, _ = run_freshness(clone, "--target=origin/main", f"--observed-oid={tip}")
+    assert rc == 0 and json.loads(output)["status"] == "skipped"
+    assert metadata() == before
+    assert "upload-pack" not in trace.read_text()
+    git(clone, "cat-file", "-e", tip)
+    assert "upload-pack" in trace.read_text()

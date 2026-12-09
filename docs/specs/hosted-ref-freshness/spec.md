@@ -1,6 +1,6 @@
 # Spec: Hosted ref freshness
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Owner:** Core pack maintainers
 - **Plan:** [plan.md](plan.md)
 - **Constrained by:** RFC-0095
@@ -44,8 +44,8 @@ Exercise native and observed targets with real Git history. Test incomplete hist
 
 ## Acceptance Criteria
 
-- [ ] AC1: A configured remote supplies its exact live target through native Git. Existing selection and ambiguity checks apply across hosts.
-- [ ] AC2: After eligible transport or authentication unavailability, the skill permits one separately authorized read for the same repository, account context and target. Explicit policy denial, ambiguous identity, missing target, invalid response or unavailable authorization cannot produce a fallback success.
-- [ ] AC3: Only a full object ID of the repository's hash format from a live, exactly matched response reaches the local comparison. The observed-target route performs no network actions or repository writes.
-- [ ] AC4: Equality or proven ancestry yields current. A proven negative with sufficient history yields stale and stops work. Missing objects or inconclusive shallow history yield unverified when acquisition is unavailable. Positive ancestry remains usable in a shallow checkout.
-- [ ] AC5: The released core pack includes the updated skill, version increment and changelog entry, with generic examples suitable for any Git host.
+- [x] AC1: A configured remote supplies its exact live target through native Git. Existing selection and ambiguity checks apply across hosts.
+- [x] AC2: After eligible transport or authentication unavailability, the skill permits one separately authorized read for the same repository, account context and target. Explicit policy denial, ambiguous identity, missing target, invalid response or unavailable authorization cannot produce a fallback success.
+- [x] AC3: Only a full object ID of the repository's hash format from a live, exactly matched response reaches the local comparison. The observed-target route performs no network actions or repository writes.
+- [x] AC4: Equality or proven ancestry yields current. A proven negative with sufficient history yields stale and stops work. Missing objects or inconclusive shallow history yield unverified when acquisition is unavailable. Positive ancestry remains usable in a shallow checkout.
+- [x] AC5: The released core pack includes the updated skill, version increment and changelog entry, with generic examples suitable for any Git host.
