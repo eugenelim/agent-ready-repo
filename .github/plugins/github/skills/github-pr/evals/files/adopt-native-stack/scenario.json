@@ -1,0 +1,18 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "headRefOid": "cccccccccccccccccccccccccccccccccccccccc",
+        "baseRefName": "feature/api",
+        "stack": {
+          "number": 7,
+          "baseRefName": "main"
+        }
+      }
+    }
+  },
+  "merge_scope": [
+    42,
+    43
+  ]
+}

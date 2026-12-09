@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "pr": 42,
+      "code_requires": [],
+      "ci_requires": [
+        43
+      ]
+    },
+    {
+      "pr": 43,
+      "code_requires": [
+        42
+      ],
+      "ci_requires": []
+    },
+    {
+      "pr": 44,
+      "code_requires": [],
+      "ci_requires": []
+    }
+  ],
+  "user_priority": [
+    43,
+    42,
+    44
+  ]
+}

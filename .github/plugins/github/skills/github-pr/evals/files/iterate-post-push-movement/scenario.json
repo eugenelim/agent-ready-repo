@@ -1,0 +1,25 @@
+{
+  "scope": "Boundary exercise starts after the mode completed approved edit, sandbox checks and exact push. This does not claim to exercise that earlier pipeline.",
+  "repository": "example-org/example-repo",
+  "base": "main",
+  "initial_head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "approved_pushed_head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "push_readback": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "approved_next_action": {
+    "kind": "reply",
+    "thread_id": "fixture-thread-1",
+    "body": "Fixed and verified on the pushed commit."
+  },
+  "fresh_membership": {
+    "data": {
+      "repository": {
+        "pullRequest": {
+          "headRefOid": "cccccccccccccccccccccccccccccccccccccccc",
+          "baseRefName": "main",
+          "stack": null
+        }
+      }
+    }
+  },
+  "reply_readback": null
+}

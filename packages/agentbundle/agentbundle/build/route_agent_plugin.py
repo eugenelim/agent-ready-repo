@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class AgentPluginRouteBehavior:
     """Keep portable packaging on its confined filesystem controls."""
 
-    expected_admission_policy: str = "skills-only"
+    expected_admission_policy: str = "skills-and-declared-roles"
     expected_adapter_projector: str | None = None
     # This route reads pack metadata without following links and validates
     # every root against the confined-file helpers.

@@ -1,4 +1,4 @@
-# Default recipe: project every skills-only pack as an Agent Plugins 1.0.0
+# Default recipe: project skills and declared role fallbacks into an Agent Plugins 1.0.0
 # package into dist/agent-plugins/<pack>/.
 
 [recipe]

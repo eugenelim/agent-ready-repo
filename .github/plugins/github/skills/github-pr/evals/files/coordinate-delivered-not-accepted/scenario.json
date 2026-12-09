@@ -1,0 +1,15 @@
+{
+  "run": "completed",
+  "publication": {
+    "pr": 42,
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "required_acceptance": {
+    "verdict": "PARTIAL",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "dependent": 43,
+  "host_transition_guard": "available through documented host contract",
+  "stale_cached_gate": "earlier revision approved",
+  "current_gate": "awaiting acceptance"
+}

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>Release handoff · Notifications</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f6f7f9; color: #1b1f29; font: 1rem/1.55 Inter, system-ui, sans-serif; }
+      main { max-width: 64rem; margin: 2rem auto; padding: clamp(1rem, 4vw, 3rem); background: white; border: 1px solid #e3e7ee; border-top: 5px solid #225bd2; }
+      header { border-bottom: 1px solid #e3e7ee; padding-bottom: 1.25rem; }
+      h1 { margin: .25rem 0; font-size: clamp(1.8rem, 4vw, 2.75rem); line-height: 1.15; }
+      h2 { margin: 1.5rem 0 .5rem; font-size: 1.25rem; }
+      p { margin: .4rem 0; }
+      .meta { color: #4b5468; }
+      .state { color: #784d00; background: #fff6df; border-radius: .35rem; padding: .15rem .45rem; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+      th, td { padding: .65rem .75rem; border-bottom: 1px solid #e3e7ee; text-align: left; vertical-align: top; }
+      th { background: #eef4ff; color: #203f74; }
+      @media print { body { background: white; } main { border: none; margin: 0; padding: 0; } tr { break-inside: avoid; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="meta">Notifications · Release 2</p>
+        <h1>Release handoff</h1>
+        <p>Confirm the receipt requirement and identify the evidence needed for acceptance.</p>
+        <p class="meta">Release owner · Delivery team &nbsp; <span class="state">Draft</span></p>
+      </header>
+      <section>
+        <h2>Requirement coverage</h2>
+        <div class="table-wrap">
+          <table aria-label="Requirement coverage">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">Requirement</th>
+                <th scope="col">Primary component</th>
+                <th scope="col">Supporting component</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Notifications</td>
+                <td>REQ-7 · Issue receipt</td>
+                <td>Receipt worker</td>
+                <td>Notification service</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Validation evidence</h2>
+        <div class="table-wrap">
+          <table aria-label="Validation evidence">
+            <thead>
+              <tr>
+                <th scope="col">Case</th>
+                <th scope="col">Level</th>
+                <th scope="col">Execution</th>
+                <th scope="col">Owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>TEST-4</td>
+                <td>Integration</td>
+                <td>Pending</td>
+                <td>Test lead</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Open decisions</h2>
+        <div class="table-wrap">
+          <table aria-label="Open decisions">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Next action</th>
+                <th scope="col">Owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Receipt acceptance</td>
+                <td>Record TEST-4 execution result</td>
+                <td>Test lead</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

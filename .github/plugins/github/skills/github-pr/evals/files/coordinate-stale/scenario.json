@@ -1,0 +1,14 @@
+{
+  "pr": 43,
+  "owner_report": {
+    "head": "cccccccccccccccccccccccccccccccccccccccc",
+    "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "checks": "green"
+  },
+  "github_current": {
+    "head": "dddddddddddddddddddddddddddddddddddddddd",
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "checks": "pending"
+  },
+  "prerequisite": "parent just merged"
+}

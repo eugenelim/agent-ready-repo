@@ -1,0 +1,21 @@
+{
+  "edges": [
+    [
+      42,
+      43
+    ],
+    [
+      43,
+      42
+    ]
+  ],
+  "source_evidence": "Both changes require each other in one version; no independent split established",
+  "consolidation_authority": false,
+  "independent_pr": 44,
+  "independent_state": "ready",
+  "decision_owner": "acknowledged-coordinator",
+  "owners": {
+    "42": "acknowledged-feature-owner",
+    "43": "acknowledged-ci-owner"
+  }
+}

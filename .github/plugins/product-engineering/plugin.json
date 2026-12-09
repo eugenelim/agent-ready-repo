@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "product-engineering",
+  "version": "2.1.3",
+  "description": "The messy part, before there is anything to build. Name the outcome, find the assumption that would sink it, and test that one first. What survives gets cut into specs a delivery loop can pick up.",
+  "license": "Apache-2.0 OR MIT",
+  "author": {
+    "name": "eugenelim"
+  },
+  "homepage": "https://github.com/eugenelim/agent-ready-repo",
+  "repository": "https://github.com/eugenelim/agent-ready-repo",
+  "keywords": [
+    "intent",
+    "specs",
+    "prototyping",
+    "decomposition"
+  ]
+}

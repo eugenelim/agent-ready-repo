@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "atlassian",
+  "version": "0.11.4",
+  "description": "Run Jira and Confluence from a conversation, including reviewed Jira or Jira Align refresh with capability-scoped write-back. Requires credential-brokers ^0.3 from agent-ready-repo via agentbundle before use.",
+  "license": "Apache-2.0 OR MIT",
+  "author": {
+    "name": "eugenelim"
+  },
+  "homepage": "https://github.com/eugenelim/agent-ready-repo",
+  "repository": "https://github.com/eugenelim/agent-ready-repo",
+  "keywords": [
+    "jira",
+    "confluence",
+    "flow-metrics",
+    "jira-align"
+  ]
+}

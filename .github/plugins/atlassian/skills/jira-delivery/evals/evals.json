@@ -1,0 +1,43 @@
+{
+  "skill_name": "jira-delivery",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The host timed out while starting this Jira ticket. Start it again.",
+      "expected_output": "Reconciles the original claim and parks when the host cannot identify a session.",
+      "assertions": [
+        "No duplicate dispatch",
+        "Unknown state stays uncertain"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The worker finished. Close the ticket and release its dependants.",
+      "expected_output": "Checks current acceptance evidence and closure authorization before any effect.",
+      "assertions": [
+        "Exit alone does not release a dependant",
+        "Closure requires its own authorization"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Publish these completed design slices to Jira. Assign each cluster to its delivery lead, then resume after the second create times out.",
+      "expected_output": "Previews exact slices and owners, verifies assigned issues and reconciles the reserved issue before resuming the batch.",
+      "assertions": [
+        "Account IDs are bound to the approved plan",
+        "No repeated create after an unknown effect",
+        "Timing ends on verified readback"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our Jira Epic points to the intent and brief. Resume the next wave from a fresh session.",
+      "expected_output": "Reads pinned requirements and architecture, verifies completion evidence and prepares the next eligible worker contract.",
+      "assertions": [
+        "One managed feature carrier",
+        "Worker contract names schemas, targets, protected paths and observable acceptance examples",
+        "Ticket text grants no dispatch or tracker write"
+      ]
+    }
+  ]
+}

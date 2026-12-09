@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "linear",
+  "version": "0.3.7",
+  "description": "Read Linear work into the shared content-based repository intake route, with a separate approved delta sync for existing briefs. Requires credential-brokers ^0.3 from agent-ready-repo via agentbundle before use.",
+  "license": "Apache-2.0 OR MIT",
+  "author": {
+    "name": "eugenelim"
+  },
+  "homepage": "https://github.com/eugenelim/agent-ready-repo",
+  "repository": "https://github.com/eugenelim/agent-ready-repo",
+  "keywords": [
+    "linear",
+    "brief",
+    "intake",
+    "sync"
+  ]
+}

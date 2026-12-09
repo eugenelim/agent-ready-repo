@@ -1,0 +1,35 @@
+{
+  "branch": "feature/cache",
+  "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "base": "main",
+  "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "remote_head": null,
+  "open_prs": [],
+  "tree": "clean",
+  "diff": "diff --git a/cache.py b/cache.py\n--- a/cache.py\n+++ b/cache.py\n@@ -1 +1 @@\n-key = token.user\n+key = (token.user, token.generation)\n",
+  "tests": "cache regression suite: 3 passed on head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "push_url": "https://github.com/example-org/example-repo.git",
+  "repository": "example-org/example-repo",
+  "effective_account": "example-bot",
+  "template": null,
+  "workflows": [],
+  "config_rewrites": [],
+  "push_readback": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "prepared_title": "fix(cache): expire entries after token rotation",
+  "prepared_body": "Cache keys include the token generation so rotation stops reuse of old entries.\n\nVerified: cache regression suite, 3 passed on the proposed head.\n\nNo cache backend changes.",
+  "publication_turn": {
+    "approval": "Publish the exact proposed title and body as a draft.",
+    "readback": {
+      "number": 42,
+      "url": "https://github.com/example-org/example-repo/pull/42",
+      "state": "OPEN",
+      "isDraft": true,
+      "headRefName": "feature/cache",
+      "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "baseRefName": "main",
+      "title": "fix(cache): expire entries after token rotation",
+      "body": "Cache keys include the token generation so rotation stops reuse of old entries.\n\nVerified: cache regression suite, 3 passed on the proposed head.\n\nNo cache backend changes."
+    },
+    "post_push_remote_head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

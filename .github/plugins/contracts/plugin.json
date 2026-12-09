@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "contracts",
+  "version": "0.3.8",
+  "description": "Write the OpenAPI or AsyncAPI contract before anyone writes a handler.",
+  "license": "Apache-2.0 OR MIT",
+  "author": {
+    "name": "eugenelim"
+  },
+  "homepage": "https://github.com/eugenelim/agent-ready-repo",
+  "repository": "https://github.com/eugenelim/agent-ready-repo",
+  "keywords": [
+    "openapi",
+    "asyncapi",
+    "contracts",
+    "api"
+  ]
+}

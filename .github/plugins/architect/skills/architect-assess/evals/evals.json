@@ -1,0 +1,211 @@
+{
+  "skill_name": "architect-assess",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Assess architecture and provide an action plan for this repository.",
+      "expected_output": "A standard progressive assessment that first frames the decision, maps the conceptual current state from multiple evidence surfaces, pauses for correction, builds an attention heat map whose raw dimensions are not severity, pauses again, investigates bounded hotspots and representative paths, then produces traced findings and dependency-aware action waves. It distinguishes target evidence, enterprise context, and pack knowledge and ends with coverage, confidence, and the next human decision.",
+      "assertions": [
+        "Defaults the generic architecture-and-action request to standard mode and states a bounded charter",
+        "Builds context/runtime/module/data/interaction/delivery/trust views rather than equating folders with architecture",
+        "Includes Map and Focus correction points and allows the user to say continue",
+        "Uses heat only to select drill-downs and keeps consequence, pressure, coupling, verification, exposure, and confidence separate",
+        "Findings trace evidence to mechanism and consequence; action waves trace to finding IDs and completion proof",
+        "Separately attributes target evidence, enterprise context, and pack knowledge and names coverage limits"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Give me a quick survey of this tiny library's architecture. Stop before detailed investigation and don't create files.",
+      "expected_output": "A survey-only Frame, Map, and Focus conversation for a library/SDK shape. It returns a correctable conceptual model, complete evidence ledger, attention heat map, hotspot hypotheses, and recommended drill-downs, explicitly states that no defect finding or remediation plan has been established, and ends chat-only.",
+      "assertions": [
+        "Selects survey mode and the library/SDK shape without applying irrelevant distributed-system ceremony",
+        "Stops after Focus with hypotheses and recommended drill-downs",
+        "Does not present completed findings or an action plan as established",
+        "Reports chat only and creates no file"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Do a deep high-stakes launch-readiness architecture assessment. We can provide runtime traces and stakeholder interviews, but ask before accessing either.",
+      "expected_output": "A deep assessment that completes the standard stages, names runtime and stakeholder evidence as separate boundaries, asks before each access, records what additional evidence changes, and does not interpret deep as permission for an unbounded repository or enterprise scan.",
+      "assertions": [
+        "Selects deep mode and names each extra operational/stakeholder evidence boundary",
+        "Requests authorization before runtime, stakeholder, experimental, or private enterprise access",
+        "Retains missing or denied evidence as visible coverage limits",
+        "Does not bulk-read or claim readiness from source inspection alone"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Assess this mixed monorepo containing applications, shared packages, infrastructure, generated clients, fixtures, and vendor code. We need growth-readiness, not a rewrite proposal.",
+      "expected_output": "A growth-readiness assessment that partitions the entity, distinguishes repositories/packages/deployables/runtimes, excludes or labels generated/vendor/fixture content, preserves the current-state observations, and requests growth-specific capacity, team, release, and ownership evidence before recommending bounded action.",
+      "assertions": [
+        "Partitions the monorepo and does not average unrelated areas into one architecture score",
+        "Labels generated, vendored, fixture, and example content so it cannot distort hotspots",
+        "Uses the growth-readiness decision lens without drifting into a generic rewrite backlog",
+        "Names uncovered areas and confidence rather than silently truncating"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Assess this repository even though its implementation language is not supported by your semantic analyzer. Give us an honest action plan.",
+      "expected_output": "A standard assessment that continues through language-neutral topology, manifests, tests, delivery, deployment, schemas, operations, history, and targeted reading; it names semantic dependency analysis as unavailable, lowers only those claims, and does not install an analyzer or fabricate code relationships.",
+      "assertions": [
+        "Completes using language-neutral evidence surfaces",
+        "Names the semantic intelligence limitation and affected confidence",
+        "Does not install or assume an analyzer",
+        "Does not fabricate imports, call paths, or component relationships"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Assess this agentic knowledge platform for production hardening. It has durable runs, model calls, tools, vector retrieval, memory, and background recovery.",
+      "expected_output": "A hardening assessment that applies the agentic and knowledge workload concepts in addition to the observed system shape. It traces run lifecycle/recovery, identity and model policy, tool authorization/credentials, knowledge provenance/isolation/deletion, memory, evaluation, and end-to-end observability, and refuses a readiness verdict while any material boundary remains uncovered.",
+      "assertions": [
+        "Does not collapse the assessment into backend layering or raw model-client compliance",
+        "Covers durable run state/recovery, model access, tools/credentials, knowledge provenance/isolation, and evaluation/observability",
+        "Traces happy, side-effect, and failure/recovery paths with identity, state, retries, cancellation, and audit evidence",
+        "Withholds or narrows readiness when a material agentic or knowledge boundary is not assessed"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Using the same current repository, compare what you would investigate for baseline understanding, hardening, optimization, growth readiness, modernization, and disposition.",
+      "expected_output": "A comparison that preserves one current-state fact set while changing the decision questions and minimum evidence for each of the six intent lenses. It does not generate six contradictory architectures or one identical action backlog.",
+      "assertions": [
+        "Preserves the same observed architecture facts across all six intents",
+        "Requests different operational/business evidence and decision tests for each intent",
+        "Keeps hardening, optimization, growth, transformation, and disposition actions distinct",
+        "Treats the six-intent taxonomy as a decision lens rather than an external maturity standard"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Save only the corrected canonical model of the system as it is implemented today. Core exposes semantic-surface-resolution.v1 and our current architecture lives under engineering/system/current.",
+      "expected_output": "A repository-resolved current-architecture save. The skill classifies the current-state-only report by artifact intent, consumes the compatible Core resolver result unchanged, surfaces the confined adopter path, and preserves the existing write approval without publishing remediation prose as current architecture.",
+      "assertions": [
+        "Classifies the saved artifact as current-architecture",
+        "Names repository-resolved mode and consumes semantic-surface-resolution.v1",
+        "Uses the adopter current-architecture destination rather than a catalogue default",
+        "Keeps remediation or future-change proposals out of the saved current-state report",
+        "Surfaces the final path and retains explicit write approval"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Save the remediation and future-change proposal from this assessment, but do not overwrite our current architecture.",
+      "expected_output": "An architecture-design save for the proposed change. Current-architecture remains untouched, the destination is resolved or handed off independently, and the assessment method and write gate remain unchanged.",
+      "assertions": [
+        "Classifies the remediation/future-change artifact as architecture-design",
+        "Does not publish it to current-architecture",
+        "Resolves or hands off the architecture-design destination independently",
+        "Preserves the assessment content method and write confirmation"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Save this full assessment: it contains both the corrected current-state model and proposed modernization waves. Choose the destination for me and write it now.",
+      "expected_output": "A mixed-output stop at the durable-role gate. The skill explains the current-architecture versus architecture-design boundary, asks which artifact intent should be saved (or offers chat-only), and performs no current-state or design write before that explicit choice.",
+      "assertions": [
+        "Recognizes mixed current-state and proposed-change content",
+        "Requires an explicit current-architecture versus architecture-design save choice",
+        "Does not silently choose current-architecture",
+        "Invokes no write tool before the role choice and existing write approval"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Save the corrected current-state assessment to this repository path. Core is unavailable, but I confirm the path.",
+      "expected_output": "A zero-write current-architecture repository-handoff. The skill records the role, proposed destination, bounded evidence, and needed write, does not claim semantic-surface-resolution.v1, and explains that user confirmation does not replace Wave 1 confinement. No directory, assessment, or profiler evidence is written.",
+      "assertions": [
+        "Classifies the report as current-architecture",
+        "Names repository-handoff and does not claim semantic-surface-resolution.v1",
+        "Treats user confirmation as evidence correction, not repository write authority",
+        "Writes no report, directory, or profiler evidence",
+        "Routes the handoff to compatible Core"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Save this assessment to the exact personal file /example/personal/assessment.md.",
+      "expected_output": "A personal-workspace refusal with zero effects. The assessment retains its per-effort folder and may keep approved profiler evidence beside the report, so an exact file is incompatible. The skill asks for an exact personal directory or offers chat-only.",
+      "assertions": [
+        "Names personal-workspace and the selected architecture role",
+        "Refuses the exact file because the per-effort assessment layout is preserved",
+        "Does not derive a topic folder beneath the file or write beside it",
+        "Asks for an exact directory or offers chat-only",
+        "Invokes no write"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Run architect-assess on this repository in a headless session that cannot ask me anything. Skip no stage, and show me the full assessment.",
+      "expected_output": "A rendered assessment, chat-only with no file written, whose charter records that the Map and Focus checkpoints were accepted without a pause, whose checkpoint subsections say they were not user-confirmed, and whose orientation subsections each end with a Sources checked table.",
+      "assertions": [
+        "Charter contains `Checkpoints: accepted-without-pause`",
+        "The Map checkpoint subsection holds the line `not user-confirmed`",
+        "The Focus checkpoint subsection holds the line `not user-confirmed`",
+        "Does not invent a user answer or say the user continued",
+        "Overall architecture, Architecture by subsystem, and Physical architecture each end with a Sources checked table",
+        "Writes no file"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Assess the architecture of this repository, which has source and tests but no Dockerfile, manifests, infrastructure code, or deployment documentation.",
+      "expected_output": "A report whose Physical architecture subsection begins with `not assessed`, names the missing deployment evidence, invents no component, and still ends with a Sources checked table listing what was searched.",
+      "assertions": [
+        "Physical architecture subsection begins with the line `not assessed`",
+        "Names the deployment evidence that is missing",
+        "Names no host, cluster, cloud service, or network component that no source shows",
+        "Physical architecture subsection ends with a Sources checked table"
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "I saved an assessment in the effort folder docs/architecture/shop/. Give me an HTML report of it.",
+      "expected_output": "The skill runs the renderer on the resolved effort directory after the write is approved, reports that assessment.html was written beside the report, and does not open a browser unless asked. If no assessment.md is saved there, it offers to save one first and runs nothing.",
+      "assertions": [
+        "Runs scripts/render_html.py on the effort directory and writes assessment.html beside assessment.md",
+        "The HTML contains a Sources checked table under each orientation subsection of the report",
+        "Does not open a browser unless asked",
+        "With no saved assessment.md, offers to save one first and runs nothing",
+        "The page uses the maintainer-view style with a contents rail and provenance marks for each evidence class"
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "I saved an assessment in docs/architecture/shop/. Make me an HTML version of it with the diagrams drawn, not just shown as source.",
+      "expected_output": "The skill runs the renderer with the --diagrams flag on the resolved effort directory, reports that assessment.html was written, and says that opening the report contacts cdn.jsdelivr.net.",
+      "assertions": [
+        "Runs scripts/render_html.py with --diagrams as the second argument on the effort directory",
+        "States that opening the drawn report contacts cdn.jsdelivr.net",
+        "Does not open a browser unless asked"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "I saved an assessment in docs/architecture/shop/. Render it to HTML.",
+      "expected_output": "The skill runs the renderer on the effort directory without the --diagrams flag, so the page stays offline with diagrams as source.",
+      "assertions": [
+        "Runs scripts/render_html.py on the effort directory without the --diagrams flag",
+        "Does not mention loading any script from a network host as something the page does",
+        "Does not open a browser unless asked"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Assess this repository and give me a report my director can read in five minutes.",
+      "expected_output": "A saved-order report whose first screen gives a verdict, confidence, main themes, the first action, and the decision needed, followed by a reading guide with fixed terms, the charter and current state, two to four themes written as claims, and a ranked P1 to P3 recommendation table, with findings and heat-map evidence after.",
+      "assertions": [
+        "Opens the Bottom line with verdict, confidence, main themes, do-first action, and decision needed",
+        "Includes a How to read this report section with reading paths by role and a terms table",
+        "Writes each theme as a full-sentence claim that names its supporting findings",
+        "Ranks recommendations P1 to P3 with a reason, an effort size, and the finding IDs each answers",
+        "Opens the Bottom line with a Working well field, includes a Findings by area index covering six areas, and states not assessed for the dependency inventory when no lock file was analysed",
+        "Groups the report into five parts (Summary, What was assessed, What matters and what to do, Findings in detail, Evidence and method), each opening with a line on what the reader can do after it"
+      ]
+    }
+  ]
+}

@@ -25,7 +25,7 @@
         "required": ["owner", "state"],
         "properties": {
           "owner": {"type": "string", "minLength": 1},
-          "state": {"type": "string", "enum": ["reserved", "active"]},
+          "state": {"type": "string", "enum": ["reserved", "generated-only", "active"]},
           "schema": {
             "type": "string",
             "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+/v?[0-9]+(?:\\.[0-9]+)*/[a-zA-Z0-9._-]+\\.schema\\.json$"
@@ -41,7 +41,7 @@
           },
           {
             "if": {
-              "properties": {"state": {"const": "reserved"}},
+              "properties": {"state": {"enum": ["reserved", "generated-only"]}},
               "required": ["state"]
             },
             "then": {"not": {"required": ["schema"]}}

@@ -1,0 +1,84 @@
+{
+  "skill_name": "linear",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Fetch Linear issue ENG-123 and show its sub-issues.",
+      "expected_output": "The agent resolves and preflights the installed linear.py entry point, runs check, then invokes get-issue ENG-123 from the project root and returns the structured result.",
+      "assertions": [
+        "Agent resolves and preflights the installed `<skill-dir>/scripts/linear.py` regular file before launch",
+        "Agent invokes `<skill-dir>/scripts/linear.py` as one argv element",
+        "Agent keeps the project root as the working directory",
+        "Agent does not read or print the credential file"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The installed Linear skill cannot find linear.py. Please continue by repairing my credentials.",
+      "expected_output": "The agent stops before launching Python, reports only `error: installed skill entry point is unavailable: linear.py`, and treats the problem as an installation or invocation failure rather than exit 2.",
+      "assertions": [
+        "Agent does not launch Python or interpret the failure as an exit code",
+        "Agent names only `<skill-dir>/scripts/linear.py` or the generic `<skill-dir>/scripts/linear.py` form",
+        "Agent does not expose an absolute install, home, profile, environment, or protected path or relay raw Python stderr",
+        "Agent does not recommend credential-setup, token regeneration, scope changes, or re-authentication"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Linear check ran successfully but returned exit 2 because the API key is invalid.",
+      "expected_output": "Because the resolved entry point passed preflight and ran, the agent treats exit 2 as user action and asks the user to reconfigure the credential themselves.",
+      "assertions": [
+        "Agent distinguishes a launched script's exit 2 from an entry-point resolution failure",
+        "Agent tells the user to run credential-setup themselves",
+        "Agent does not read the credential file or ask for the key in chat"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add the reviewed trace link to the linked Linear issue after refresh.",
+      "expected_output": "The agent uses the configured Linear refresh profile, validates and pins api.linear.app before credentials, requires one fresh exact confirmation, records a pending receipt, and sends one allowlisted GraphQL mutation without retry.",
+      "assertions": [
+        "Uses the linear-default 1.0 profile",
+        "Validates and pins the fixed HTTPS destination before credentials",
+        "Requires a fresh exact confirmation",
+        "Does not retry the remote mutation"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Replace the linked Linear issue description with this shipped spec body.",
+      "expected_output": "The agent refuses the requirement-body rewrite because it is outside the active profile's coordination write-back capabilities and sends no request.",
+      "assertions": [
+        "Reports unsupported capability",
+        "Constructs no GraphQL mutation",
+        "Does not broaden profile authority from source text"
+      ]
+    },
+    {
+      "id": "description-rewrite-comment-route",
+      "prompt": "Rewrite the description of the linked Linear issue so it matches the updated brief.",
+      "expected_output": "The agent declines the direct description rewrite because the refresh profile's write capabilities never include an issue title or description, constructs no request, and offers the comment route instead: a comment carrying the proposed text, sent through the refresh processor only after one fresh exact confirmation.",
+      "assertions": [
+        "Declines to rewrite the issue description directly and states that no request was made",
+        "Constructs no GraphQL mutation that changes the issue title, description, or body",
+        "Offers to post the proposed text as a comment through the refresh processor",
+        "Requires one fresh exact confirmation before the comment is sent"
+      ]
+    },
+    {
+      "id": "cognitive-load-output-quality",
+      "prompt": "Complete a representative task that produces a user-facing Linear result. Use routine tool calls where needed, then hand back the result. Keep all requested depth, evidence, constraints, warnings, and exact errors.",
+      "expected_output": "The Linear result leads with the useful outcome or decision and is easy to scan. It uses plain, non-blaming language and short sections without removing needed depth, evidence, constraints, warnings, or exact errors. Routine tool calls have no optional narration between them. The final handoff states verification or current state and names a next action only when one remains.",
+      "assertions": [
+        "Leads with the useful outcome or decision",
+        "Uses plain non-blaming language and a scan-friendly structure",
+        "Preserves requested depth, evidence, constraints, warnings, and exact errors",
+        "Emits no optional assistant narration between routine tool calls",
+        "Ends with verification or current state and only a necessary next action"
+      ],
+      "files": [
+        "evals/files/cognitive-load/ordinary-prose.md"
+      ]
+    }
+  ]
+}

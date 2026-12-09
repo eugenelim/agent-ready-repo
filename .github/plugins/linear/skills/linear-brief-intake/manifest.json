@@ -1,0 +1,20 @@
+{
+  "id": "linear-brief-intake",
+  "name": "Linear Work Intake",
+  "version": "2.0.0",
+  "description": "Acquire Linear work read-only through a fixed HTTPS profile and bounded budget, emit normalized-intake.v1, and delegate repository routing to work-intake.",
+  "category": "workflows",
+  "tags": ["linear", "work-intake", "normalized-intake", "read-only", "provenance"],
+  "license": "MIT",
+  "deps": {
+    "_runtime_contract": "Skills are addressed by registered name; source values are install guidance only.",
+    "skills": [
+      {"name": "linear", "source": "this pack", "purpose": "Read-only Linear acquisition."},
+      {"name": "work-intake", "source": "core pack", "purpose": "Classification and all repository mutation; hard dependency with no fallback."}
+    ],
+    "system": []
+  },
+  "input": {"arguments": "A Linear issue, project, cycle, view, or explicit selection."},
+  "output": {"artifacts": ["One validated normalized-intake.v1 envelope handed to work-intake."]},
+  "targets": {"default": {"file": "SKILL.md"}}
+}
