@@ -36,11 +36,15 @@ A valid ID alone does not establish its source. If the host, repository, target 
 
 **Depends on:** none
 
+**Verification:** Regression tests in `packs/core/tests/skills/work-loop/test_check_base_freshness.py`.
+
 **Tests:** Exercise AC1, AC3 and AC4 in the base freshness suite with full and shallow histories and malformed observations.
 
 ### T2: Route approved observations and ship the core pack
 
 **Depends on:** T1
+
+**Verification:** Scenario review of `packs/core/.apm/skills/work-loop/evals/evals.json` against the installed work-loop instructions.
 
 **Tests:** Exercise AC2 through explicit policy, target binding and unavailable-provider scenarios. Verify AC5 through the self-host build, lint and precheck.
 

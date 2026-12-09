@@ -1677,3 +1677,10 @@ def test_observed_shallow_negative_is_unknown(tmp_path: Path) -> None:
     base = subprocess.check_output(["git", "rev-parse", "origin/base"], cwd=clone, text=True).strip()
     _, output, _ = run_freshness(clone, "--target=origin/base", f"--observed-oid={base}")
     assert json.loads(output)["status"] == "skipped"
+    (clone / "new.txt").write_text("new")
+    git(clone, "add", "new.txt")
+    git(clone, "commit", "-m", "local tip")
+    tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=clone, text=True).strip()
+    git(clone, "checkout", "-b", "older", "HEAD^")
+    rc, output, _ = run_freshness(clone, "--target=origin/main", f"--observed-oid={tip}")
+    assert rc == 1 and "stale" in json.loads(output)["message"]
