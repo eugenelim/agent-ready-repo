@@ -5,7 +5,9 @@ description: "The upstream discovery supervisor — runs the discovery-loop skil
 
 ## Execution requirements
 
-Prefer the native agent. Otherwise dispatch this procedure to a generic child with only the task inputs, the required evidence and the tool restrictions below. Preserve the parent workflow’s context, independence and consent requirements. A separate child context is required. If unavailable, report the unmet requirement and keep the parent workflow gate open. Require the host to enforce the declared tools (Read, Edit, Write, Grep, Glob, Bash) or a narrower equivalent. If the host cannot enforce that boundary, report the unmet requirement and stop before running the procedure.
+In the user-facing Codex session, run this authoring procedure as the current user-facing controller. Use only the authority the user granted the current workflow. Keep the session's tool permissions, sandbox and approvals in force. Pause for an actual human verdict at each consent gate. Dispatch every required independent review to a separate, suitably restricted reviewer. Keep the review gate open until its findings return.
+
+On other hosts, or when Codex delegates this role, use a separate context that enforces the declared tools (Read, Edit, Write, Grep, Glob, Bash) or a narrower equivalent. Stop if those controls are unavailable.
 
 
 # Discovery lead

@@ -1256,6 +1256,15 @@ def test_default_build_emits_complete_agent_plugin_roster(
     assert "Inline execution is permitted only" in retrieval.read_text(encoding="utf-8")
 
     pack = route_root / "product-engineering"
+    discovery = (pack / "skills/discovery-loop/SKILL.md").read_text(encoding="utf-8")
+    assert "In Codex, run discovery-lead as the current user-facing controller" in discovery
+    lead = (pack / "skills/discovery-lead/SKILL.md").read_text(encoding="utf-8")
+    assert "Use only the authority the user granted the current workflow" in lead
+    assert "Pause for an actual human verdict at each consent gate" in lead
+    for name in ("discovery-reliability-reviewer", "discovery-threat-reviewer"):
+        reviewer_skill = (pack / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
+        assert "A separate child context is required" in reviewer_skill
+        assert "current user-facing controller" not in reviewer_skill
     for role in (pack / "skills/discovery-lead/SKILL.md",
                  pack / "com.github.copilot/agents/discovery-lead.agent.md"):
         targets = re.findall(r"\]\(([^)]+)\)", role.read_text(encoding="utf-8"))

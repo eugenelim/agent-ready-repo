@@ -19,6 +19,10 @@
 | 3. Verify installation | 2 | Document the Git URL, host commands and prerequisites in the installation guide. | Drive a fresh Codex profile, inspect the installed package, and record the evidence available for VS Code. |
 | 4. Close review | 1, 2, 3 | Reconcile the feature intent and spec with the verified implementation. | Run repository gates and independent review. Report outstanding host checks and findings. |
 
+## Codex discovery follow-up
+
+Drive the packaged foreground lead to the first human decision in a fresh Codex project. Exercise both G2 role procedures with separate synthetic review packets. Check unavailable controls, invalid results, timeout and forbidden writes before marking the host path verified. Rebuild both marketplace indexes and the pack after updating its version.
+
 ## Repository anchors
 
 | Task | Verification mode | Evidence |

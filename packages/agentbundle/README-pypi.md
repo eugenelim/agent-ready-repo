@@ -17,8 +17,8 @@ Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 ## What's new in 0.61.0
 
 Agentbundle can export pack subagents as portable skills and native Copilot
-agents. Each role declares when it can run inline and when it requires a
-separate agent. Workflows that require independent review keep that gate open
+agents. Product Engineering can run its discovery lead in the current Codex
+session and pause for human decisions. Workflows that require independent review keep that gate open
 if the host cannot enforce the reviewer's limits.
 
 The agent-ready-repo catalogue offers 15 user-scope packs through one Git

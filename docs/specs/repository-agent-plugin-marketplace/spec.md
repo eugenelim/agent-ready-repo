@@ -25,7 +25,7 @@ Codex supports repository marketplaces with relative plugin paths. VS Code suppo
 | Surface | Owner and contract |
 | --- | --- |
 | `.agents/plugins/marketplace.json` and `.github/plugin/marketplace.json` | The marketplace generator derives both indexes from the same public user-scope roster. Both resolve packages under `.github/plugins/<pack>/`. |
-| `pack.metadata.agent-plugin.role-fallbacks` | Pack authors declare `inline` or `child-required` per role. The exporter checks names, tools, collisions and declared roles before writing. |
+| `pack.metadata.agent-plugin.role-fallbacks` | Pack authors declare `inline`, `child-required` or `foreground-controller` per role. The exporter checks names, tools, collisions and declared roles before writing. |
 | `com.github.copilot/agents/` | The namespace registry assigns generated-only ownership to `copilot-profile`. The exporter accepts canonical role sources and rejects authored namespace overrides. |
 | `skills/<role>/SKILL.md` | The exporter adds the execution requirements and rewrites links relative to the installed role. The host must enforce context and tool restrictions. |
 
@@ -38,6 +38,10 @@ CI must reconstruct the tree and detect stale, extra and missing files. A separa
 The canonical role owns its instructions. Its declared policy controls whether the caller can use an inline skill. Prefer a registered native role, then a generic child that can enforce the role's tool and context constraints, then expressly permitted inline work.
 
 A skill name supplies neither isolation nor tool enforcement. Missing capabilities keep the role unavailable. A self-check can produce advice while an independent-review gate stays open.
+
+Product Engineering declares its discovery lead as a foreground controller. The canonical solo workflow already has one user-facing author who maintains the sidecar and asks the human to decide. In Codex the role skill runs in that existing session with its existing authority and consent gates.
+
+Both discovery reviewers retain their independent execution requirement. The lead can prepare their input and receive their findings. Only the human can ratify a consent gate.
 
 Keep external dependencies visible to users before installation. Atlassian, Figma and Linear declare credential-brokers ^0.3 and require separate broker setup for credentialed workflows.
 
@@ -52,5 +56,6 @@ Generate into a fresh directory so validation failures preserve the checked-in p
 - [x] AC3. Exercise the parent workflow in native, child-capable and inline-only situations. A permitted inline synthesis retains its requested output. A reviewer requiring independence or an enforced tool boundary can produce a qualifying verdict only in a context meeting those requirements.
 - [x] AC4. Disclose required external dependencies in discovery and provide actionable setup guidance. An absent broker leaves credentialed work blocked. The route neither obtains secrets nor runs a broker installer.
 - [x] AC5. Regenerate offline, compare full output across runs, and check install discovery against a fresh host profile where the client is available. Record the client version, selected pack, and whether the test used a local source or the published URL. Document untested clients explicitly.
+- [x] AC6. On Codex, drive Product Engineering to human intake using the foreground lead. At review, launch a fresh restricted session per role with bounded artifact evidence as data and no author history. Check the supported CLI and effective capabilities before sending evidence. Disable shell execution, writes, approvals, external tools, and delegation. A missing control, timeout, or invalid result leaves the gate open. Use the client's existing authentication without reading or copying its credentials.
 
 Native Codex-only packaging and the dedicated publisher remain governed by their [original brief](../../product/briefs/codex-plugin-route-delivery.md). This change uses the portable package already served by the distribution layer.

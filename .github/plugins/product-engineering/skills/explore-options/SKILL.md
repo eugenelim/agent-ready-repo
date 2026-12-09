@@ -122,4 +122,4 @@ The candidate set + the selection on the plan-tree node (the discovery loop's
 
 ## Plugin role dispatch
 
-For these roles (discovery-lead, discovery-reliability-reviewer, discovery-threat-reviewer), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.
+In Codex, run discovery-lead as the current user-facing controller by opening its packaged role skill. Apply its foreground execution requirements. For delegation, follow the rules below. For these roles (discovery-lead, discovery-reliability-reviewer, discovery-threat-reviewer), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.

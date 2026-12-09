@@ -100,7 +100,9 @@ To check the installation, ask Architect to draft a concept for adding notificat
 
 During workflows that call a specialist, the pack can use a native agent or hand the role's skill to a separate agent with the required tool limits. Desk Research can do retrieval inline when the session enforces those limits. If a workflow needs independent review and no suitable reviewer is available, the review stays open.
 
-For Product Engineering, replace `architect` with `product-engineering` in the install command. Try `lean-canvas` for a single-session task. The full `discovery-loop` requires a lead and two independent reviewers. In a Codex CLI 0.173.0 test with only the packaged roles available, the generic child launcher could not enforce the lead's tool list. The workflow stopped before intake.
+For Product Engineering, replace `architect` with `product-engineering` in the install command. Try `lean-canvas` for a single-session task. To start discovery, ask Codex to run `discovery-loop`, describe the idea, and name the discovery directory. The current session acts as the lead, saves the intake, and asks you to confirm the scope. Two separate reviewers handle the later design review.
+
+The packaged Codex review helper requires Python 3.11 or later and a signed-in `codex` CLI version 0.173.0 on your path. It submits the selected design evidence to each reviewer in a fresh session. If a prerequisite or permission check fails, Codex reports the missing review and keeps the decision open. Confirm the delivery handoff yourself at the final gate. For a repository that uses the `work-intake` handoff, install the `core` pack there.
 
 For Atlassian, Figma or Linear, install the required broker pack before using credentialed skills. For Codex, run this command. In VS Code, replace `codex` with `copilot`:
 

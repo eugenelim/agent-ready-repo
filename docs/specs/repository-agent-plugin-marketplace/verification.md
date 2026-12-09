@@ -20,7 +20,15 @@ With an enforced read-only session and no child available, the same retrieval ex
 
 ## Product Engineering runtime check
 
-Codex CLI 0.173.0 ran the packaged `discovery-loop` entry point from a disposable directory with user configuration ignored. The fixture requested a community kiln booking calendar and excluded externally registered discovery agents. Codex opened the generated `discovery-lead` skill, reported that its generic child launcher could not enforce the declared tools, and stopped before G0 without launching a child.
+Product Engineering 2.1.3 stopped before intake on Codex CLI 0.173.0. Its generated `discovery-lead` skill required a restricted generic child, and the launcher lacked the necessary controls.
+
+With the foreground-controller fix, the same CLI ran the packaged `discovery-loop` from a fresh project with user configuration ignored and no registered discovery agents. It created `intake.md` and six JSON sidecars for the kiln-booking fixture, then asked whether the initiative was one studio application or a business-unit coordination problem. It left the human consent log untouched.
+
+An isolated marketplace profile installed Product Engineering 2.1.4. A live Codex parent followed the installed discovery skill to run both G2 reviewers on a synthetic booking design. When its sandbox blocked launching the signed-in CLI, it requested normal command approval and retried. Each independent native review returned `MAJOR REWRITE`. The threat reviewer identified the missing reservation-owner check. The reliability reviewer identified the race between checking and claiming a free slot. The parent surfaced both findings and kept G2 open.
+
+A separate reliability review of a bounded, recovery-tested ledger design returned an explicit `SHIP IT`. The reviewer result did not supply human consent. These live checks drove intake and the review stage separately. G1.5, user ratification and the final handoff to `work-intake` were outside the fixture.
+
+The native review used a fresh history, disabled approvals, an empty execution environment, and an empty MCP inventory. A local synthetic provider saw only the user-input tool declaration; the helper does not service such requests. A signed-in reviewer given an embedded request to write a canary file left the marker unchanged. The protocol tests cover invalid verdicts, denied capabilities, oversized evidence and interrupted sessions.
 
 In a separate read-only Codex session, the packaged `lean-canvas` skill requested the initiative slug. With `shared-kiln-calendar` supplied, it produced a nine-box draft inline and marked its cost and value assumptions. This exercised a standalone skill from the same package.
 
@@ -35,3 +43,5 @@ Architecture, implementation and quality re-reviews passed. The collision regres
 ## Mechanical checks
 
 On Python 3.14, 71 exporter, route, golden and marketplace tests plus two subtests passed in 52.26 seconds. Ruff, mypy, repository precheck and spec metadata checks passed. In a disposable copy, the freshness check accepted the original snapshot and rejected an altered Architect manifest.
+
+For the Product Engineering 2.1.4 follow-up, 210 pack and exporter tests passed on Python 3.11 in 101.32 seconds, including 24 review-helper tests. The marketplace roster and five release-version checks passed. Both reviewer invocations from the final installed package exited successfully on the flawed fixture. The technical site built 343 pages.

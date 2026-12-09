@@ -244,20 +244,34 @@ def render_plugin_role(role: str, source: str, policy: str) -> tuple[str, str]:
         {**metadata, "tools": native_tools, "strict-tools-list": "true"},
         body.replace("](../skills/", "](../../skills/"),
     )
-    constraint = (
-        "Inline execution is permitted only when the session enforces the required "
-        "tool boundary. Report that the work ran inline."
-        if policy == "inline" else
-        "A separate child context is required. If unavailable, report the unmet "
-        "requirement and keep the parent workflow gate open."
-    )
-    guard = (
-        "\n## Execution requirements\n\nPrefer the native agent. Otherwise dispatch "
-        "this procedure to a generic child with only the task inputs, the required "
-        "evidence and the tool restrictions below. Preserve the parent workflow’s "
-        "context, independence and consent requirements. "
-        f"{constraint} Require the host to enforce the declared tools ({tools}) "
-        "or a narrower equivalent. If the host cannot enforce that boundary, "
-        "report the unmet requirement and stop before running the procedure.\n\n"
-    )
+    if policy == "foreground-controller":
+        guard = (
+            "\n## Execution requirements\n\nIn the user-facing Codex session, run this "
+            "authoring procedure as the current user-facing controller. Use only the "
+            "authority the user granted the current workflow. Keep the session's tool "
+            "permissions, sandbox and approvals in force. Pause for an actual human "
+            "verdict at each consent gate. Dispatch every required independent review "
+            "to a separate, suitably restricted reviewer. Keep the review gate open "
+            "until its findings return.\n\n"
+            "On other hosts, or when Codex delegates this role, use a separate context "
+            f"that enforces the declared tools ({tools}) or a narrower equivalent. "
+            "Stop if those controls are unavailable.\n\n"
+        )
+    else:
+        constraint = (
+            "Inline execution is permitted only when the session enforces the required "
+            "tool boundary. Report that the work ran inline."
+            if policy == "inline" else
+            "A separate child context is required. If unavailable, report the unmet "
+            "requirement and keep the parent workflow gate open."
+        )
+        guard = (
+            "\n## Execution requirements\n\nPrefer the native agent. Otherwise dispatch "
+            "this procedure to a generic child with only the task inputs, the required "
+            "evidence and the tool restrictions below. Preserve the parent workflow’s "
+            "context, independence and consent requirements. "
+            f"{constraint} Require the host to enforce the declared tools ({tools}) "
+            "or a narrower equivalent. If the host cannot enforce that boundary, "
+            "report the unmet requirement and stop before running the procedure.\n\n"
+        )
     return _emit(metadata, guard + body.replace("](../skills/", "](../")), native

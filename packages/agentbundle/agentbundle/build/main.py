@@ -1268,7 +1268,8 @@ def _role_policies(pack: Pack, metadata: dict) -> dict[str, str]:
     policies = config.get("role-fallbacks", {}) if isinstance(config, dict) else {}
     if not isinstance(policies, dict) or any(
         not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", k) or len(k) > 64
-        or v not in ("inline", "child-required") for k, v in policies.items()
+        or v not in ("inline", "child-required", "foreground-controller")
+        for k, v in policies.items()
     ):
         raise _agent_plugin_error(pack.name, "agent", "invalid-role-policy")
     return policies
@@ -1343,8 +1344,14 @@ def _prepare_agent_plugin(
     routing = b""
     if policies:
         names = ", ".join(sorted(policies))
+        controllers = "".join(
+            f"In Codex, run {role} as the current user-facing controller by opening "
+            "its packaged role skill. Apply its foreground execution requirements. "
+            for role, policy in sorted(policies.items()) if policy == "foreground-controller"
+        )
         routing = (
             "\n\n## Plugin role dispatch\n\n"
+            f"{controllers}{'For delegation, follow the rules below. ' if controllers else ''}"
             f"For these roles ({names}), use the native agent only when the host "
             "enforces the declared tool allowlist and required context isolation. When "
             "either guarantee is unavailable, open the same-named role skill in this plugin "

@@ -6,6 +6,7 @@ metadata:
   boundaries:
     - filesystem_write
     - filesystem_read_untrusted
+    - network_egress
 ---
 
 # Skill: discovery-loop
@@ -262,6 +263,24 @@ roster of its own:
 - **Lens conflicts:** factual → `discovery-lead` arbitrates via referents on the
   blackboard; **value → the human at G2** (the conflict-adjudication act).
 
+In the installed **Codex plugin**, run each required G2 reviewer through its native
+isolated review when a registered role with enforced controls is unavailable.
+This fallback requires Python 3.10+ and Codex CLI 0.173.0. Resolve `scripts/codex_review.py` relative to this installed skill. Invoke
+`python3 <script> discovery-threat-reviewer` and
+`python3 <script> discovery-reliability-reviewer` separately. Send each only its
+minimized design evidence on standard input. Include the artifact, accepted
+constraints and relevant authorized checklist, and omit conversation history,
+credentials and unrelated material. The signed-in Codex service receives that
+packet as text for a fresh review.
+
+If the parent sandbox blocks the signed-in Codex service or local app-server
+startup, request normal approval for that exact reviewer command. A denied
+request leaves G2 open. Keep the reviewer's own confinement in place.
+
+Return each findings block to the controller. A failed launch, invalid verdict,
+wrong artifact, or absent required evidence leaves G2 open. Review completion
+never supplies the human's consent.
+
 The three-reviewer ceiling stays a **`work-loop`/code-review cap**; the
 loop-scoped discovery roster is a **tracked exception** to it, not a change to
 that cap.
@@ -444,4 +463,4 @@ operating-model doctrine).
 
 ## Plugin role dispatch
 
-For these roles (discovery-lead, discovery-reliability-reviewer, discovery-threat-reviewer), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.
+In Codex, run discovery-lead as the current user-facing controller by opening its packaged role skill. Apply its foreground execution requirements. For delegation, follow the rules below. For these roles (discovery-lead, discovery-reliability-reviewer, discovery-threat-reviewer), use the native agent only when the host enforces the declared tool allowlist and required context isolation. When either guarantee is unavailable, open the same-named role skill in this plugin and apply its execution requirements before invoking the procedure. Use this dispatch wherever the workflow or a reference invokes the role.
