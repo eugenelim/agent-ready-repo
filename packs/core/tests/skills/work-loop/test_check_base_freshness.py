@@ -231,6 +231,8 @@ def test_stale_fetch_denied_remote_tracking_ref_surfaces(
     git(origin, "add", ".")
     git(origin, "commit", "-m", "B")
 
+    git(clone, "fetch", "origin", "main")  # Locally present tip proves staleness.
+
     module = load_freshness_module()
     original = module._run_with_stderr
     raw_stderr = (
