@@ -1,0 +1,10 @@
+[
+  {"query":"Produce an HTML strategic progress review for these intents", "should_trigger":true},
+  {"query":"Review delivery and outcomes using this saved Jira forecast", "should_trigger":true},
+  {"query":"Show which outcomes have supplied observations beside our delivery estimate", "should_trigger":true},
+  {"query":"Build a JSON progress review from this GitHub forecast and intent scope", "should_trigger":true},
+  {"query":"Frame a new outcome intent for onboarding", "should_trigger":false},
+  {"query":"Update Jira tickets from this agent session", "should_trigger":false},
+  {"query":"Forecast this issue from its observed completion history", "should_trigger":false},
+  {"query":"Assess the architecture of our reporting service", "should_trigger":false}
+]

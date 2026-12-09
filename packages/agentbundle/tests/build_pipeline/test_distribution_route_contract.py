@@ -146,7 +146,7 @@ def test_agent_plugin_route_contract_is_closed_and_resolvable() -> None:
         "manifest-projector": {
             "name": "agent-plugin-root-manifest",
             "adapter-projector": "none",
-            "admission-policy": "skills-only",
+            "admission-policy": "skills-and-declared-roles",
         },
         "component-capabilities": {
             "skill": {
@@ -154,13 +154,14 @@ def test_agent_plugin_route_contract_is_closed_and_resolvable() -> None:
                 "mode": "direct-directory",
                 "target-path": "skills/",
             },
+            "agent": {"status": "adapted", "mode": "role-skill", "target-path": "skills/"},
             **{
                 primitive: {
                     "status": "dropped",
                     "mode": "dropped",
                     "target-path": "none",
                 }
-                for primitive in PRIMITIVES - {"skill"}
+                for primitive in PRIMITIVES - {"skill", "agent"}
             },
         },
         "marketplace-projector": "none",
@@ -186,7 +187,7 @@ def test_agent_plugin_route_contract_is_closed_and_resolvable() -> None:
             {
                 "name": "agent-plugin-root-manifest",
                 "adapter-projector": "claude-code",
-                "admission-policy": "skills-only",
+                "admission-policy": "skills-and-declared-roles",
             },
         ),
         ("marketplace-projector", "claude-marketplace"),

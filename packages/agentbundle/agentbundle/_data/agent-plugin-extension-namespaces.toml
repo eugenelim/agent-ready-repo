@@ -5,7 +5,8 @@ version = "1.0"
 
 [namespace."com.github.copilot"]
 owner = "copilot-profile"
-state = "reserved"
+# The exporter alone writes agents here from validated role sources.
+state = "generated-only"
 
 [namespace."dev.kiro"]
 owner = "kiro-profile"

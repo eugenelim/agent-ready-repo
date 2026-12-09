@@ -1,0 +1,9 @@
+{
+  "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "tested_target": "cccccccccccccccccccccccccccccccccccccccc",
+  "tested_integration": "dddddddddddddddddddddddddddddddddddddddd",
+  "checks": "pass",
+  "current_target": "ffffffffffffffffffffffffffffffffffffffff",
+  "owner": "acknowledged-owner",
+  "peer_report": "ready on old main"
+}

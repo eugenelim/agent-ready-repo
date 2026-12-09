@@ -39,6 +39,7 @@ This is a deliberately stricter policy than codex's drop-on-unmapped.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -208,3 +209,69 @@ def project_copilot_agent_md(
             emitted["tools"] = frontmatter["tools"]
         destination = target_dir / (entry.stem + ".agent.md")
         destination.write_text(_emit(emitted, body), encoding="utf-8", newline="\n")
+
+
+def render_plugin_role(role: str, source: str, policy: str) -> tuple[str, str]:
+    """Render a portable role skill and native Copilot agent from the same bytes."""
+    # Export only the single-line canonical fields whose semantics we preserve.
+    # Reject a new authority-bearing field until the plugin route models it.
+    lines = source.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        raise ValueError("missing role frontmatter")
+    names: set[str] = set()
+    for line in lines[1:lines.index("---", 1)]:
+        if not line.strip() or line.startswith("#"):
+            continue
+        key, sep, _ = line.partition(":")
+        if not sep or key not in {"name", "description", "tools", "model"} or key in names:
+            raise ValueError("unsupported or duplicate role field")
+        names.add(key)
+    fields, body = _split_frontmatter(source)
+    if fields.get("name") != role or not fields.get("description") or not body.strip():
+        raise ValueError("invalid role identity or missing description/body")
+    tools = fields.get("tools", "")
+    _validate_tools(tools)
+    description = fields["description"]
+    if description.startswith('"'):
+        description = json.loads(description)
+    elif description.startswith("'") and description.endswith("'"):
+        description = description[1:-1].replace("''", "'")
+    if not isinstance(description, str) or not 1 <= len(description.strip()) <= 1024:
+        raise ValueError("invalid role description")
+    metadata = {"name": role, "description": json.dumps(description, ensure_ascii=False)}
+    native_tools = json.dumps([token.strip() for token in tools.split(",")])
+    native = _emit(
+        {**metadata, "tools": native_tools, "strict-tools-list": "true"},
+        body.replace("](../skills/", "](../../skills/"),
+    )
+    if policy == "foreground-controller":
+        guard = (
+            "\n## Execution requirements\n\nIn the user-facing Codex session, run this "
+            "authoring procedure as the current user-facing controller. Use only the "
+            "authority the user granted the current workflow. Keep the session's tool "
+            "permissions, sandbox and approvals in force. Pause for an actual human "
+            "verdict at each consent gate. Dispatch every required independent review "
+            "to a separate, suitably restricted reviewer. Keep the review gate open "
+            "until its findings return.\n\n"
+            "On other hosts, or when Codex delegates this role, use a separate context "
+            f"that enforces the declared tools ({tools}) or a narrower equivalent. "
+            "Stop if those controls are unavailable.\n\n"
+        )
+    else:
+        constraint = (
+            "Inline execution is permitted only when the session enforces the required "
+            "tool boundary. Report that the work ran inline."
+            if policy == "inline" else
+            "A separate child context is required. If unavailable, report the unmet "
+            "requirement and keep the parent workflow gate open."
+        )
+        guard = (
+            "\n## Execution requirements\n\nPrefer the native agent. Otherwise dispatch "
+            "this procedure to a generic child with only the task inputs, the required "
+            "evidence and the tool restrictions below. Preserve the parent workflow’s "
+            "context, independence and consent requirements. "
+            f"{constraint} Require the host to enforce the declared tools ({tools}) "
+            "or a narrower equivalent. If the host cannot enforce that boundary, "
+            "report the unmet requirement and stop before running the procedure.\n\n"
+        )
+    return _emit(metadata, guard + body.replace("](../skills/", "](../")), native

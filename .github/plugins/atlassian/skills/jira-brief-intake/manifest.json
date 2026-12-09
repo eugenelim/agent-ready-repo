@@ -1,0 +1,20 @@
+{
+  "id": "jira-brief-intake",
+  "name": "Jira Work Intake",
+  "version": "2.0.0",
+  "description": "Acquire Jira work read-only, validate a versioned HTTPS destination profile and resource budget, emit normalized-intake.v1, and delegate classification and repository writes to work-intake.",
+  "category": "workflows",
+  "tags": ["jira", "work-intake", "normalized-intake", "read-only", "provenance"],
+  "license": "MIT",
+  "deps": {
+    "_runtime_contract": "Skills are addressed by registered name; source values are install guidance only.",
+    "skills": [
+      {"name": "jira", "source": "this pack", "purpose": "Read-only Jira acquisition."},
+      {"name": "work-intake", "source": "core pack", "purpose": "Classification, materialization, registration, and processor selection; hard dependency with no local fallback."}
+    ],
+    "system": []
+  },
+  "input": {"arguments": "A Jira issue, epic, board, sprint, or JQL selection plus a versioned destination profile."},
+  "output": {"artifacts": ["One validated normalized-intake.v1 envelope handed to work-intake; no adapter-authored repository artifact."]},
+  "targets": {"default": {"file": "SKILL.md"}}
+}

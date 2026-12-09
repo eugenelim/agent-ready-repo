@@ -1,0 +1,21 @@
+{
+  "id": "github-brief-intake",
+  "name": "GitHub Work Intake",
+  "version": "2.0.0",
+  "description": "Acquire GitHub work read-only through an approved fixed-host gh boundary and bounded budget, emit normalized-intake.v1, and delegate repository routing to work-intake.",
+  "category": "workflows",
+  "tags": ["github", "work-intake", "normalized-intake", "read-only", "provenance"],
+  "license": "MIT",
+  "deps": {
+    "_runtime_contract": "Skills are addressed by registered name; source values are install guidance only.",
+    "skills": [
+      {"name": "work-intake", "source": "core pack", "purpose": "Classification and all repository mutation; hard dependency with no fallback."}
+    ],
+    "system": [
+      {"name": "gh", "minimum_version": "2.0", "purpose": "Approved read-only GitHub acquisition with its own authentication and transport boundary."}
+    ]
+  },
+  "input": {"arguments": "A GitHub issue, milestone, view, or explicit selection plus a trusted configured host and repository."},
+  "output": {"artifacts": ["One validated normalized-intake.v1 envelope handed to work-intake."]},
+  "targets": {"default": {"file": "SKILL.md"}}
+}

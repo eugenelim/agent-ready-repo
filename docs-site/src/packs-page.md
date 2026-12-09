@@ -34,6 +34,10 @@ agentbundle install --pack desk-research --scope user
 
 It follows you into every repository, and nobody else sees it. Each pack sets a default scope; `--scope` chooses the other one where the pack allows it.
 
+## Install as a Codex or VS Code plugin
+
+Add the repository as a marketplace, then choose a pack by its name. Atlassian, Figma, and Linear also need the separately installed `credential-brokers` pack for authenticated work. [Install a plugin and configure its prerequisites](/agent-ready-repo/docs/guides/_shared/how-to/install-packs/#install-as-a-codex-or-vs-code-plugin).
+
 ## Install as a Claude plugin
 
 In Claude Code, packs you install for yourself are also available as plugins:

@@ -1,0 +1,48 @@
+{
+  "id": "github-pr",
+  "name": "GitHub PR",
+  "version": "1.1.1",
+  "description": "Create clear pull requests, review or iterate on existing work, adopt contributions, and coordinate dependent PR owners across available ADE sessions with a manual fallback.",
+  "category": "workflows",
+  "tags": [
+    "github",
+    "pull-request",
+    "code-review",
+    "ci",
+    "approval-gated",
+    "merge",
+    "coordination",
+    "stack-planning"
+  ],
+  "license": "MIT",
+  "deps": {
+    "_runtime_contract": "Skills are addressed by registered name; source values are install guidance only.",
+    "skills": [],
+    "system": [
+      {
+        "name": "gh",
+        "minimum_version": "2.40",
+        "purpose": "Signed-in GitHub CLI for scoped PR reads and approved publication, reviews, replies and standalone adoption merges."
+      },
+      {
+        "name": "git",
+        "minimum_version": "2.0",
+        "purpose": "Detached checkouts, and committing and pushing approved fixes to the pull request's head branch."
+      }
+    ]
+  },
+  "input": {
+    "arguments": "A committed branch, a GitHub PR number or URL, or a selected project PR backlog; create, review, iterate, adopt, or coordinate."
+  },
+  "output": {
+    "artifacts": [
+      "Review: a drafted then pending review. Iterate: a per-item plan, then one commit, replies, and resolved threads. Adopt: an evaluation, an approved contract, then pushed fixes and a pinned merge.",
+      "Create: verified PR URL and prepared reviewer-facing text. Coordinate: dependency order, acknowledged owners, evidence and scoped messages or a manual relay plan. Native stack mutations are unsupported."
+    ]
+  },
+  "targets": {
+    "default": {
+      "file": "SKILL.md"
+    }
+  }
+}

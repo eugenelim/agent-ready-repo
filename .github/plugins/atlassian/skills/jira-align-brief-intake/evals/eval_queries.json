@@ -1,0 +1,18 @@
+[
+  {"query": "Intake Jira Align Feature 1234 as repository work", "should_trigger": true},
+  {"query": "Route this Jira Align story through work intake", "should_trigger": true},
+  {"query": "Normalize this Jira Align program selection", "should_trigger": true},
+  {"query": "Intake this cross-repository Jira Align outcome", "should_trigger": true},
+  {"query": "Route this Jira Align defect with contract evidence", "should_trigger": true},
+  {"query": "Split this incoherent Jira Align collection", "should_trigger": true},
+  {"query": "Remember this Jira Align item for later", "should_trigger": true},
+  {"query": "Start work from this Jira Align selection", "should_trigger": true},
+  {"query": "Create a Jira Align feature", "should_trigger": false},
+  {"query": "Update Jira Align item 1234", "should_trigger": false},
+  {"query": "Delete a Jira Align item", "should_trigger": false},
+  {"query": "Fetch one Jira Align item only", "should_trigger": false},
+  {"query": "Run flow metrics", "should_trigger": false},
+  {"query": "Intake a Jira issue", "should_trigger": false},
+  {"query": "Review an existing brief", "should_trigger": false},
+  {"query": "Publish a tracker status page", "should_trigger": false}
+]

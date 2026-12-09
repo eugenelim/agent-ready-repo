@@ -53,7 +53,7 @@
 # Placed at end of file: the `binary` macro above expands to `-merge`, and a
 # later line wins.
 .claude/**                                                merge=regen
-.agents/**                                                merge=regen
+.agents/skills/**                                         merge=regen
 .agentbundle/**                                           merge=regen
 .claude-plugin/marketplace.json                           merge=regen
 .codex/agents/**                                          merge=regen

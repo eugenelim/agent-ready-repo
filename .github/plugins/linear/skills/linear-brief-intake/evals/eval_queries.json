@@ -1,0 +1,18 @@
+[
+  {"query": "Intake Linear issue LIN-123 as repository work", "should_trigger": true},
+  {"query": "Route this Linear Project through work intake", "should_trigger": true},
+  {"query": "Normalize this Linear Cycle selection", "should_trigger": true},
+  {"query": "Start work from this single Linear issue", "should_trigger": true},
+  {"query": "Intake this cross-repository Linear outcome", "should_trigger": true},
+  {"query": "Route this Linear regression with contract evidence", "should_trigger": true},
+  {"query": "Split this incoherent Linear view", "should_trigger": true},
+  {"query": "Remember this Linear selection", "should_trigger": true},
+  {"query": "Create a Linear issue", "should_trigger": false},
+  {"query": "Update this Linear issue", "should_trigger": false},
+  {"query": "Sync an existing brief to Linear", "should_trigger": false},
+  {"query": "Fetch Linear issue details only", "should_trigger": false},
+  {"query": "Intake a Jira epic", "should_trigger": false},
+  {"query": "Review an existing product brief", "should_trigger": false},
+  {"query": "Write a standalone spec from prose", "should_trigger": false},
+  {"query": "Publish a status report", "should_trigger": false}
+]

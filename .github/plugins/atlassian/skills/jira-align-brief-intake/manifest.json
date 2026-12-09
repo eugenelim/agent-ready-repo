@@ -1,0 +1,20 @@
+{
+  "id": "jira-align-brief-intake",
+  "name": "Jira Align Work Intake",
+  "version": "2.0.0",
+  "description": "Acquire Jira Align work read-only, enforce a versioned HTTPS destination/profile budget, emit normalized-intake.v1, and delegate repository routing to work-intake.",
+  "category": "workflows",
+  "tags": ["jira-align", "work-intake", "normalized-intake", "read-only", "provenance"],
+  "license": "MIT",
+  "deps": {
+    "_runtime_contract": "Skills are addressed by registered name; source values are install guidance only.",
+    "skills": [
+      {"name": "jira-align", "source": "this pack", "purpose": "Read-only Jira Align acquisition."},
+      {"name": "work-intake", "source": "core pack", "purpose": "Classification and all repository mutation; hard dependency with no fallback."}
+    ],
+    "system": []
+  },
+  "input": {"arguments": "A Jira Align item or selection plus a reviewed versioned profile."},
+  "output": {"artifacts": ["One validated normalized-intake.v1 envelope handed to work-intake."]},
+  "targets": {"default": {"file": "SKILL.md"}}
+}

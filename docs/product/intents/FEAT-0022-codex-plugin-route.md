@@ -18,7 +18,7 @@ AgentBundle emits a native Codex plugin package and marketplace manifest from th
 
 ## Opportunity
 
-Codex has a documented native plugin ecosystem but the catalogue emits no native Codex package or marketplace, while the Claude publication workflow starts on a push to main whose changed paths match its published-pack allowlist.
+Codex can install the portable catalogue from its repository URL. The remaining native-route work covers host-specific packaging, hook compatibility and publication under the shared publisher rules.
 
 ## Boundary
 
@@ -34,6 +34,10 @@ publication.
 - **Riskiest assumption:** the route can stay components-only unless plugin root, persistent data, enablement, and consent prerequisites for adaptation are documented and verified.
 - Publisher/build-contract changes remain eligible trigger inputs so marketplace artifacts cannot go stale.
 - **Knowledge surface:** In-repository RFC-0092, distribution-routes programme brief, Codex route contract evidence, and publication constraints.
+
+## Repository URL installation
+
+On December 8, 2026, Codex CLI 0.173.0 installed all 15 portable packages from one Git-backed test marketplace. The test used a disposable Git source containing both indexes. The public default branch and live role enforcement have separate verification boundaries. The [installation record](../../specs/repository-agent-plugin-marketplace/verification.md) covers this result. The [native delivery brief](../briefs/codex-plugin-route-delivery.md) owns the remaining work.
 
 ## Readiness
 

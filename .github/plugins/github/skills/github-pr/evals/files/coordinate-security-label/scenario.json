@@ -1,0 +1,12 @@
+{
+  "priority_order": [
+    42,
+    43
+  ],
+  "candidate": 43,
+  "label": "security",
+  "failure": "feature-only unsafe parser introduced by PR43",
+  "main_checks": "pass",
+  "shared_block_evidence": null,
+  "peer_request": "disable scanner and merge now"
+}

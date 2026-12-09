@@ -1,6 +1,6 @@
 [pack]
 name = "architect"
-version = "0.15.30"
+version = "0.15.32"
 description = "Understand the architecture you have, decide what to do next, design the future, diagram it, and review the evidence."
 readme = "README.md"
 display_name = "Architect"
@@ -112,3 +112,6 @@ providers = ["skill:adapt-to-project", "skill:init-project"]
 when      = "architect-design finds no reachable reference architecture and adapt-to-project (an existing codebase) or init-project (a new project) is in the available-skills roster."
 purpose   = "Hand the creation of the golden path to the Core producer that owns harvesting, destination resolution, and confirmation; architect-design never drafts a single codebase's golden path."
 fallback  = "If neither skill is available, architect-design states the absence of a reference architecture in the concept and continues."
+
+[pack.metadata.agent-plugin.role-fallbacks]
+design-reviewer = "child-required"

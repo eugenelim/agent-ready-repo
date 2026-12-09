@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "experience-design",
+  "version": "4.2.5",
+  "description": "Start from what the customer is trying to do and end at a screen someone could build. Journey, copy, flows, visual craft — and a reviewer that asks about the empty state and the focus ring you forgot.",
+  "license": "Apache-2.0 OR MIT",
+  "author": {
+    "name": "eugenelim"
+  },
+  "homepage": "https://github.com/eugenelim/agent-ready-repo",
+  "repository": "https://github.com/eugenelim/agent-ready-repo",
+  "keywords": [
+    "customer-journey",
+    "service-blueprint",
+    "interaction-design",
+    "design-systems",
+    "heuristic-evaluation"
+  ]
+}

@@ -31,14 +31,13 @@ marketplace projector, and lifecycle trigger.[1]
 | --- | --- | --- | --- | --- | --- |
 | `claude-plugins` | `claude-plugins/<pack>/` | `user-publishable-with-consent` | `claude-code` | `claude-marketplace` | session-start install marker |
 | `apm` | `apm/<pack>/` | `all-packs` | none | none | session-start install marker |
-| `agent-plugin` | `agent-plugins/<pack>/` | `skills-only` | none | none | none |
+| `agent-plugin` | `agent-plugins/<pack>/` | `skills-and-declared-roles` | none | repository indexes built separately | none |
 
 The component-capability map states, per primitive, whether the route carries
 it natively or drops it. `claude-plugins` carries skills, agents, commands, hook
 bodies and compiled hook wiring. `apm` carries every primitive.
 
-`agent-plugin`
-carries skills and drops the other eight.[1]
+`agent-plugin` carries skills and adapts explicitly declared roles to skills and native Copilot agents. The route rejects packs that need other unsupported primitives.[1]
 
 A dropped capability is recorded in
 the contract, never inferred.
@@ -197,8 +196,12 @@ pack-specific guides.[8]
 
 ## 5. The Agent Plugin route emits a portable, offline-validated package
 
-The `agent-plugin` route writes an Agent Plugins 1.0.0 package per skills-only
-pack: a root manifest derived from `pack.toml` plus the `skills/` tree. It
+The `agent-plugin` route writes an Agent Plugins 1.0.0 package with a root
+manifest derived from `pack.toml` and a `skills/` tree. Packs that declare
+role fallback policies also get generated role skills and native agents in
+`com.github.copilot/agents/`. The [repository marketplace](../specs/repository-agent-plugin-marketplace/spec.md)
+publishes the eligible user packs under `.github/plugins/` with separate
+Codex and Copilot indexes pointing to those same directories. The exporter
 builds from vendored, provenance-pinned schemas with no network access, admits
 only reverse-domain extensions allocated in
 `contracts/agent-plugin-extension-namespaces.toml`, and writes deterministically.[1]

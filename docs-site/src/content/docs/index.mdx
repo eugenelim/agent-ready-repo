@@ -47,6 +47,21 @@ The workflows ship as packs. A pack is a set of skills and subagents your agent 
 
     The marketplace carries packs you install for yourself. `core` and the other packs a whole team shares install with `agentbundle`.
   </TabItem>
+  <TabItem label="Codex or VS Code">
+    In Codex CLI, add the marketplace and install Architect:
+
+    ```bash
+    codex plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+    codex plugin add architect@agent-ready-repo
+    ```
+
+    In VS Code with GitHub Copilot, enter each command in chat:
+
+    ```text
+    /plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+    /plugin install architect@agent-ready-repo
+    ```
+  </TabItem>
 </Tabs>
 
 ## Make your first request
@@ -67,6 +82,13 @@ Open your agent in the repository and ask for something you can check:
     ```
 
     The `desk-research` pack answers with sources you can open, a confidence rating for each finding, and the gaps it could not close.
+  </TabItem>
+  <TabItem label="Codex or VS Code">
+    ```text
+    Draft an architecture concept for adding account notifications to this project.
+    ```
+
+    Architect should return a short concept with options and trade-offs for you to review.
   </TabItem>
 </Tabs>
 

@@ -64,7 +64,7 @@
               "properties": {
                 "name": {"type": "string", "enum": ["agent-plugin-root-manifest"]},
                 "adapter-projector": {"type": "string", "enum": ["none"]},
-                "admission-policy": {"type": "string", "enum": ["skills-only"]}
+                "admission-policy": {"type": "string", "enum": ["skills-and-declared-roles"]}
               }
             },
             "component-capabilities": {
@@ -97,9 +97,9 @@
                   "additionalProperties": false,
                   "required": ["status", "mode", "target-path"],
                   "properties": {
-                    "status": {"type": "string", "enum": ["dropped"]},
-                    "mode": {"type": "string", "enum": ["dropped"]},
-                    "target-path": {"type": "string", "enum": ["none"]}
+                    "status": {"type": "string", "enum": ["adapted"]},
+                    "mode": {"type": "string", "enum": ["role-skill"]},
+                    "target-path": {"type": "string", "enum": ["skills/"]}
                   }
                 },
                 "command": {

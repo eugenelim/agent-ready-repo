@@ -14,7 +14,7 @@ aliases:
 
 # Install packs for your agent
 
-Install a pack and your agent picks up its skills in the next session. You need [`agentbundle`](install-agentbundle.md).
+Install a pack and your agent picks up its skills in the next session. For a direct install, set up [`agentbundle`](install-agentbundle.md).
 
 ## Install a pack
 
@@ -77,6 +77,42 @@ See every file an install would write, without writing anything:
 ```bash
 agentbundle install --pack core --dry-run
 ```
+
+## Install as a Codex or VS Code plugin
+
+Use this repository URL as your marketplace source. In Codex CLI, add it once and install a pack by name:
+
+```bash
+codex plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+codex plugin add architect@agent-ready-repo
+```
+
+In VS Code with the Copilot harness, enter these commands in chat:
+
+```text
+/plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+/plugin install architect@agent-ready-repo
+```
+
+To install from the VS Code interface, add `https://github.com/eugenelim/agent-ready-repo.git` to the `chat.plugins.marketplaces` setting. Open **Agent Customizations**, select **Browse**, and choose **Architect**. Manage the plugin through the same interface you used to install it. [VS Code plugin reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference)
+
+To check the installation, ask Architect to draft a concept for adding notifications to your project. A short concept with options and trade-offs is your first result.
+
+During workflows that call a specialist, the pack can use a native agent or hand the role's skill to a separate agent with the required tool limits. Desk Research can do retrieval inline when the session enforces those limits. If a workflow needs independent review and no suitable reviewer is available, the review stays open.
+
+For Product Engineering, replace `architect` with `product-engineering` in the install command. Try `lean-canvas` for a single-session task. To start discovery, ask Codex to run `discovery-loop`, describe the idea, and name the discovery directory. The current session acts as the lead, saves the intake, and asks you to confirm the scope. Two separate reviewers handle the later design review.
+
+The packaged Codex review helper requires Python 3.11 or later and a signed-in `codex` CLI version 0.173.0 on your path. It submits the selected design evidence to each reviewer in a fresh session. If a prerequisite or permission check fails, Codex reports the missing review and keeps the decision open. Confirm the delivery handoff yourself at the final gate. For a repository that uses the `work-intake` handoff, install the `core` pack there.
+
+GitHub Copilot CLI registers the packaged agents under qualified names. The parent session calls `product-engineering:discovery-lead` and separately calls `product-engineering:discovery-threat-reviewer` and `product-engineering:discovery-reliability-reviewer` at G2. Start the full discovery loop from an ordinary Copilot session so the caller can launch the sibling reviewers. For lead-only intake, use `copilot --agent product-engineering:discovery-lead`. Running the agents requires Copilot CLI access for your account.
+
+For Atlassian, Figma or Linear, install the required broker pack before using credentialed skills. For Codex, run this command. In VS Code, replace `codex` with `copilot`:
+
+```bash
+agentbundle install --pack credential-brokers --scope user --adapter codex
+```
+
+Run the installed `credential-setup` skill to configure the service account you intend to use. The plugin marketplace leaves broker installation and credential setup to you.
 
 ## Install as a Claude plugin
 

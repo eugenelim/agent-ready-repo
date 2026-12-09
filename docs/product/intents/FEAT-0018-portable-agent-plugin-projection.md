@@ -28,6 +28,10 @@ It does not claim Agent Plugins are the preferred distribution bet, emit partial
 packages for packs with unsupported primitives, or extend the Agent Plugins
 standard.
 
+## Repository URL installation
+
+The [repository marketplace successor](FEAT-0042-repository-agent-plugin-marketplace.md) extends this delivered package format to agent-bearing packs. It owns host discovery, per-role fallback, and external prerequisites.
+
 ## Assumptions
 
 - **Riskiest assumption:** Agent Plugins 1.0.0 remains useful as portability groundwork even though it cannot represent sub-agent-bearing packs.

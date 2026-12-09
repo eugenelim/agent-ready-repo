@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import tomllib
 from importlib import import_module
 from importlib.resources import files as resource_files
@@ -233,7 +234,7 @@ def test_agent_plugin_discovery_refuses_unsafe_pack_roots_and_metadata(
 
 
 def test_agent_plugin_current_corpus_has_exact_portable_roster() -> None:
-    """Pin the approved 13 eligible and nine excluded catalogue packs."""
+    """Pin admission for declared role fallbacks and unsupported primitives."""
     corpus = REPO_ROOT / "packs"
     if not corpus.is_dir():
         # The roster is a repository-checkout invariant: a published sdist or
@@ -246,6 +247,12 @@ def test_agent_plugin_current_corpus_has_exact_portable_roster() -> None:
         if _agent_plugin_excluding_primitives(pack)
     }
     assert {pack.name for pack in packs} - exclusions.keys() == {
+        "architect",
+        "desk-research",
+        "experience-design",
+        "frontend-engineering",
+        "product-engineering",
+        "code-intelligence",
         "agent-skill-engineering",
         "atlassian",
         "catalogue-curation",
@@ -261,7 +268,6 @@ def test_agent_plugin_current_corpus_has_exact_portable_roster() -> None:
         "user-guide-diataxis",
     }
     assert exclusions == {
-        "architect": ["agent"],
         "core": [
             "adapter-root-bins",
             "agent",
@@ -271,12 +277,7 @@ def test_agent_plugin_current_corpus_has_exact_portable_roster() -> None:
             "kiro-ide-hook",
         ],
         "credential-brokers": ["adapter-root-bins", "shared-libs", "user-libs"],
-        "desk-research": ["agent"],
-        "experience-design": ["agent"],
-        "frontend-engineering": ["agent"],
-        "product-engineering": ["agent"],
         "platform-engineering": ["agent"],
-        "code-intelligence": ["agent"],
     }
 
 
@@ -295,7 +296,7 @@ def test_agent_plugin_extension_registry_contract_and_bundled_parity() -> None:
     assert registry["namespace"] == {
         "com.github.copilot": {
             "owner": "copilot-profile",
-            "state": "reserved",
+            "state": "generated-only",
         },
         "dev.kiro": {"owner": "kiro-profile", "state": "reserved"},
     }
@@ -1194,6 +1195,12 @@ def test_default_build_emits_complete_agent_plugin_roster(
     run_default_build(corpus, tmp_path)
     route_root = tmp_path / "agent-plugins"
     expected = {
+        "architect",
+        "desk-research",
+        "experience-design",
+        "frontend-engineering",
+        "product-engineering",
+        "code-intelligence",
         "agent-skill-engineering",
         "atlassian",
         "catalogue-curation",
@@ -1216,21 +1223,140 @@ def test_default_build_emits_complete_agent_plugin_roster(
         line for line in diagnostics if line.startswith("agent-plugin: pack ")
     ]
     assert set(exclusions) == {
-        'agent-plugin: pack "architect" excluded by dropped primitives ["agent"]',
         'agent-plugin: pack "core" excluded by dropped primitives '
         '["adapter-root-bins","agent","command","hook-body","hook-wiring",'
         '"kiro-ide-hook"]',
         'agent-plugin: pack "credential-brokers" excluded by dropped primitives '
         '["adapter-root-bins","shared-libs","user-libs"]',
-        'agent-plugin: pack "desk-research" excluded by dropped primitives ["agent"]',
-        'agent-plugin: pack "experience-design" excluded by dropped primitives '
-        '["agent"]',
-        'agent-plugin: pack "frontend-engineering" excluded by dropped primitives '
-        '["agent"]',
-        'agent-plugin: pack "product-engineering" excluded by dropped primitives '
-        '["agent"]',
         'agent-plugin: pack "platform-engineering" excluded by dropped primitives '
         '["agent"]',
-        'agent-plugin: pack "code-intelligence" excluded by dropped primitives '
-        '["agent"]',
     }
+
+    for dependent in ("atlassian", "figma", "linear"):
+        manifest = json.loads((route_root / dependent / "plugin.json").read_bytes())
+        assert "Requires credential-brokers" in manifest["description"]
+        assert "via agentbundle before use" in manifest["description"]
+
+    reviewer = route_root / "architect"
+    skill = (reviewer / "skills/design-reviewer/SKILL.md").read_text(encoding="utf-8")
+    assert "A separate child context is required" in skill
+    assert "keep the parent workflow gate open" in skill
+    native = (reviewer / "com.github.copilot/agents/design-reviewer.agent.md").read_text(encoding="utf-8")
+    assert 'tools: ["Read", "Grep", "Glob"]' in native
+    assert "strict-tools-list: true" in native.split("---", 2)[1]
+    parent = reviewer / "skills/architect-review/SKILL.md"
+    dispatch = parent.read_text(encoding="utf-8").split("## Plugin role dispatch", 1)[1]
+    names = re.search(r"For these roles \(([^)]+)\)", dispatch)
+    assert names and names.group(1) == "design-reviewer"
+    fallback = parent.parent.parent / names.group(1) / "SKILL.md"
+    assert fallback.read_text(encoding="utf-8") == skill
+    assert "same-named role skill in this plugin" in dispatch
+    assert "enforces the declared tool allowlist and required context isolation" in dispatch
+    retrieval = route_root / "desk-research/skills/evidence-retriever/SKILL.md"
+    assert "Inline execution is permitted only" in retrieval.read_text(encoding="utf-8")
+
+    pack = route_root / "product-engineering"
+    discovery = (pack / "skills/discovery-loop/SKILL.md").read_text(encoding="utf-8")
+    assert "In Codex, run discovery-lead as the current user-facing controller" in discovery
+    lead = (pack / "skills/discovery-lead/SKILL.md").read_text(encoding="utf-8")
+    assert "Use only the authority the user granted the current workflow" in lead
+    assert "Pause for an actual human verdict at each consent gate" in lead
+    native_dir = pack / "com.github.copilot/agents"
+    for profile in native_dir.glob("*.agent.md"):
+        role_name = profile.name.removesuffix(".agent.md")
+        qualified = f"`{pack.name}:{role_name}`"
+        for caller in (discovery, lead, profile.read_text(encoding="utf-8")):
+            assert qualified in caller
+        assert f"name: {role_name}\n" in profile.read_text(encoding="utf-8").split("---", 2)[1]
+    for name in ("discovery-reliability-reviewer", "discovery-threat-reviewer"):
+        reviewer_skill = (pack / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
+        assert "A separate child context is required" in reviewer_skill
+        assert "current user-facing controller" not in reviewer_skill
+    for role in (pack / "skills/discovery-lead/SKILL.md",
+                 pack / "com.github.copilot/agents/discovery-lead.agent.md"):
+        targets = re.findall(r"\]\(([^)]+)\)", role.read_text(encoding="utf-8"))
+        assert targets
+        assert all((role.parent / target).is_file() for target in targets)
+
+
+@pytest.mark.parametrize(
+    ("policy", "source", "error"),
+    [
+        ("unknown", "probe", "invalid-role-policy"),
+        ("child-required", "unexpected", "role-policy-mismatch"),
+        ("inline", "probe", "invalid-role"),
+    ],
+)
+def test_invalid_role_preserves_published_tree(
+    tmp_path: Path, policy: str, source: str, error: str
+) -> None:
+    """Refuse unknown policies, unmatched names and empty tool allowlists."""
+    root = tmp_path / "probe-pack"
+    agents = root / ".apm/agents"
+    agents.mkdir(parents=True)
+    (root / "pack.toml").write_text(
+        '[pack]\nname = "probe-pack"\n[pack.metadata.agent-plugin.role-fallbacks]\n'
+        f'probe = "{policy}"\n',
+        encoding="utf-8",
+    )
+    (agents / (source + ".md")).write_text(
+        f"---\nname: {source}\ndescription: Test role\ntools:\n---\nRetrieve evidence.\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "dist"
+    sentinel = output / "agent-plugins" / "previous"
+    sentinel.parent.mkdir(parents=True)
+    sentinel.write_text("keep", encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        run_recipe(load_recipe("per-pack-agent-plugin"), [Pack("probe-pack", root)],
+                   output, {"adapter": {}}, aggregate_scope="catalogue")
+    assert sentinel.read_text(encoding="utf-8") == "keep"
+
+
+def test_generated_namespace_rejects_pack_metadata() -> None:
+    """Reserve Copilot host data for the builtin role projector."""
+    metadata = {"pack": {"name": "example", "metadata": {"agent-plugin": {
+        "extensions": {"com.github.copilot": {"agents": ["./override"]}}
+    }}}}
+    with pytest.raises(ValueError, match="inactive"):
+        derive_agent_plugin_manifest(metadata, pack_name="example")
+
+
+def test_role_skill_collision_preserves_last_successful_package(tmp_path: Path) -> None:
+    """Build two distinct skills, then refuse an authored namesake before publishing."""
+    root = tmp_path / "probe-pack"
+    agents = root / ".apm/agents"
+    skills = root / ".apm/skills"
+    agents.mkdir(parents=True)
+    (skills / "caller").mkdir(parents=True)
+    (skills / "caller/SKILL.md").write_text("# Caller\n", encoding="utf-8")
+    (root / "pack.toml").write_text(
+        '[pack]\nname = "probe-pack"\n[pack.metadata.agent-plugin.role-fallbacks]\n'
+        'probe = "child-required"\n',
+        encoding="utf-8",
+    )
+    (agents / "probe.md").write_text(
+        "---\nname: probe\ndescription: Probe a source\ntools: Read\n---\nCollect evidence.\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "dist"
+    package = output / "agent-plugins/probe-pack"
+
+    def build() -> None:
+        run_recipe(
+            load_recipe("per-pack-agent-plugin"), [Pack("probe-pack", root)],
+            output, {"adapter": {}}, aggregate_scope="catalogue",
+        )
+
+    def contents() -> dict[Path, bytes]:
+        return {p.relative_to(package): p.read_bytes() for p in package.rglob("*") if p.is_file()}
+
+    build()
+    previous = contents()
+    assert previous[Path("skills/caller/SKILL.md")].startswith(b"# Caller")
+    assert b"Collect evidence." in previous[Path("skills/probe/SKILL.md")]
+    (skills / "probe").mkdir()
+    (skills / "probe/SKILL.md").write_text("# Authored namesake\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="skill-name-collision"):
+        build()
+    assert contents() == previous

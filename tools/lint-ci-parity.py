@@ -190,6 +190,9 @@ WORKFLOW_SCOPE: dict[str, str | None] = {
     "pack-evals.yml":
         "Runs live model evals against a metered API; deliberately not a local "
         "gate.",
+    "agent-plugin-marketplace.yml":
+        "Path-scoped marketplace rebuild, drift comparison and generator tests. "
+        "These run in their dedicated workflow outside the local build-check chain.",
     "pack-javascript.yml":
         "Remote-only, path-scoped JavaScript verification for canonical pack npm "
         "projects. It deliberately has no local counterpart and is not a general "

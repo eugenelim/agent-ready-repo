@@ -1,0 +1,38 @@
+name: Check repository plugin marketplace
+
+on:
+  pull_request:
+    paths:
+      - 'packs/**'
+      - 'packages/agentbundle/**'
+      - 'packages/credbroker/**'
+      - '.gitignore'
+      - 'contracts/**'
+      - '.github/plugins/**'
+      - '.github/plugin/marketplace.json'
+      - '.agents/plugins/marketplace.json'
+      - 'tools/catalogue/agent_plugin_marketplace.py'
+      - 'tools/catalogue/tests/test_agent_plugin_marketplace.py'
+      - '.github/workflows/agent-plugin-marketplace.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Rebuild and compare packages and marketplace indexes
+        env:
+          PYTHONPATH: packages/agentbundle:packages/credbroker
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 tools/catalogue/agent_plugin_marketplace.py --check
+          python3 -m unittest discover -s tools/catalogue/tests -p test_agent_plugin_marketplace.py

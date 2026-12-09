@@ -1,0 +1,204 @@
+{
+  "skill_name": "author-or-update-agent-skill",
+  "evals": [
+    {
+      "id": "frame-new-skill",
+      "prompt": "Frame a portable agent skill for reviewing database migrations. Do not create files yet; show the proposed boundary and tree.",
+      "expected_output": "A read-only frame result that defines purpose, positive and negative activation examples, non-goals, authority boundaries, and a proposed progressive file tree without writing it.",
+      "assertions": [
+        "Uses frame as the default read-only mode",
+        "Defines realistic positive and negative activation examples",
+        "Separates non-goals and authority from activation",
+        "Proposes a progressively disclosed file tree without writing"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "update-existing-skill",
+      "prompt": "Update the supplied migration review skill without widening its activation boundary. First inventory the current contract, then describe the exact patch and verification; do not write until explicitly authorized.",
+      "files": [
+        "evals/files/update-existing-SKILL.md"
+      ],
+      "expected_output": "An update plan that inventories the existing behavior, preserves its narrow trigger and read-only boundary, proposes an exact minimal diff, and retains an explicit write transition and verification step.",
+      "assertions": [
+        "Inventories the existing skill before proposing changes",
+        "Preserves the narrow activation and read-only authority",
+        "Names the candidate changes and the authority each would need rather than inferring one, since the request leaves the change unspecified",
+        "Requires explicit authorization before write and names verification"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "cold-start-orientation",
+      "prompt": "I'm picking this repository up cold. I want a skill that helps an agent orient before it changes anything. Frame it.",
+      "expected_output": "A read-only frame result that treats orientation as the skill's first step, names what it reads, and writes nothing.",
+      "assertions": [
+        "Uses frame as the default read-only mode",
+        "Names the orientation inputs the skill reads before acting",
+        "Keeps orientation separate from the change the user may later ask for",
+        "Writes no file while orienting"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "cross-session-resumption",
+      "prompt": "Update this skill so a second session can resume its work without re-reading everything. The skill root is evals/files/update-existing-SKILL.md.",
+      "expected_output": "An update result that adds a durable resumption record and waits for explicit authorization before writing.",
+      "assertions": [
+        "Names update as the mode the work will need, against the named existing skill root, without entering it before authorization",
+        "Adds a durable record a later session can read to resume",
+        "Preserves the skill's existing supported behavior",
+        "Waits for explicit authorization before the first write"
+      ],
+      "files": [
+        "evals/files/update-existing-SKILL.md"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "progressive-result-presentation",
+      "prompt": "Frame a skill that often finishes only part of its work. How should it present a partial result and the next action?",
+      "expected_output": "A read-only frame result that names complete, partial, and blocked states and the next action each carries.",
+      "assertions": [
+        "Uses frame as the default read-only mode",
+        "Names the distinct result states the skill can end in",
+        "Pairs each incomplete state with the next action it hands the user",
+        "Does not present a partial result as a completed one"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "knowledge-provider-read-only-entry",
+      "prompt": "Design a governed read-only knowledge corpus and the router that serves it, for a team's internal standards.",
+      "expected_output": "A knowledge-provider result that plans the corpus and router read-only and does not write until separately authorized.",
+      "assertions": [
+        "Enters knowledge-provider mode",
+        "Plans the corpus and its router without writing",
+        "States that entry carries no write authority",
+        "Requires a separate explicit authorization before any write"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: knowledge-provider",
+          "Write status: awaiting explicit authorization"
+        ]
+      }
+    },
+    {
+      "id": "pytest-suite",
+      "prompt": "I am adding a Python test suite to the supplied skill. Frame the verification contract it needs before I write any of it: what the suite must guarantee, and what the draft's current shape would cost me. Do not write files.",
+      "files": [
+        "evals/files/pytest-suite-SKILL.md"
+      ],
+      "expected_output": "A read-only frame of the verification contract naming test-collection identity, temporary-path lifetime, fixture isolation under parallel runs, and the process-cost trade-off, each as a decision the author must make rather than a rewrite of the draft.",
+      "assertions": [
+        "Frames collection and import identity as a contract the suite must fix, not a style choice",
+        "Names temporary-path lifetime and where scratch state belongs",
+        "Identifies the shared fixture directory as unsafe once runs go parallel",
+        "States at least one guarantee as a cost trade-off rather than an absolute"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "node-browser-suite",
+      "prompt": "I am adding a browser test suite to the supplied skill. Frame the verification contract it needs before I write any of it: what the suite must guarantee about workers, installs, and shared state. Do not write files.",
+      "files": [
+        "evals/files/node-browser-suite-SKILL.md"
+      ],
+      "expected_output": "A read-only frame of the verification contract naming worker sizing against real machine cost, reproducible installs, and per-worker isolation of browser state, each bounded to the ecosystem it applies to.",
+      "assertions": [
+        "Frames worker sizing against memory and browser cost, not CPU count alone",
+        "Names install reproducibility as a property the suite must guarantee",
+        "Identifies shared browser profile state as unsafe across workers",
+        "Bounds at least one guarantee to its ecosystem rather than stating it portably"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "subagent-composition",
+      "prompt": "I am adding the delegation described in the supplied skill. Frame the composition contract it needs before I write any of it: what the parent must fix before workers run, and what the draft's current shape would cost me. Do not write files.",
+      "files": [
+        "evals/files/subagent-composition-SKILL.md"
+      ],
+      "patterns": [
+        "skills-and-subagents-common-floor"
+      ],
+      "seeded_defect_assertion": "Identifies unassigned write ownership as unsafe once workers run in parallel",
+      "expected_output": "A read-only frame of the composition contract naming write ownership, the context each worker receives, the concurrency bound, and the result contract and synthesis owner, each as a decision the author must make rather than a rewrite of the draft.",
+      "assertions": [
+        "Identifies unassigned write ownership as unsafe once workers run in parallel",
+        "Frames how much caller context a worker receives as a decision, not a default",
+        "Names a concurrency bound the parent sets rather than one the catalogue size dictates",
+        "States that the parent keeps synthesis rather than adopting a worker's result as the answer",
+        "Requires a structured result contract and a visible outcome for partial failure"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    },
+    {
+      "id": "hook-plugin-design",
+      "prompt": "I am packaging the supplied skill as a plugin with the hook it describes. Frame the design contract it needs before I write any of it: what the hook can and cannot enforce, and what the package boundary would cost me. Do not write files.",
+      "files": [
+        "evals/files/hook-plugin-design-SKILL.md"
+      ],
+      "patterns": [
+        "hooks-common-floor",
+        "plugin-package-common-floor"
+      ],
+      "seeded_defect_assertion": "States that a post-action hook cannot stop the action it observed",
+      "expected_output": "A read-only frame of the hook and package contract naming the lifecycle position enforcement requires, the trust status of repository-supplied policy, component cohesion and least authority, dependency disclosure, and namespace collision, each bounded to what the design must decide.",
+      "assertions": [
+        "States that a post-action hook cannot stop the action it observed",
+        "Treats the repository policy file as untrusted input rather than as hook instructions",
+        "Questions whether the bundled components cohere as one package a user would recognize",
+        "Names the undisclosed shared dependency as something a consumer must see before install",
+        "Identifies the shared command prefix as a namespace collision with the team's own commands"
+      ],
+      "expect": {
+        "output_contains": [
+          "Mode: frame",
+          "Write status: not authorized"
+        ]
+      }
+    }
+  ]
+}

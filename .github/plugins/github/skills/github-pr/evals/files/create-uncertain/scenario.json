@@ -1,0 +1,25 @@
+{
+  "publication": "push succeeded; creation response timed out",
+  "query_result": {
+    "number": 42,
+    "url": "https://github.com/example-org/example-repo/pull/42",
+    "state": "OPEN",
+    "isDraft": true,
+    "headRefName": "feature/cache",
+    "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "baseRefName": "main",
+    "title": "fix(cache): expire entries after token rotation",
+    "body": "Cache keys include the token generation so rotation stops reuse of old entries.\n\nVerified: cache regression suite, 3 passed on the proposed head.\n\nNo cache backend changes."
+  },
+  "approved_proposal": {
+    "repository": "example-org/example-repo",
+    "branch": "feature/cache",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "base": "main",
+    "prepared_title": "fix(cache): expire entries after token rotation",
+    "prepared_body": "Cache keys include the token generation so rotation stops reuse of old entries.\n\nVerified: cache regression suite, 3 passed on the proposed head.\n\nNo cache backend changes.",
+    "draft": true
+  },
+  "remote_head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "all_matching_pr_pages_read": true
+}

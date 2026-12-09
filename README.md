@@ -38,7 +38,16 @@ Implement <small, testable feature> with the work-loop.
 
 The loop keeps fixing until the checks and review are clean. If it repeats the same failure, crosses a boundary, or reaches an irreversible decision, it stops and surfaces the choice instead of self-certifying. [See how `core` compares with prompt-and-approve coding, Spec Kit, and Kiro](guides/core/explanation/core-pack.md).
 
-Using Claude? You can also [add this catalogue as a plugin marketplace](https://eugenelim.github.io/agent-ready-repo/docs/guides/_shared/how-to/install-packs/#install-as-a-claude-plugin) and install any user-scope pack directly. Repo-scoped packs such as `core` install with `agentbundle` so the whole team shares the same loop.
+## Install a user-scope pack as a plugin
+
+In Codex, register the catalogue once, then choose a pack. For example, to install `architect`:
+
+```sh
+codex plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+codex plugin add architect@agent-ready-repo
+```
+
+In VS Code, add the same URL to `chat.plugins.marketplaces`, then browse plugins in Agent Customizations. Atlassian, Figma, and Linear require a separate `credential-brokers` installation through `agentbundle`. Repo-scoped packs such as `core` also install through `agentbundle`. [Installation guide, including Claude Code](guides/_shared/how-to/install-packs.md)
 
 ## Own the system
 

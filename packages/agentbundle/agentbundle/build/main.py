@@ -34,6 +34,7 @@ from agentbundle.build.adapters import ADAPTERS
 from agentbundle.build.hook_wiring_rules import (
     claude_projection_paths,
 )
+from agentbundle.build.projections.copilot_agent_md import render_plugin_role
 from agentbundle.build.projections.plugin_hooks import compile_plugin_hooks
 from agentbundle.build.scope_rails import check_hooks
 from agentbundle.build.validate import validate as validate_instance
@@ -681,7 +682,9 @@ def _validate_agent_plugin_pack_root(pack: Pack) -> None:
         raise _agent_plugin_error(pack.name, "pack-root", "unsafe-source") from exc
 
 
-def _agent_plugin_excluding_primitives(pack: Pack) -> list[str]:
+def _agent_plugin_excluding_primitives(
+    pack: Pack, policies: dict[str, str] | None = None
+) -> list[str]:
     """Return sorted dropped primitives whose canonical source is non-empty."""
     excluded: list[str] = []
     for primitive, relative in _AGENT_PLUGIN_PRIMITIVE_PATHS.items():
@@ -717,6 +720,11 @@ def _agent_plugin_excluding_primitives(pack: Pack) -> list[str]:
             or _is_reparse_point(after)
         ):
             raise _agent_plugin_error(pack.name, primitive, "unsafe-source")
+        if present and primitive == "agent":
+            if policies is None and (pack.path / "pack.toml").exists():
+                policies = _role_policies(pack, _read_agent_plugin_pack_metadata(pack))
+            if policies:
+                continue
         if present:
             excluded.append(primitive)
     return sorted(excluded)
@@ -760,7 +768,7 @@ def _validate_agent_plugin_extension_registry(registry: dict) -> None:
         if not isinstance(owner, str) or not owner or owner in seen_owners:
             raise ValueError("agent-plugin: extension-registry error invalid-owner")
         seen_owners.add(owner)
-        if state not in {"reserved", "active"}:
+        if state not in {"reserved", "generated-only", "active"}:
             raise ValueError("agent-plugin: extension-registry error invalid-state")
         if state == "active":
             if not isinstance(schema_path, str) or not _AGENT_PLUGIN_SCHEMA_PATH_RE.fullmatch(
@@ -1014,7 +1022,10 @@ def derive_agent_plugin_manifest(
         route_metadata_key=route_metadata_key,
     )
     try:
-        json.dumps(pack_toml, allow_nan=False)
+        # Stream validation through the recursive encoder. Python 3.14's
+        # accelerated dumps accepts arbitrarily deep unused metadata.
+        for _ in json.JSONEncoder(allow_nan=False).iterencode(pack_toml):
+            pass
     except (RecursionError, TypeError, ValueError) as exc:
         raise _agent_plugin_error(pack_name, "manifest", "strict-json") from exc
 
@@ -1026,6 +1037,23 @@ def derive_agent_plugin_manifest(
                 raise _agent_plugin_error(pack_name, field, "invalid-metadata")
             if value:
                 manifest[field] = value
+
+    dependencies = pack.get("dependencies", {})
+    if not isinstance(dependencies, dict) or not isinstance(
+        dependencies.get("required", []), list
+    ):
+        raise _agent_plugin_error(pack_name, "dependencies", "invalid-metadata")
+    for dependency in dependencies.get("required", []):
+        if not isinstance(dependency, dict) or not all(
+            isinstance(dependency.get(field), str) and dependency[field].strip()
+            for field in ("catalogue", "pack", "version")
+        ):
+            raise _agent_plugin_error(pack_name, "dependencies", "invalid-metadata")
+        requirement = (
+            f"Requires {dependency['pack']} {dependency['version']} from "
+            f"{dependency['catalogue']} via agentbundle before use."
+        )
+        manifest["description"] = (manifest.get("description", "") + " " + requirement).strip()
 
     maintainers = pack.get("maintainers")
     if isinstance(maintainers, list) and maintainers:
@@ -1070,6 +1098,7 @@ def _collect_agent_plugin_source_files(
     prepared: list[_AgentPluginSourceFile],
     total_bytes: int,
     spool: BinaryIO,
+    routing: bytes = b"",
 ) -> int:
     """Collect one confined input tree into a combined preflight inventory."""
     try:
@@ -1094,6 +1123,10 @@ def _collect_agent_plugin_source_files(
                 max_bytes=_AGENT_PLUGIN_FILE_MAX_BYTES,
                 include_mode=True,
             )
+            if routing and relative == Path("SKILL.md"):
+                contents += routing
+                if len(contents) > _AGENT_PLUGIN_FILE_MAX_BYTES:
+                    raise _agent_plugin_error(pack.name, component, "source-limit")
             total_bytes += len(contents)
             if (
                 len(prepared) + 1 > _AGENT_PLUGIN_FILE_COUNT_MAX
@@ -1228,12 +1261,78 @@ def _agent_plugin_extension_directories(
     return admitted
 
 
+def _role_policies(
+    pack: Pack, metadata: dict, route_metadata_key: str | None = None
+) -> dict[str, str]:
+    """Read the opt-in role names and their explicit execution constraints."""
+    meta = metadata.get("pack", {}).get("metadata", {})
+    if route_metadata_key is None:
+        route_metadata_key = route_lookup.route_agent_plugin.identity_from_contract(
+            _load_distribution_route_contract()
+        )
+    config = meta.get(route_metadata_key, {}) if isinstance(meta, dict) else {}
+    policies = config.get("role-fallbacks", {}) if isinstance(config, dict) else {}
+    if not isinstance(policies, dict) or any(
+        not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", k) or len(k) > 64
+        or v not in ("inline", "child-required", "foreground-controller")
+        for k, v in policies.items()
+    ):
+        raise _agent_plugin_error(pack.name, "agent", "invalid-role-policy")
+    return policies
+
+
+def _plugin_role_files(
+    pack: Pack, policies: dict[str, str], skills: list[Path], copilot_dispatch: str
+) -> dict[Path, bytes]:
+    """Render declared roles from confined bytes before publishing any output."""
+    if not policies:
+        return {}
+    allocations = _load_agent_plugin_extension_registry()["namespace"]
+    if allocations.get("com.github.copilot") != {
+        "owner": "copilot-profile", "state": "generated-only"
+    }:
+        raise _agent_plugin_error(pack.name, "agent", "unallocated-namespace")
+    root = pack.path / ".apm/agents"
+    sources = list_confined_regular_files(
+        pack.path, root, max_files=_AGENT_PLUGIN_FILE_COUNT_MAX, max_depth=1
+    )
+    if {p.relative_to(root).as_posix() for p in sources} != {
+        name + ".md" for name in policies
+    }:
+        raise _agent_plugin_error(pack.name, "agent", "role-policy-mismatch")
+    if {p.name.casefold() for p in skills}.intersection(policies):
+        raise _agent_plugin_error(pack.name, "agent", "skill-name-collision")
+    result: dict[Path, bytes] = {}
+    size = 0
+    for source in sorted(sources):
+        role = source.stem
+        raw = read_confined_regular_file(
+            pack.path, source, max_bytes=_AGENT_PLUGIN_FILE_MAX_BYTES
+        )
+        try:
+            skill, native = render_plugin_role(role, raw.decode(), policies[role])
+        except ValueError as exc:
+            raise _agent_plugin_error(pack.name, "agent", "invalid-role") from exc
+        for dest, content in (
+            (Path("skills") / role / "SKILL.md", skill),
+            (Path("com.github.copilot/agents") / (role + ".agent.md"), native),
+        ):
+            encoded = (content + copilot_dispatch).encode()
+            size += len(encoded)
+            if len(encoded) > _AGENT_PLUGIN_FILE_MAX_BYTES or size > _AGENT_PLUGIN_TOTAL_BYTES_MAX:
+                raise _agent_plugin_error(pack.name, "agent", "source-limit")
+            result[dest] = encoded
+    return result
+
+
 def _prepare_agent_plugin(
-    pack: Pack, spool: BinaryIO, *, route_metadata_key: str | None = None
+    pack: Pack, spool: BinaryIO, *, route_metadata_key: str | None = None,
+    metadata: dict | None = None,
 ) -> _PreparedAgentPlugin:
     """Preflight skill and declared extension inputs before output mutation."""
     _validate_agent_plugin_pack_root(pack)
-    metadata = _read_agent_plugin_pack_metadata(pack)
+    if metadata is None:
+        metadata = _read_agent_plugin_pack_metadata(pack)
     if route_metadata_key is None:
         route_metadata_key = route_lookup.route_agent_plugin.identity_from_contract(
             _load_distribution_route_contract()
@@ -1245,7 +1344,46 @@ def _prepare_agent_plugin(
     )
     prepared: list[_AgentPluginSourceFile] = []
     total_bytes = 0
-    for skill_directory in _agent_plugin_skill_directories(pack):
+    skills = _agent_plugin_skill_directories(pack)
+    policies = _role_policies(pack, metadata, route_metadata_key)
+    routing = b""
+    copilot_dispatch = ""
+    if policies:
+        names = ", ".join(sorted(policies))
+        agent_ids = ", ".join(f"`{pack.name}:{role}`" for role in sorted(policies))
+        copilot_dispatch = (
+            "\n\n## Copilot agent names\n\n"
+            f"In GitHub Copilot CLI, dispatch this plugin's agents by their registered "
+            f"identifiers: {agent_ids}. The calling session launches each required "
+            "agent separately. A child that needs another role returns the request "
+            "to its caller. Relay consent questions to the user and resume from "
+            "their answer. In other Copilot hosts, resolve the matching role in "
+            "this plugin's registered agents. If it is absent, apply the role's "
+            "fallback requirements.\n"
+        )
+        controllers = "".join(
+            f"In Codex, run {role} as the current user-facing controller by opening "
+            "its packaged role skill. Apply its foreground execution requirements. "
+            for role, policy in sorted(policies.items()) if policy == "foreground-controller"
+        )
+        routing = (
+            "\n\n## Plugin role dispatch\n\n"
+            f"{controllers}{'For delegation, follow the rules below. ' if controllers else ''}"
+            f"For these roles ({names}), use the native agent only when the host "
+            "enforces the declared tool allowlist and required context isolation. When "
+            "either guarantee is unavailable, open the same-named role skill in this plugin "
+            "and apply its execution requirements before invoking the procedure. "
+            "Use this dispatch wherever the workflow or a reference invokes the role.\n"
+            f"{copilot_dispatch}"
+        ).encode()
+    role_files = _plugin_role_files(pack, policies, skills, copilot_dispatch)
+    for path, data in role_files.items():
+        prepared.append(_AgentPluginSourceFile(path, spool.tell(), len(data), False))
+        spool.write(data)
+        total_bytes += len(data)
+    if len(prepared) > _AGENT_PLUGIN_FILE_COUNT_MAX:
+        raise _agent_plugin_error(pack.name, "agent", "source-limit")
+    for skill_directory in skills:
         total_bytes = _collect_agent_plugin_source_files(
             pack,
             skill_directory,
@@ -1254,6 +1392,7 @@ def _prepare_agent_plugin(
             prepared,
             total_bytes,
             spool,
+            routing,
         )
     extension_directories = _agent_plugin_extension_directories(pack, manifest)
     for namespace, extension_directory in sorted(extension_directories.items()):
@@ -1319,7 +1458,9 @@ def _run_per_pack_agent_plugin(
     with tempfile.TemporaryFile(mode="w+b", dir=output_dir) as spool:
         for pack in packs:
             _validate_agent_plugin_pack_root(pack)
-            primitives = _agent_plugin_excluding_primitives(pack)
+            metadata = _read_agent_plugin_pack_metadata(pack)
+            policies = _role_policies(pack, metadata, resolved_route.identity)
+            primitives = _agent_plugin_excluding_primitives(pack, policies)
             if primitives:
                 excluded[pack.name] = primitives
                 continue
@@ -1328,6 +1469,7 @@ def _run_per_pack_agent_plugin(
                     pack,
                     spool,
                     route_metadata_key=resolved_route.identity,
+                    metadata=metadata,
                 )
             )
 

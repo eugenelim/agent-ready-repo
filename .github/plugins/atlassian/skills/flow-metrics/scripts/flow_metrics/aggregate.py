@@ -1,0 +1,248 @@
+"""Aggregation — percentiles, throughput, WIP, Flow Load, Flow
+Distribution, defect ratio, rework rate, flow efficiency.
+
+:func:`aggregate` consumes an :class:`Iterator[PerIssueRow]` exactly
+once. Per-metric float lists accumulate as rows stream through; scalar
+counters and per-day WIP samples update inline. After the stream is
+drained, qualifying nearest ranks are rounded once at output.
+
+The aggregator owns the zero-denominator / unmapped-issuetype /
+delivered-without-commitment counters that the notes collector turns
+into ``notes`` lines. The cohort split, the cache, output filtering and
+rendering, and notes wording are downstream.
+
+Stdlib only. Python >= 3.10.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any, Iterator, Mapping
+
+from .config import StateConfig
+from .per_issue import NO_TEAM, PerIssueRow
+
+PERCENTILE_DECIMALS = 4
+
+FLOW_DISTRIBUTION_BUCKETS = ("feature", "defect", "debt", "risk", "subtask", "other")
+SUBTASK_BUCKET = "subtask"
+OTHER_BUCKET = "other"
+
+
+_round = round  # rebound here so percentile-rounding can be monkey-patched
+# independently of the per-metric scalar rounds below.
+
+
+@dataclass(frozen=True)
+class PercentileStat:
+    """Median / p75 / p90 + sample count.
+
+    Each unsupported tail stays null while the sample count remains visible.
+    """
+    p50: float | None
+    p75: float | None
+    p90: float | None
+    n: int
+
+
+@dataclass(frozen=True)
+class AggregateBlock:
+    """Flat one-field-per-metric aggregate.
+
+    Carries every metric the spec defines; the renderer's serializer filters to
+    ``--metrics``. Notes-block counters live alongside the metrics so the
+    aggregator's single pass is the only place that needs to touch the
+    raw row stream.
+    """
+
+    cycle_time_hours: PercentileStat
+    lead_time_hours: PercentileStat
+    flow_time_hours: PercentileStat  # alias of lead_time_hours, byte-equal
+    throughput: int
+    wip: int
+    flow_load: float
+    rework_rate: float | None
+    flow_efficiency: PercentileStat
+    flow_distribution: Mapping[str, float]
+    flow_distribution_denominator: int
+    defect_ratio: float
+    # Notes-block counters (the notes collector wordsmiths them into notes lines).
+    cancelled_in_window: int
+    delivered_without_commitment: int
+    flow_efficiency_zero_denominator: int
+    unmapped_issuetype: int
+    flow_load_sample_count: int
+
+
+def _percentiles(values: list[float], teams: set[str] | None = None) -> PercentileStat:
+    """Publish a nearest rank only when the observed sample can support its tail."""
+    ordered = sorted(values)
+    n = len(ordered)
+
+    if teams is not None and (len(teams) != 1 or NO_TEAM in teams):
+        return PercentileStat(None, None, None, n)
+
+    def rank(p: float) -> float | None:
+        minimum = math.ceil(math.log1p(-0.95) / math.log(p))
+        if n < minimum:
+            return None
+        return _round(ordered[math.ceil(p * n) - 1], PERCENTILE_DECIMALS)
+
+    return PercentileStat(p50=rank(0.5), p75=rank(0.75), p90=rank(0.9), n=n)
+
+
+def aggregate(
+    rows: Iterator[PerIssueRow],
+    window: Any,
+    config: StateConfig,
+    *,
+    include_subtasks: bool = False,
+    team_scope: str | None = None,
+) -> AggregateBlock:
+    """Single-pass aggregation over ``rows``.
+
+    Consumes the iterator exactly once. Per-metric float lists buffer
+    only the values that contribute to a percentile (subtasks excluded
+    by default — they're added back when ``include_subtasks=True``);
+    per-day WIP samples are summed column-wise across rows so the peak
+    additional memory is ``O(days_in_window + delivered_count)`` rather
+    than ``O(rows)``.
+
+    ``config`` is reserved for future metric-config hooks (e.g., a
+    rework-signal override at aggregate time). The aggregator does not
+    read it today — every populated PerIssueRow already carries the
+    state-config-derived booleans — but threading it keeps the
+    signature stable for the cache and downstream stages.
+    """
+    del config  # reserved; rows are pre-derived against state config
+
+    sample_count = (window.to_date - window.from_date).days + 1
+    per_day_wip: list[int] = [0] * sample_count
+
+    cycle_times: list[float] = []
+    lead_times: list[float] = []
+    flow_effs: list[float] = []
+
+    cycle_teams: set[str] = set()
+    lead_teams: set[str] = set()
+    efficiency_teams: set[str] = set()
+    throughput = 0
+    wip = 0
+    cancelled = 0
+    delivered_without_commitment = 0
+    flow_efficiency_zero_denominator = 0
+    unmapped_issuetype = 0
+    rework_numerator = 0
+
+    buckets: dict[str, int] = dict.fromkeys(FLOW_DISTRIBUTION_BUCKETS, 0)
+
+    for row in rows:
+        if row.delivered_in_window:
+            raw_bucket = row.issuetype_bucket or OTHER_BUCKET
+            # Custom user-configured buckets (anything outside the spec's
+            # standard six) funnel to "other" for the AggregateBlock's
+            # fixed-shape distribution. They are NOT counted as unmapped
+            # — only per-issue derivation's None-mapped-to-"other" sink
+            # (raw issuetype not in any user bucket) signals "unmapped"
+            # for the notes line.
+            bucket = raw_bucket if raw_bucket in buckets else OTHER_BUCKET
+            buckets[bucket] += 1
+            if raw_bucket == OTHER_BUCKET:
+                unmapped_issuetype += 1
+
+            # Rework numerator: sum across ALL delivered-in-window rows
+            # (spec: numerator-population is delivered-in-window even
+            # when subtasks are excluded from the throughput denominator).
+            rework_numerator += row.rework_count
+
+            is_subtask = bucket == SUBTASK_BUCKET
+            if include_subtasks or not is_subtask:
+                throughput += 1
+                members = (team_scope,) if team_scope else row.teams or (row.team,)
+                if row.lead_time_hours is not None:
+                    lead_teams.update(members)
+                    lead_times.append(row.lead_time_hours)
+                if row.cycle_eligible:
+                    if row.cycle_time_hours is not None:
+                        cycle_teams.update(members)
+                        cycle_times.append(row.cycle_time_hours)
+                    if row.flow_efficiency is not None:
+                        efficiency_teams.update(members)
+                        flow_effs.append(row.flow_efficiency)
+                    else:
+                        # Cycle-eligible but ``(active_t + wait_t) == 0``
+                        # — excluded from the flow_efficiency percentile
+                        # array, surfaced in notes by the notes collector.
+                        flow_efficiency_zero_denominator += 1
+                else:
+                    delivered_without_commitment += 1
+
+        if row.cancelled_in_window:
+            cancelled += 1
+
+        if row.wip_at_to:
+            wip += 1
+
+        # Per-day WIP samples sum column-wise. Tolerate rows whose
+        # ``wip_samples`` length differs from ``sample_count`` (e.g.,
+        # synthetically constructed rows in tests that don't exercise
+        # Flow Load) — only contributions inside the window count.
+        for i, sample in enumerate(row.wip_samples):
+            if i >= sample_count:
+                break
+            if sample:
+                per_day_wip[i] += 1
+
+    cycle_stat = _percentiles(cycle_times, cycle_teams)
+    lead_stat = _percentiles(lead_times, lead_teams)
+    flow_eff_stat = _percentiles(flow_effs, efficiency_teams)
+    # Flow Time aliases Lead Time byte-for-byte; the spec is explicit
+    # that flow_time_hours is the same value, not a separate computation.
+    flow_time_stat = lead_stat
+
+    flow_load = (sum(per_day_wip) / sample_count) if sample_count > 0 else 0.0
+
+    distribution_denominator = sum(buckets.values())
+    if distribution_denominator > 0:
+        distribution_ratios: dict[str, float] = {
+            b: round(buckets[b] / distribution_denominator, PERCENTILE_DECIMALS)
+            for b in FLOW_DISTRIBUTION_BUCKETS
+        }
+    else:
+        distribution_ratios = dict.fromkeys(FLOW_DISTRIBUTION_BUCKETS, 0.0)
+
+    defect_ratio = distribution_ratios["defect"]
+
+    rework_rate: float | None = None
+    if throughput > 0:
+        rework_rate = round(rework_numerator / throughput, PERCENTILE_DECIMALS)
+
+    return AggregateBlock(
+        cycle_time_hours=cycle_stat,
+        lead_time_hours=lead_stat,
+        flow_time_hours=flow_time_stat,
+        throughput=throughput,
+        wip=wip,
+        flow_load=round(flow_load, PERCENTILE_DECIMALS),
+        rework_rate=rework_rate,
+        flow_efficiency=flow_eff_stat,
+        flow_distribution=distribution_ratios,
+        flow_distribution_denominator=distribution_denominator,
+        defect_ratio=defect_ratio,
+        cancelled_in_window=cancelled,
+        delivered_without_commitment=delivered_without_commitment,
+        flow_efficiency_zero_denominator=flow_efficiency_zero_denominator,
+        unmapped_issuetype=unmapped_issuetype,
+        flow_load_sample_count=sample_count,
+    )
+
+
+__all__ = [
+    "AggregateBlock",
+    "FLOW_DISTRIBUTION_BUCKETS",
+    "OTHER_BUCKET",
+    "PERCENTILE_DECIMALS",
+    "PercentileStat",
+    "SUBTASK_BUCKET",
+    "aggregate",
+]
