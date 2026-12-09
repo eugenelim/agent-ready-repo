@@ -33,7 +33,8 @@ def generate(destination: Path) -> None:
         subprocess.run(
             [
                 sys.executable, "-m", "agentbundle.catalogue_tooling.user_plugins",
-                str(ROOT / "packs"), str(build), "--exclude", "credential-brokers",
+                str(ROOT / "packs"), str(build), "--recipe", "per-pack-agent-plugin",
+                "--exclude", "credential-brokers",
             ],
             check=True,
         )

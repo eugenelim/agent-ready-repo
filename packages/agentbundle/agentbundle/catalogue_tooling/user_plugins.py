@@ -6,8 +6,10 @@ import argparse
 from pathlib import Path
 
 from agentbundle.build.main import (
+    _load_distribution_route_contract,
     _read_agent_plugin_pack_metadata,
-    discover_packs,
+    _resolve_distribution_route,
+    _route_operations,
     load_recipe,
     run_recipe,
 )
@@ -19,19 +21,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packs_dir", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--recipe", required=True)
     parser.add_argument("--exclude", action="append", default=[])
     args = parser.parse_args()
+    recipe = load_recipe(args.recipe)
+    route = _resolve_distribution_route(recipe, _load_distribution_route_contract())
     packs = [
         pack
-        for pack in discover_packs(args.packs_dir, diagnostic_route="agent-plugin")
+        for pack in route.behavior.discover_packs(args.packs_dir, _route_operations())
         if pack.name not in args.exclude
         and "user" in _allowed_scopes(_read_agent_plugin_pack_metadata(pack))
     ]
     run_recipe(
-        load_recipe("per-pack-agent-plugin"), packs, args.output,
+        recipe, packs, args.output,
         {"adapter": {}}, aggregate_scope="catalogue",
     )
-    packages = args.output / "agent-plugins"
+    packages = args.output / route.output_subdir
     if {pack.name for pack in packs} != {path.name for path in packages.iterdir()}:
         raise ValueError("portable build omitted a marketplace pack")
 
