@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the package targets pre-1.0 semver — a minor bump on a 0.x release MAY be
 breaking.
 
+## [0.61.0] — 2026-12-08
+
+### Added
+
+- The Agent Plugins exporter generates portable role skills and native Copilot
+  agents from declared pack roles. Roles can require a separate context and
+  host-enforced tools. Plugins disclose required external packs in their
+  manifests.
+
 ## [0.60.5] — 2026-11-26
 
 ### Fixed

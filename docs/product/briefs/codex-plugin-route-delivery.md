@@ -30,6 +30,8 @@ Four slices. Hard predecessors: [FEAT-0020](../intents/FEAT-0020-distribution-ro
 
 ## Proposed slices
 
+**Incremental delivery, December 8, 2026.** The shared portable route supplies Codex marketplace discovery, a deterministic package tree, an offline freshness check and Git-backed installation evidence for 15 packs. Reuse that index and its tests when evaluating C2. C1 still needs cross-publisher trigger parity. C2 still needs the native route entry and package contract, C3 owns hook semantics, and C4 owns publisher identity and branch controls. The checked-in portable catalogue uses a read-only CI check. [Portable marketplace verification](../../specs/repository-agent-plugin-marketplace/verification.md)
+
 | # | Slice | Primary owning surface | Verification | Gating |
 | --- | --- | --- | --- | --- |
 | C1 | Extend the roster parity check (`tools/lint-plugin-roster.py`) from one hard-wired publisher workflow to a declared list of publishers, each naming its workflow file and job inputs. The user-scope eligibility rule is already one shared helper in `tools/pack_scope.py`, and a workflow path filter cannot read a file, so no new contract file is extracted. Alone it has one entry (Claude); C4 adds Codex. | `tools/lint-plugin-roster.py`, tests | Mutation cases: a synthetic publisher whose filter omits a rostered pack's path fails, and one that lists a path outside its expected inputs fails | None. Independent. |

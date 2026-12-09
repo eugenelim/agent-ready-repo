@@ -14,6 +14,26 @@ python -m pip install agentbundle
 
 Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 
+## What's new in 0.61.0
+
+Agentbundle can export pack subagents as portable skills and native Copilot
+agents. Each role declares when it can run inline and when it requires a
+separate agent. Workflows that require independent review keep that gate open
+if the host cannot enforce the reviewer's limits.
+
+The agent-ready-repo catalogue offers 15 user-scope packs through one Git
+marketplace. In Codex, for example, install Architect with:
+
+```bash
+codex plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+codex plugin add architect@agent-ready-repo
+```
+
+In VS Code, add the same URL to `chat.plugins.marketplaces`, then browse plugins
+in Agent Customizations. Atlassian, Figma and Linear require a separate
+`credential-brokers` installation before credentialed work.
+[Pack installation guide](https://github.com/eugenelim/agent-ready-repo/blob/main/guides/_shared/how-to/install-packs.md)
+
 ## What's new in 0.60.5
 
 Codex subagents use supported Astra, Sol, and Luna models, with role-specific

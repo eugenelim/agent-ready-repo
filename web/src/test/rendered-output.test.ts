@@ -446,16 +446,18 @@ describe.skipIf(!docsBuilt)('built docs output', () => {
   });
 
   // spec/docs-site-rail-shell AC7.
-  it('AC7: the docs home is the Intro with both install routes', () => {
+  it('AC7: the docs home is the Intro with install commands for each host', () => {
     const d = doc(DOCS_HOME);
     expect(d.querySelector('h1#_top')?.textContent?.trim()).toBe('Intro');
     for (const group of d.querySelectorAll('starlight-tabs')) {
       const tabs = [...group.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-      expect(tabs).toEqual(['agentbundle', 'Claude plugin']);
+      expect(tabs).toEqual(['agentbundle', 'Claude plugin', 'Codex or VS Code']);
     }
     const code = [...d.querySelectorAll('main pre')].map((pre) => pre.textContent ?? '').join('\n');
     expect(code).toContain('agentbundle install --pack core');
     expect(code).toContain('claude plugin install');
+    expect(code).toContain('codex plugin add architect@agent-ready-repo');
+    expect(code).toContain('/plugin install architect@agent-ready-repo');
     const headings = [...d.querySelectorAll('main h2')].map((h) => h.textContent?.trim());
     expect(headings).toContain('Install');
     expect(headings).toContain('Make your first request');

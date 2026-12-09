@@ -14,7 +14,7 @@ aliases:
 
 # Install packs for your agent
 
-Install a pack and your agent picks up its skills in the next session. You need [`agentbundle`](install-agentbundle.md).
+Install a pack and your agent picks up its skills in the next session. For a direct install, set up [`agentbundle`](install-agentbundle.md).
 
 ## Install a pack
 
@@ -77,6 +77,36 @@ See every file an install would write, without writing anything:
 ```bash
 agentbundle install --pack core --dry-run
 ```
+
+## Install as a Codex or VS Code plugin
+
+Use this repository URL as your marketplace source. In Codex CLI, add it once and install a pack by name:
+
+```bash
+codex plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+codex plugin add architect@agent-ready-repo
+```
+
+In VS Code with the Copilot harness, enter these commands in chat:
+
+```text
+/plugin marketplace add https://github.com/eugenelim/agent-ready-repo.git
+/plugin install architect@agent-ready-repo
+```
+
+To install from the VS Code interface, add `https://github.com/eugenelim/agent-ready-repo.git` to the `chat.plugins.marketplaces` setting. Open **Agent Customizations**, select **Browse**, and choose **Architect**. Manage the plugin through the same interface you used to install it. [VS Code plugin reference](https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference)
+
+To check the installation, ask Architect to draft a concept for adding notifications to your project. A short concept with options and trade-offs is your first result.
+
+During workflows that call a specialist, the pack can use a native agent or hand the role's skill to a separate agent with the required tool limits. Desk Research can do retrieval inline when the session enforces those limits. If a workflow needs independent review and no suitable reviewer is available, the review stays open.
+
+For Atlassian, Figma or Linear, install the required broker pack before using credentialed skills. For Codex, run this command. In VS Code, replace `codex` with `copilot`:
+
+```bash
+agentbundle install --pack credential-brokers --scope user --adapter codex
+```
+
+Run the installed `credential-setup` skill to configure the service account you intend to use. The plugin marketplace leaves broker installation and credential setup to you.
 
 ## Install as a Claude plugin
 

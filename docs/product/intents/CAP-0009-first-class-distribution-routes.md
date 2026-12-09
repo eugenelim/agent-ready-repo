@@ -62,6 +62,7 @@ than silently widening the delivered MCP boundary.
 6. **Kiro profile** — [FEAT-0023: Kiro Power route profile](FEAT-0023-kiro-power-route-profile.md)
 7. **Migration and claims** — [FEAT-0024: Claude manifest migration and support claims](FEAT-0024-claude-manifest-migration-support-claims.md)
 8. **Deferred acquisition trust** — [FEAT-0025: Registry-acquired MCP servers](FEAT-0025-registry-acquired-mcp-servers.md)
+9. **Portable repository marketplace** — [FEAT-0042: Install a user pack from the catalogue URL](FEAT-0042-repository-agent-plugin-marketplace.md)
 
 ## Readiness
 
