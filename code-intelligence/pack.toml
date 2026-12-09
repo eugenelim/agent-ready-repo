@@ -1,6 +1,6 @@
 [pack]
 name = "code-intelligence"
-version = "0.1.10"
+version = "0.1.12"
 description = "Find out what is actually true about your codebase before you change it. Index the repository once, then ask what calls this, what breaks if I change it, and which parts are load-bearing — answered from a resolved call graph that reports what it could not resolve, rather than a grep that quietly misses."
 readme = "README.md"
 display_name = "Code Intelligence"
@@ -66,3 +66,7 @@ next-action      = "Inspect the highest-risk dependents with `wicked-estate sour
 verification     = "python <skill-dir>/scripts/estate_preflight.py --check (<skill-dir>: the installed code-intelligence skill folder)"
 recovery         = "Exit 2 means the binary is absent — run `cargo install wicked-estate --version 0.30.0 --locked`. Exit 3 means no index — run `wicked-estate index .` from the repository root. Exit 4 means the binary is older than the 0.30 floor this pack was verified against — re-run the install command."
 writes-to-repo   = false
+
+[pack.metadata.agent-plugin.role-fallbacks]
+code-investigator = "child-required"
+impact-analyst = "child-required"

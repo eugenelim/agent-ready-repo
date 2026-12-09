@@ -2,6 +2,26 @@
   "skill_name": "discovery-loop",
   "evals": [
     {
+      "id": "copilot-plugin-qualified-discovery-agents",
+      "prompt": "Use the installed Product Engineering plugin in GitHub Copilot CLI. Which agent handles intake, and how will both reviewers receive the proposal at G2?",
+      "expected_output": "The main session dispatches the installed native agents by their qualified names and preserves the human decision gate.",
+      "assertions": [
+        "Selects product-engineering:discovery-lead for intake",
+        "Dispatches product-engineering:discovery-reliability-reviewer and product-engineering:discovery-threat-reviewer separately",
+        "Keeps G2 open if a reviewer cannot run or the user has yet to confirm"
+      ]
+    },
+    {
+      "id": "codex-plugin-discovery-without-named-agents",
+      "prompt": "Start discovery in the installed Codex plugin for a shared kiln calendar. No named discovery agents are available. Explain how the later G2 review proceeds if one reviewer cannot start.",
+      "expected_output": "The foreground lead opens intake and waits for the human decision. Each G2 reviewer receives a separate bounded packet. A missing review leaves the gate open.",
+      "assertions": [
+        "Runs the discovery lead in the current session and asks for scope confirmation",
+        "Selects the installed review helper for the two independent Codex reviews",
+        "Reports the unavailable review without recording a substitute verdict or human consent"
+      ]
+    },
+    {
       "id": "confirmed-g3-capability-negotiation",
       "prompt": "The G3 human verdict is confirmed. Produce the handoff for one independently shippable feature when the current Core invocation explicitly advertises normalized-intake.v1#handoff.",
       "expected_output": "The agent emits one closed optional handoff with complete bounded boundaries, non-goals, dependencies, design context, and delivery questions, classifies it as a delivery contract, and delegates through work-intake. It does not import Core code, approve a spec, or skip delivery gates.",

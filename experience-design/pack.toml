@@ -1,6 +1,6 @@
 [pack]
 name = "experience-design"
-version = "4.2.3"
+version = "4.2.5"
 description = "Start from what the customer is trying to do and end at a screen someone could build. Journey, copy, flows, visual craft — and a reviewer that asks about the empty state and the focus ring you forgot."
 readme = "README.md"
 display_name = "Experience Design"
@@ -77,3 +77,6 @@ starter-task     = "Map a customer journey for a key user scenario in your produ
 starter-prompt   = "Create a customer journey map for a user who wants to onboard to our product for the first time."
 expected-result  = "A journey map file in docs/design/journeys/ with the onboarding flow's stages, user actions, touchpoints, and pain points."
 next-action      = "Use the journey map to identify the most painful step and open a brief to improve it."
+
+[pack.metadata.agent-plugin.role-fallbacks]
+experience-reviewer = "child-required"
