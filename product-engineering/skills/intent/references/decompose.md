@@ -16,6 +16,13 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
+For a tracker-owned intent, read the current parent issue. Create each accepted
+child and its native parent edge through the authorized tracker path. Keep the
+cut rationale and later pilot findings on the issue. In reconciled mode check
+both copies and apply field ownership before writing either side. Use
+[Tracker intents](tracker-intents.md) through handoff. A build still enters
+the chosen repository's delivery gates.
+
 Before decomposing, confirm:
 
 1. The intent's riskiest assumption has **survived** `intent de-risk`. Don't fan
@@ -122,7 +129,7 @@ capability. Also offer to cut.
    a fixed scoring formula. Discovery's backlog bridge reads the `rank` to order the
    handoff to `work-loop`.
 
-6. **Project onto a tracker (optional, one-way).** If the team uses a tracker,
+6. **Project onto a tracker (optional, one-way).** For a repo-owned tree with a tracker projection,
    render the tree onto it per `references/tracker-projection.md` — `none`
    (markdown only), Linear (lean; collapse), or Jira Align (deep; expand). The
    canonical tree is the source; the tracker is a render. **One-way only** —

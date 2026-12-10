@@ -25,8 +25,12 @@ Before framing, confirm:
    business. If the work is a pure refactor or chore with no user-facing
    outcome, it doesn't need an intent; say so.
 3. This skill ships the `intent` template at `assets/intent-template.md`.
-   Resolve where to write it using the config-driven procedure below, then
+   For a repository intent, resolve where to write it using the config-driven procedure below, then
    write it to `<output_dir>/intents/<slug>.md`; fill what you have.
+   For tracker-owned shaping use the same fields on the issue. Skip repository
+   layout, root stamping and file creation throughout the frame, including
+   optional reviews. For reconciled shaping use the agreed field owners and
+   comparison in [Tracker intents](tracker-intents.md).
 
 ## Procedure
 
@@ -34,8 +38,7 @@ Before framing, confirm:
    `references/scale-intake.md`: **infer** Scale from the workspace (app code +
    a single component → `app`; no app code / many component pointers →
    `business-unit`), **confirm** it with the user, and **ask** only when it's
-   genuinely ambiguous. Stamp `Scale:` on the intent (and the `docs/product/`
-   root on first run). Then ask **greenfield or brownfield** for *this* intent —
+   genuinely ambiguous. Stamp `Scale:` on the intent (and, for repository-owned shaping, the `docs/product/` root on first run). Then ask **greenfield or brownfield** for *this* intent —
    it gates one thing only (step 5).
 
 2. **Consult the enterprise's knowledge — only if a surface is present.** If you
@@ -99,7 +102,7 @@ Before framing, confirm:
    line each. Don't test them here; `intent de-risk` picks the riskiest and
    predeclares a kill condition. Leave `Decomposition` empty.
 
-7. **Hand off.** Resolve `output_dir` using the config-driven procedure below and
+7. **Hand off.** For repository-owned output, resolve `output_dir` using the config-driven procedure below and
    record the intent at `<output_dir>/intents/<slug>.md` (file-per-slug — a single
    file handed downstream, not a per-topic folder). When running the
    discovery-traceability chain, stamp the intent's optional `Kind:`
@@ -146,7 +149,22 @@ The handoff must not select engagement mode, visual direction, typography,
 color, layout, motion, first-viewport composition, a signature interaction, or
 an implementation approach. Leave those decisions downstream.
 
+## Offer evidence at the chosen level
+
+After selecting the altitude, name the uncertainty and offer a bounded next
+action. For strategy or vision, research the audience or outcome. For a
+capability, investigate adoption or a subsystem boundary. For a feature,
+check user evidence or a design constraint that changes the cut. Offer
+`desk-research` for evidence and the design route below for a system question.
+When the corresponding pack is unavailable, offer to inspect permitted primary
+sources directly or compare the design options in the current session. Wait
+for acceptance. Attribute the finding, source, limits and remaining question
+to the same intent. Show the proposed issue edit through its authorized write
+path. A declined offer leaves the frame usable.
+
 ## System-shape questions
+
+The bounded design comparison above is available directly. Mention an optional pack only when it is installed.
 
 Framing sometimes hits a question about system shape: how to integrate, what
 stack is mandated, which reference architecture applies, or why a past design
