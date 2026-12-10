@@ -677,6 +677,10 @@ jobs:
           tests/roster/test_intent_status_table_parity.py
           tests/roster/test_intent_template_shape_conformance.py
 
+      - name: pytest installed tracker shaping journey (roster-owned)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tests/roster/test_tracker_shaping_journey.py
+
       # design-output-addressing (T10): the first three experience-design
       # contracts are repository-level. The guide-agreement classifier reads
       # guides/ as well as packs/, and the write-declaration and

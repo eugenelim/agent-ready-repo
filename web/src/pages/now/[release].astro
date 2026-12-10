@@ -59,7 +59,8 @@ const changelogHref = `${withBase('/docs/changelog/')}#${group.changelogAnchor}`
             {highlight.segments.map((segment) => (
               segment.type === 'strong' ? <strong>{segment.value}</strong>
               : segment.type === 'code' ? <code>{segment.value}</code>
-              : <Fragment>{segment.value}</Fragment>
+              : segment.type === 'guide' ? <a href={withBase(segment.href)}>{segment.value}</a>
+                : <Fragment>{segment.value}</Fragment>
             ))}
           </li>
         ))}

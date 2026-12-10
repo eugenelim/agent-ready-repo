@@ -1,5 +1,8 @@
 # Tracker projection
 
+This table describes outbound projection from repository-owned artifacts. For
+tracker-owned and reconciled shaping, use [Tracker intents](tracker-intents.md).
+
 A team uses its organization's selected tracker to coordinate work. The canonical
 intent and brief determine the meaning of that work. The profile maps each
 canonical level to the representation its tracker supports.

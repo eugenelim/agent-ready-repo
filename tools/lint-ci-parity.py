@@ -701,6 +701,8 @@ _LOCAL_STEP_DISPOSITION: dict[str, tuple[str, str]] = {
         LOCAL("test-after-build-check"),
     "pytest typed-ordinal owner parity and equivalence (roster-owned)":
         LOCAL("test-after-build-check"),
+    "pytest installed tracker shaping journey (roster-owned)":
+        LOCAL("test-after-build-check"),
     "pytest intent shape contract cross-tree claims (roster-owned)":
         LOCAL("test-after-build-check"),
     "pytest human approval gates pinned (roster-owned)":
@@ -1186,6 +1188,7 @@ _GATE_MAIN_CHECKS = (
     "pytest catalogue manifest schema parity (roster-owned)",
     "pytest repo-governance standalone (roster-owned)",
     "pytest lifecycle record parent schema agreement (roster-owned)",
+    "pytest installed tracker shaping journey (roster-owned)",
     "pytest intent shape contract cross-tree claims (roster-owned)",
     "pytest typed-ordinal owner parity and equivalence (roster-owned)",
     "pytest portable-catalogue-authentication packaging (roster-owned)",

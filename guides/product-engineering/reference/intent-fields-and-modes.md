@@ -265,3 +265,9 @@ record decide the direction; tracker object names do not.
 | story-as-trace | AC checklist | sub-issue | Story / sub-task |
 
 v1 ships the **mapping**, not a live API; a story is a *trace* of a spec, never the decomposition unit. Live tracker sync is a later pack.
+
+## Azure Boards parent queries and revision checks
+
+For a direct-links query that finds items without a parent, the WIQL link type is `System.LinkTypes.Hierarchy-Reverse` with `MODE (DoesNotContain)`. Read the response’s `queryResultType`: this missing-parent query can return a flat `workItems` list even though `queryType` is `oneHop`. After attaching the parent, read the child's `System.Parent` and rerun the query.
+
+For Azure Boards, start the work item’s JSON Patch with a `test` on `/rev` set to the revision you read. If another edit wins, Azure returns HTTP 412. Read the current item and compare the changes again before retrying.

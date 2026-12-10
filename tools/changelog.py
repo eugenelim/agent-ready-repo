@@ -1651,7 +1651,10 @@ def parse_changelog_releases(text: str) -> ParsedChangelog:
     )
 
 
-_INLINE_MD_RE = re.compile(r"\*\*(.+?)\*\*|`(.+?)`", re.DOTALL)
+_INLINE_MD_RE = re.compile(
+    r"\*\*(.+?)\*\*|`(.+?)`|\[([^\]\n]+)\]\(\.\./guides/((?:[a-z0-9_-]+/)+[a-z0-9_-]+)\.md\)",
+    re.DOTALL,
+)
 
 
 def highlight_segments(bullet: str) -> list[dict]:
@@ -1663,7 +1666,7 @@ def highlight_segments(bullet: str) -> list[dict]:
     the emphasis the house style relies on — `**Lead.** Body` — while leaving
     escaping to the template, which escapes text nodes by default.
 
-    Only the two inline forms the changelog actually uses are recognised. An
+    Recognised forms are strong text, code spans and internal technical guide links. An
     unsupported form stays literal rather than being silently dropped, so the
     text on the page is never less than what the source says.
     """
@@ -1673,7 +1676,11 @@ def highlight_segments(bullet: str) -> list[dict]:
         if match.start() > cursor:
             segments.append({"type": "text", "value": bullet[cursor:match.start()]})
         strong, code = match.group(1), match.group(2)
-        if strong is not None:
+        if match.group(3) is not None:
+            segments.append({
+                "type": "guide", "value": match.group(3), "href": f"/docs/guides/{match.group(4)}/"
+            })
+        elif strong is not None:
             segments.append({"type": "strong", "value": strong})
         else:
             segments.append({"type": "code", "value": code})

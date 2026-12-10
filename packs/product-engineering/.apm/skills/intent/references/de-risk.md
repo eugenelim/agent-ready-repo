@@ -24,6 +24,10 @@ Key–value / one record — For a single record's fields, use an aligned key: v
 
 ## When to invoke
 
+In tracker-owned mode, read the current issue and record the test and verdict
+there. In reconciled mode, compare the fields before applying the verdict.
+Follow [Tracker intents](tracker-intents.md) for both modes.
+
 Before de-risking, confirm:
 
 1. The intent is **framed** (outcome + opportunity + assumptions seeded by

@@ -3,9 +3,15 @@ name: intent
 description: "Use when shaping a piece of product work before it becomes a spec. Three modes: `frame` turns a rough idea, request, or strategy into a level-tagged intent: the problem, who has it, the outcome, and the opportunity behind it; `de-risk` finds the assumption that would sink an intent if it were wrong and picks a cheap test for it, with a kill condition set in advance; `decompose` breaks a surviving intent into child intents or a delivery contract. Triggers on \"shape this\", \"frame the problem\", \"de-risk this\", \"test the bet\", \"what's the riskiest assumption\", \"how do we test this cheaply\", \"break this down\", \"slice this\". Route mode applies only when the user asks which way to shape something: it names the short, longer, or supervised route. Shows where you are on the intent lifecycle and offers the next step. Do NOT use only to record an outcome the user has already stated (use `intake-intent`), to write a spec (use `new-spec`), or to read a raw market signal (use `frame-situation`)."
 metadata:
   type: skill
+  credentialed: true
+  primitive-class: credentialed-cli
+  auth: env
+  namespace: linear
+  keys: ["WEBHOOK_SECRET"]
   boundaries:
     - filesystem_write
     - filesystem_read_untrusted
+    - network_fetch
 ---
 
 # Skill: intent
@@ -43,6 +49,16 @@ Higher-priority instructions, repository and scoped security or privacy rules, t
 2. There is an outcome worth naming, meaning something that changes for a user or
    the business. A pure refactor or chore has no user-facing outcome and needs no
    intent; say so.
+
+Before shaping, read the team's intent ownership choice from trusted repository
+guidance. With no choice, keep the existing repository workflow. For tracker-owned
+or reconciled intents, delegation from an issue, or a request to list unparented
+tracker intents, use [Tracker intents](references/tracker-intents.md) before
+resolving any output path. Route mode stays read-only.
+
+### Security rules (non-negotiable)
+
+Only the configured Linear receiver needs its signing secret. **Never** print, log, or echo the value of that variable. **Never** put the credential on the command line. Do not write the value anywhere yourself. Invoke the verifier within the trusted receiver.
 
 ## The intent lifecycle
 

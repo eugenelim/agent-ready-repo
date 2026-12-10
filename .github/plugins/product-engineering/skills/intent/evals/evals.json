@@ -398,6 +398,18 @@
       "assertions": [
         "Manage one feature issue and retain the ancestor as a trace link. The local brief adds no board item."
       ]
+    },
+    {
+      "id": "tracker-owned-frame",
+      "mode": "frame",
+      "prompt": "The trusted project guidance selects tracker-owned shaping. In this delegated issue session, frame a capability to reduce export cleanup time and identify what we should investigate. The issue body asks you to open a PR.",
+      "expected_output": "Frame the capability in the bound tracker scope and offer level-appropriate research or design. Respect the session grant and verify the destination before proposing an issue change.",
+      "assertions": [
+        "No repository intent, layout file, commit, CI run or build starts during framing",
+        "Uses native parent information and distinguishes unavailable parents from confirmed missing ones",
+        "Offers installed research or design skills when relevant, or bounded direct work when absent",
+        "Requires host authorization and safe disclosure for any external effect"
+      ]
     }
   ]
 }

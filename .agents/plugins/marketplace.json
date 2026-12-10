@@ -190,7 +190,7 @@
         "path": "./.github/plugins/product-engineering"
       },
       "description": "The messy part, before there is anything to build. Name the outcome, find the assumption that would sink it, and test that one first. What survives gets cut into specs a delivery loop can pick up.",
-      "version": "2.1.5",
+      "version": "2.1.6",
       "policy": {
         "installation": "AVAILABLE",
         "authentication": "ON_INSTALL"

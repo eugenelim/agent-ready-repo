@@ -9,10 +9,9 @@
 import { withBase } from '../../lib/paths';
 import { releaseLabel as releaseLabelOf, readableDate } from '../../lib/now-release';
 
-export interface HighlightSegment {
-  readonly type: 'text' | 'strong' | 'code';
-  readonly value: string;
-}
+export type HighlightSegment =
+  | { readonly type: 'text' | 'strong' | 'code'; readonly value: string }
+  | { readonly type: 'guide'; readonly value: string; readonly href: string };
 
 export interface NowHighlight {
   readonly source: string;
@@ -100,6 +99,7 @@ const releasesOn = groups.reduce((acc, group) => (
               {highlight.segments.map((segment) => (
                 segment.type === 'strong' ? <strong>{segment.value}</strong>
                 : segment.type === 'code' ? <code>{segment.value}</code>
+                : segment.type === 'guide' ? <a href={withBase(segment.href)}>{segment.value}</a>
                 : <Fragment>{segment.value}</Fragment>
               ))}
             </li>

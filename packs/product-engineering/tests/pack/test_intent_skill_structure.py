@@ -108,6 +108,7 @@ def test_frontmatter_pre_approves_no_tools_and_boundaries_are_exact() -> None:
     assert re.findall(r"^\s+- (\S+)", block, re.MULTILINE) == [
         "filesystem_write",
         "filesystem_read_untrusted",
+        "network_fetch",
     ]
     assert _frontmatter()["name"] == "intent"
 
@@ -161,6 +162,11 @@ MOVED_FILES = (
     "references/reversibility-triage.md",
     "references/scale-intake.md",
     "references/tracker-projection.md",
+    "references/tracker-intents.md",
+    "references/tracker-github.md",
+    "references/tracker-jira.md",
+    "references/tracker-linear.md",
+    "references/tracker-azure.md",
 ) + tuple(f"references/{mode}.md" for mode in MODES)
 
 
