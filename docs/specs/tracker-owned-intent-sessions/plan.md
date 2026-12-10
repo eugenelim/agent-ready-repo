@@ -19,7 +19,7 @@ Capture the initial Git revision and tracked files. Run a synthetic strategy, ca
 Run the isolated fixture from the repository root:
 
 ```bash
-python3 -m pytest -q packs/product-engineering/tests/pack
+python3 -m pytest -q packs/product-engineering/tests/pack tests/roster/test_tracker_shaping_journey.py
 ```
 
 The fixture exercises the helper against synthetic records. Its host observations demonstrate only the capabilities provided by its test doubles. A live provider or host requires its own authenticated capability checks before use.
