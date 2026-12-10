@@ -12,7 +12,8 @@ These guides help you turn a product problem into a bet you approved, then hand 
 ## Start here
 
 - [Shape an idea](how-to/frame-the-intent.md) — Turn a rough idea into a chosen, de-risked plan that is ready to build.
-- [Create and refine a product backlog](how-to/refine-a-product-backlog.md) — Follow an export-retention feature from the first strategy issue through design review and pilot feedback.
+- [Create and refine a repo-origin backlog](how-to/refine-a-repo-origin-backlog.md) — Review intent changes in Git and start delivery from an accepted commit.
+- [Create and refine a tracker-owned backlog](how-to/refine-a-product-backlog.md) — Follow an export-retention feature from the first strategy issue through design review and pilot feedback.
 
 ## Domain and release specifications
 

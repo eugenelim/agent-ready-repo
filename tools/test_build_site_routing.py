@@ -2176,6 +2176,16 @@ def test_markdown_emphasis_becomes_typed_segments_not_raw_html():
     ], segs
 
 
+def test_now_links_only_internal_guide_paths():
+    """Allow guide routes while retaining external and traversal links as plain text."""
+    assert build_site.highlight_segments("[Guide](../guides/core/how-to/start.md)") == [
+        {"type": "guide", "value": "Guide", "href": "/docs/guides/core/how-to/start/"}
+    ]
+    for url in ("https://example.invalid", "../guides/core/../../escape.md"):
+        source = f"[Guide]({url})"
+        assert build_site.highlight_segments(source) == [{"type": "text", "value": source}]
+
+
 def test_an_unsupported_inline_form_stays_literal_rather_than_vanishing():
     """Text on the page is never less than the source says."""
     segs = build_site.highlight_segments("Plain _em_ text")

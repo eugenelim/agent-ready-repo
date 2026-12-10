@@ -74,6 +74,7 @@ function highlightHtml(segments: NowGroup['highlights'][number]['segments']): st
       const text = xmlEscape(segment.value);
       if (segment.type === 'strong') return `<strong>${text}</strong>`;
       if (segment.type === 'code') return `<code>${text}</code>`;
+      if (segment.type === 'guide') return `<a href="${xmlEscape(SITE + segment.href)}">${text}</a>`;
       return text;
     })
     .join('');
