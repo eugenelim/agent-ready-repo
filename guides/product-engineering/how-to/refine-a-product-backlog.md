@@ -76,7 +76,7 @@ Check the project’s create metadata before interpreting the results. For an Ep
 
 In Azure Boards, an Agile project can represent strategy → capability → feature with **Epic → Feature → User Story**. Tag each item with its intent level. In **Work items and direct links**, filter the source by project and capability or feature tag. Choose the **Parent** link and **Only return items that do not have matching links**. Leave parent type unrestricted so a parent of an unexpected type does not look missing. This excludes strategy roots and lets you review wrong-level parents separately.
 
-After attaching the parent, check the updated work item and rerun the query. For API checks, see [Azure Boards parent queries and revision checks](../reference/intent-fields-and-modes.md#azure-boards-parent-queries-and-revision-checks).
+After attaching the parent, check the updated work item and rerun the query. For API checks, see [Azure Boards parent queries and revision checks](../reference/intent-fields-and-modes.md).
 
 In GitHub Projects, show **Parent issue** for capability and feature rows. In Linear, combine those intent labels with the **top-level issues** filter. In either view, check the parent with the same account before treating a blank as a missing link. Open an existing session before retrying a launch. If acceptance criteria change during a run, compare them with the agreed scope before continuing.
 
