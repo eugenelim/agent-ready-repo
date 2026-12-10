@@ -39,7 +39,8 @@
     "astro": "7.4.12"
   },
   "overrides": {
-    "fsevents": "2.3.3"
+    "fsevents": "2.3.3",
+    "css-what": "8.1.0"
   },
   "allowScripts": {
     "fsevents@2.3.3": true
