@@ -41,6 +41,6 @@ If you shape work in the repository and want the tracker to mirror it, install `
 Decompose this intent and show me the tracker projection for its slices.
 ```
 
-Pick one direction per body of work, because edits made in both places are never reconciled for you. [Project slices to a tracker](project-slices-to-a-tracker.md) covers this direction.
+Choose which system owns each intent. To create and refine work on the board or start an agent session from an issue, follow the [tracker-owned backlog guide](../../product-engineering/how-to/refine-a-product-backlog.md). To shape work in Git, [project slices to a tracker](project-slices-to-a-tracker.md), and review differences before syncing, follow the [repo-origin backlog guide](../../product-engineering/how-to/refine-a-repo-origin-backlog.md).
 
 Next, [find your first piece of work](../../core/how-to/start-a-project.md#find-your-first-piece-of-work).
