@@ -76,7 +76,7 @@ Check the project’s create metadata before interpreting the results. For an Ep
 
 In Azure Boards, an Agile project can represent strategy → capability → feature with **Epic → Feature → User Story**. Tag each item with its intent level. In **Work items and direct links**, filter the source by project and capability or feature tag. Choose the **Parent** link and **Only return items that do not have matching links**. Leave parent type unrestricted so a parent of an unexpected type does not look missing. This excludes strategy roots and lets you review wrong-level parents separately.
 
-For an API-driven session, the corresponding WIQL link type is `System.LinkTypes.Hierarchy-Reverse` with `MODE (DoesNotContain)`. Read the response’s `queryResultType`: this missing-parent query can return a flat `workItems` list even though `queryType` is `oneHop`. After attaching the parent, read the child's `System.Parent` and rerun the query.
+After attaching the parent, check the updated work item and rerun the query. For API checks, see [Azure Boards parent queries and revision checks](../reference/intent-fields-and-modes.md#azure-boards-parent-queries-and-revision-checks).
 
 In GitHub Projects, show **Parent issue** for capability and feature rows. In Linear, combine those intent labels with the **top-level issues** filter. In either view, check the parent with the same account before treating a blank as a missing link. Open an existing session before retrying a launch. If acceptance criteria change during a run, compare them with the agreed scope before continuing.
 
@@ -98,7 +98,7 @@ To edit both copies, declare reconciled shaping in trusted repository guidance. 
 Compare the issue and Markdown against our last agreed copy. Show which fields changed on each side before proposing edits.
 ```
 
-A priority change in the tracker and a new evidence link in Markdown can both stand. If both edits change the expiry rule, resolve that field before dispatch. An interactive agent can propose this comparison. Applying it requires authorized, version-checked writes and confirmation of both resulting copies. For Azure Boards, start the work item’s JSON Patch with a `test` on `/rev` set to the revision you read. If another edit wins, Azure returns HTTP 412. Read the current item and compare the changes again before retrying. Core's [refresh contract](../../_shared/reference/work-intake-routing-and-lifecycle.md) governs updates to admitted artifacts.
+A priority change in the tracker and a new evidence link in Markdown can both stand. If both edits change the expiry rule, resolve that field before dispatch. An interactive agent can propose this comparison. Applying it requires authorized, version-checked writes and confirmation of both resulting copies. Core's [refresh contract](../../_shared/reference/work-intake-routing-and-lifecycle.md) governs updates to admitted artifacts.
 
 [^github]: [GitHub agent workflows](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github)
 [^jira]: [Start Jira Coding Agent](https://support.atlassian.com/jira-software-cloud/docs/generate-code-from-a-work-item-in-jira/)
