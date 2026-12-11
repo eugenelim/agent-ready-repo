@@ -235,7 +235,7 @@ def _fetch_with_git(remote: str, ref: str, dest: Path) -> None:
     command = [git, "-c", f"core.hooksPath={os.devnull}"]
     with tempfile.TemporaryDirectory(prefix="agentbundle-git-") as work:
         try:
-            subprocess.run(  # nosec B603 -- fixed executable and arguments
+            subprocess.run(  # nosec B603
                 [*command, "init", "--bare", "--template=", "."], cwd=work, env=env,
                 check=True, timeout=120, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
