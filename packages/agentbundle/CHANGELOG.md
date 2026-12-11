@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the package targets pre-1.0 semver — a minor bump on a 0.x release MAY be
 breaking.
 
+## [0.62.0] — 2026-12-10
+
+### Added
+
+- Private GitHub, GitLab.com, and Bitbucket Cloud catalogue sources can use the
+  credentials already configured for Git.
+
 ## [0.61.0] — 2026-12-08
 
 ### Added

@@ -2,15 +2,16 @@
 
 Accepts:
   - Local relative or absolute paths.
-  - ``git+https://github.com/<owner>/<repo>[@<ref>]``
+  - Hosted HTTPS Git repositories on GitHub, GitLab, or Bitbucket Cloud.
 
-For ``git+https://`` URIs the resolver:
+For GitLab and Bitbucket Cloud, Git fetches the requested ref. For GitHub the resolver:
   1. Parses owner, repo, and optional ref.
   2. Constructs a GitHub archive URL (tag, branch, or SHA — tried in
      that order by a light heuristic: tags contain only ``v`` + semver
      chars or no slash; SHAs are exactly 40 hex chars; everything else
      is a branch).
-  3. Fetches with ``urllib.request.urlopen`` — no subprocess, no git.
+  3. Fetches the public archive with urllib. On an access-related HTTP
+     status it tries the same repository through the user's Git credentials.
   4. Extracts with ``tarfile`` into a per-call tempdir and returns the
      inner ``<repo>-<ref>/`` directory.
 
@@ -25,9 +26,6 @@ corporate CA-bundle environment variables, and a certificate-verification
 failure is retried exactly once against operating-system trust anchors,
 announced on stderr. Verification is never weakened on any path.
 
-No subprocess calls in this module. The macOS keychain export that the
-trust fallback needs lives in ``system_trust.py``, which this module
-imports lazily and delegates to.
 """
 
 from __future__ import annotations
@@ -36,9 +34,11 @@ import atexit
 import contextlib
 import contextvars
 import gzip
+import os
 import re
 import shutil
 import ssl
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -60,10 +60,11 @@ _FETCH_TIMEOUT_S = 30
 _SSH_PREFIX = "git+ssh://"
 _HTTPS_PREFIX = "git+https://"
 
-# Match git+https://github.com/<owner>/<repo>[@<ref>]
-# Group 1: owner, Group 2: repo (no .git suffix), Group 3: ref (optional)
+# Only GitLab supports nested namespaces. The host and each repository path
+# segment must be literal, with no userinfo, port, query, or URL escapes.
 _HTTPS_RE = re.compile(
-    r"^git\+https://github\.com/([^/]+)/([^/@]+?)(?:\.git)?(?:@([^@]+))?$"
+    r"git\+https://(?P<host>github\.com|gitlab\.com|bitbucket\.org)/"
+    r"(?P<path>(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+?)(?:\.git)?(?:@(?P<ref>[^@]+))?"
 )
 
 # A SHA is exactly 40 lowercase hex digits (or 7–40 for abbreviated SHAs;
@@ -136,32 +137,125 @@ def resolve_git_ref(uri: str) -> str | None:
     ``catalogue+https://`` schemes don't name a ref at all, so each of those
     resolves to ``None``.
     """
-    m = _HTTPS_RE.match(uri)
-    if not m:
+    parsed = _parse_git_uri(uri)
+    return parsed[2] if parsed else None
+
+
+def _parse_git_uri(uri: str) -> tuple[str, str, str] | None:
+    """Parse a hosted catalogue URI into host, repository path, and revision."""
+    match = _HTTPS_RE.fullmatch(uri)
+    if not match:
         return None
-    ref = m.group(3)
-    return ref if ref else "main"
+    host, path, ref = match.groups()
+    parts = path.split("/")
+    if any(part in {".", ".."} for part in parts) or (host != "gitlab.com" and len(parts) != 2):
+        return None
+    return host, path, ref or "main"
 
 
 def _resolve_https(uri: str) -> Path:
-    m = _HTTPS_RE.match(uri)
-    if not m:
+    parsed = _parse_git_uri(uri)
+    if not parsed:
         raise CatalogueError(
-            f"Cannot parse git+https URI: {uri!r}. "
-            "Expected format: git+https://github.com/<owner>/<repo>[@<ref>]"
+            "Cannot parse git+https URI. Expected git+https://<host>/<owner>/<repo>[@<ref>] "
+            "on github.com, gitlab.com, or bitbucket.org."
         )
-    owner, repo = m.group(1), m.group(2)
-    ref = resolve_git_ref(uri)
-    assert ref is not None  # uri already matched _HTTPS_RE above
-
-    tarball_url = _github_archive_url(owner, repo, ref)
+    host, path, ref = parsed
+    remote = f"https://{host}/{path}.git"
     tmpdir = Path(tempfile.mkdtemp(prefix="agentbundle-catalogue-"))
     # Best-effort cleanup at process exit — atexit handlers run on normal
     # interpreter shutdown; for crash paths the OS reaps /tmp eventually.
     atexit.register(shutil.rmtree, str(tmpdir), True)
-    _fetch_and_extract(tarball_url, tmpdir)
+    if host != "github.com":
+        _fetch_with_git(remote, ref, tmpdir)
+        return tmpdir
+    owner, repo = path.split("/")
+    tarball_url = _github_archive_url(owner, repo, ref)
+    try:
+        _fetch_and_extract(tarball_url, tmpdir)
+    except CatalogueError as exc:
+        cause = exc.__cause__
+        if not isinstance(cause, urllib.error.HTTPError) or cause.code not in (401, 403, 404):
+            raise
+        _fetch_with_git(remote, ref, tmpdir)
+        return tmpdir
     # The GitHub archive extracts to <repo>-<ref>/ (with '/' → '-' in SHAs).
     return _find_inner_dir(tmpdir)
+
+
+def _git_protocols(command: list[str], work: str, env: dict[str, str]) -> str:
+    """Intersect Git's configured transport policy with the catalogue allowlist."""
+    result = subprocess.run(  # nosec B603
+        [*command, "config", "--null", "--get-regexp", r"^protocol(\.(https|ssh))?\.allow$"],
+        cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, timeout=120, check=False,
+    )
+    # git config exits 1 for no matching keys. Later values at higher config
+    # precedence replace earlier entries, and a protocol-specific policy wins.
+    if result.returncode != 1:
+        result.check_returncode()
+    settings = {}
+    for entry in result.stdout.split(b"\0"):
+        if entry:
+            key, _, value = entry.partition(b"\n")
+            settings[key] = value.lower()
+    allowed = env.get("GIT_ALLOW_PROTOCOL", "https:ssh").split(":")
+    from_user = env.get("GIT_PROTOCOL_FROM_USER", "1").lower() in {"1", "yes", "on", "true"}
+    protocols = []
+    for protocol in ("https", "ssh"):
+        key = f"protocol.{protocol}.allow".encode("ascii")
+        policy = settings.get(key, settings.get(b"protocol.allow", b"always"))
+        if protocol in allowed and (policy == b"always" or (policy == b"user" and from_user)):
+            protocols.append(protocol)
+    return ":".join(protocols)
+
+
+def _fetch_with_git(remote: str, ref: str, dest: Path) -> None:
+    """Export the requested revision without checking out files or running hooks."""
+    # fetch accepts refspecs, including wildcard and destination refs. A
+    # catalogue selects exactly one remote ref and never specifies a destination.
+    if ref.startswith(("-", "+", "^")) or any(c in ref for c in ":*?[]~^\\") or any(
+        ord(c) <= 32 or ord(c) == 127 for c in ref
+    ):
+        raise CatalogueError("Invalid Git catalogue ref.")
+    git = shutil.which("git")
+    if not git:
+        raise CatalogueError("Install Git to access this catalogue with your Git credentials.")
+
+    env = os.environ.copy()
+    # A caller running from a hook or alternate worktree may export these.
+    # The new repository must own every object, ref, and configuration write.
+    for key in (
+        "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+        "GIT_SHALLOW_FILE", "GIT_QUARANTINE_PATH",
+    ):
+        env.pop(key, None)
+    env.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+    command = [git, "-c", f"core.hooksPath={os.devnull}"]
+    with tempfile.TemporaryDirectory(prefix="agentbundle-git-") as work:
+        try:
+            subprocess.run(  # nosec B603
+                [*command, "init", "--bare", "--template=", "."], cwd=work, env=env,
+                check=True, timeout=120, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            env["GIT_ALLOW_PROTOCOL"] = _git_protocols(command, work, env)
+            for arguments in (
+                ["fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", remote, ref],
+                ["archive", "--format=tar", "--output=catalogue.tar", "FETCH_HEAD"],
+            ):
+                subprocess.run(  # nosec B603
+                    [*command, *arguments], cwd=work, env=env, check=True, timeout=120,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            with tarfile.open(Path(work) / "catalogue.tar", mode="r:") as archive:
+                archive.extractall(path=dest, filter="data")
+        except (OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
+            raise CatalogueError(
+                "Git could not fetch the catalogue. Check the repository, ref, "
+                "and access for the active Git account. Use the full SHA when selecting a commit."
+            ) from exc
 
 
 def _ref_type(ref: str) -> str:
@@ -333,8 +427,7 @@ def _verification_failure_message(
 def _system_trust_module():
     """Import ``system_trust`` lazily.
 
-    Deferred so this module keeps making no subprocess call of its own, and to
-    avoid a circular import — ``system_trust`` raises ``CatalogueError``.
+    Deferred to avoid a circular import — ``system_trust`` raises ``CatalogueError``.
     """
     from agentbundle import system_trust
 

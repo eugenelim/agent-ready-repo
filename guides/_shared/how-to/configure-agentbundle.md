@@ -29,6 +29,10 @@ Install from your own catalogue by default:
 agentbundle config set source git+https://github.com/<owner>/<catalogue>
 ```
 
+For a private catalogue on GitHub.com, GitLab.com, or Bitbucket Cloud, prefix its HTTPS clone URL with `git+`. Include the full group path for a GitLab subgroup. The same URL works as the source argument to `agentbundle install`. Append `@<branch>`, `@<tag>`, or `@<full-commit-SHA>` to select a revision. The default is `main`.
+
+Private sources use your existing Git credentials. To check which account has access, run `git ls-remote <https-clone-url> HEAD` with the same URL, omitting `git+`. If Git reports “repository not found,” check the URL and the active account. If you use GitHub CLI for HTTPS credentials, `gh auth setup-git` connects Git to your GitHub CLI login.
+
 Leave this unset to use your organization's default or the public catalogue.
 
 ## Check your settings
@@ -43,7 +47,7 @@ agentbundle config get
 
 ## Sign in to a protected catalogue
 
-For a catalogue that needs a sign-in, set a token for the session:
+For a protected HTTP catalogue or archive, set a token for the session:
 
 ```bash
 export AGENTBUNDLE_HTTP_BEARER_TOKEN=<token>
