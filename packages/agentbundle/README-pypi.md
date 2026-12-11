@@ -14,6 +14,13 @@ python -m pip install agentbundle
 
 Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 
+## What's new in 0.62.0
+
+Use your existing Git credentials to install packs from private GitHub,
+GitLab.com, and Bitbucket Cloud catalogues. Supply the same catalogue URL on
+the command line or in your configuration, for example
+`git+https://github.com/example/catalogue@main`.
+
 ## What's new in 0.61.0
 
 Agentbundle can export pack subagents as portable skills and native Copilot
