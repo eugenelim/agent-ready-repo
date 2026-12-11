@@ -185,7 +185,7 @@ def _resolve_https(uri: str) -> Path:
 
 def _git_protocols(command: list[str], work: str, env: dict[str, str]) -> str:
     """Intersect Git's configured transport policy with the catalogue allowlist."""
-    result = subprocess.run(  # nosec B603 -- fixed executable and list-form arguments
+    result = subprocess.run(  # nosec B603
         [*command, "config", "--null", "--get-regexp", r"^protocol(\.(https|ssh))?\.allow$"],
         cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, timeout=120, check=False,
@@ -245,7 +245,7 @@ def _fetch_with_git(remote: str, ref: str, dest: Path) -> None:
                 ["fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", remote, ref],
                 ["archive", "--format=tar", "--output=catalogue.tar", "FETCH_HEAD"],
             ):
-                subprocess.run(  # nosec B603 -- fixed executable and list-form arguments
+                subprocess.run(  # nosec B603
                     [*command, *arguments], cwd=work, env=env, check=True, timeout=120,
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 )
