@@ -134,19 +134,11 @@ def test_runtime_dependency_floor_matches_preflight_minimum_version() -> None:
         )
 
 
-def test_pack_version_is_0_1_10() -> None:
-    """pack.toml and plugin.json both carry version 0.1.10.
-
-    Patch bump from 0.1.9: the pack moves to the Wicked Estate 0.30.0 surface.
-    """
-    pack_version = load_pack()["version"]
-    plugin_version = load_plugin()["version"]
-    assert pack_version == "0.1.10", (
-        f"pack version is {pack_version!r}, expected '0.1.10'"
-    )
-    assert plugin_version == "0.1.10", (
-        f"plugin version is {plugin_version!r}, expected '0.1.10'"
-    )
+def test_pack_and_plugin_declare_release_version() -> None:
+    """Pin the published version in both manifests."""
+    expected = "0.1.12"
+    assert load_pack()["version"] == expected
+    assert load_plugin()["version"] == expected
 
 
 def _load_authority_guidance():
