@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-ready-repo.invalid/contracts/jsonschema/session-handoff.v1.schema.json",
+  "title": "Session handoff v1",
+  "description": "What a child session hands its coordinator: commits, changed paths, artifact digests and claimed gate results. It names no command.",
+  "x-spec": ["docs/specs/session-handoff/"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "base", "head", "changed_paths", "artifacts", "gates"],
+  "properties": {
+    "schema": {"const": "session-handoff/v1"},
+    "base": {"$ref": "#/$defs/commit"},
+    "head": {"$ref": "#/$defs/commit"},
+    "changed_paths": {
+      "type": "array",
+      "maxItems": 5000,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/relativePath"}
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": {"$ref": "#/$defs/relativePath"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"}
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9._-]{0,63}(?![\\s\\S])"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["exit_code"],
+        "properties": {
+          "exit_code": {"type": "integer", "minimum": 0, "maximum": 255},
+          "log": {"$ref": "#/$defs/relativePath"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\\s\\S])"},
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "not": {"pattern": "(^/)|\\\\|[\\u0000-\\u001f]|(^[A-Za-z]:)|(^|/)\\.{0,2}(/|(?![\\s\\S]))"}
+    }
+  }
+}

@@ -36,6 +36,7 @@ agentbundle install --pack core
 - **`adapt-to-project`** — Adapts your agent guidance.
 - **`init-project`** — Turns an idea into a new repository.
 - **`explain-diff`**, **`contract-acquisition`** — Explain a diff; read a platform's contract first.
+- **`session-handoff`** — Hands work across a pause with a short note, waits on jobs and digests logs in one call, and checks a child session's handoff.
 - **`repository-grounding`**, **`repository-exploration`** — Ground claims in the repository and gather evidence about it; see [Repository grounding](#repository-grounding) and [Repository exploration](#repository-exploration).
 - **`operational-safety`**, **`security-checklists`** — Reviewer modules.
 

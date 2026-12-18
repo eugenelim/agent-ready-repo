@@ -46,6 +46,9 @@ skills:
   - name: explain-diff
     description: "Turns a local diff, branch, commit, or pull-request representation into one offline HTML lesson designed for that change."
     humanTouches: 0
+  - name: session-handoff
+    description: "Hands work across a pause with a short note, waits and digests logs in one call, and checks a child session's handoff with one command."
+    humanTouches: 0
   - name: contract-acquisition
     description: "Grounds agent code against an unfamiliar API or library contract before implementation — prevents guessed signatures."
     humanTouches: 0

@@ -623,6 +623,7 @@ $(PYTHON) -m pytest packs/core/tests/skills/bug-fix/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/close-work/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/contract-acquisition/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/explain-diff/ -q
+$(PYTHON) -m pytest packs/core/tests/skills/session-handoff/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/intake-intent/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/navigate-intents/ -q
 $(PYTHON) -m pytest packs/core/tests/skills/new-spec/ -q
