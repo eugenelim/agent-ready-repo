@@ -790,6 +790,12 @@ want = "Proof a draft"
 ask = "Render this draft for review."
 gets = "An offline HTML proof for reading."
 
+[skills.session-handoff]
+job = "Any stage"
+want = "Pause and resume work cheaply"
+ask = "Write a handoff note so the next session can pick this up."
+gets = "A short handoff note, one-call waits on jobs, and a one-command check of a child session's work."
+
 [skills.workspace-status]
 job = "Any stage"
 want = "Repair the workspace file"

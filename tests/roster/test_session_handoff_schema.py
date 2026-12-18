@@ -1,4 +1,8 @@
-"""The handoff schema and the acceptance script agree (AC-0035); helper drift (AC-0036)."""
+"""The handoff schema and the acceptance script agree (AC-0035); helper drift (AC-0036).
+
+It lives here, not in the pack tree, because it reads the published schema and the
+agentbundle helper, and a pack test may not read above its own pack.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +15,8 @@ from typing import Any, Callable
 
 import pytest
 
-CORE_ROOT = Path(__file__).resolve().parents[3]
-REPO_ROOT = CORE_ROOT.parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CORE_ROOT = REPO_ROOT / "packs/core"
 SCRIPT = CORE_ROOT / ".apm/skills/session-handoff/scripts/accept_handoff.py"
 SCHEMA = json.loads((REPO_ROOT / "contracts/jsonschema/session-handoff.v1.schema.json").read_text())
 HELPER = CORE_ROOT / ".apm/skills/session-handoff/scripts/file_safety.py"

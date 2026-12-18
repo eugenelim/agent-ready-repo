@@ -22,7 +22,7 @@ Build the scripts test-first, then the skill text against the scripts' real flag
 - `packs/core/tests/skills/session-handoff/test_wait_for.py` — AC-0013, AC-0014, AC-0015, AC-0016, AC-0017, AC-0018, AC-0041.
 - `packs/core/tests/skills/session-handoff/test_log_digest.py` — AC-0019, AC-0020, AC-0021, AC-0042.
 - `packs/core/tests/skills/session-handoff/test_accept_handoff.py` — AC-0022, AC-0023, AC-0024, AC-0027, AC-0028, AC-0029, AC-0030, AC-0031, AC-0032, AC-0033, AC-0034, AC-0043, AC-0044, AC-0045, AC-0046, AC-0048, AC-0051, AC-0052, AC-0053, AC-0054, AC-0055, AC-0056, AC-0057, AC-0058, AC-0060, AC-0061, AC-0063, AC-0064, AC-0065, AC-0066, AC-0067, AC-0068, AC-0069, AC-0070 and AC-0071, using a temporary Git repository built per test.
-- `packs/core/tests/skills/session-handoff/test_handoff_schema.py` — AC-0035, and the drift check for AC-0036.
+- `tests/roster/test_session_handoff_schema.py` — AC-0035, and the drift check for AC-0036.
 - `packs/core/tests/skills/session-handoff/test_skill_source.py` — AC-0001, AC-0002, AC-0003, AC-0004, AC-0005, AC-0006, AC-0007, AC-0008, AC-0009, AC-0010, AC-0011, AC-0012, AC-0047, AC-0059, AC-0062.
 
 ## Durable-output map
@@ -147,13 +147,13 @@ The fixed lines are 7 (schema, fetch, ancestry, changed-paths, artifacts, freshn
 
 **Depends on:** T2
 
-**Touches:** contracts/jsonschema/session-handoff.v1.schema.json, packs/core/.apm/skills/session-handoff/scripts/accept_handoff.py, packs/core/tests/skills/session-handoff/test_handoff_schema.py
+**Touches:** contracts/jsonschema/session-handoff.v1.schema.json, packs/core/.apm/skills/session-handoff/scripts/accept_handoff.py, tests/roster/test_session_handoff_schema.py
 
 **Tests:**
 - AC-0035 over a fixture set with one valid case and one invalid case per rule in Interfaces & contracts, validated by `jsonschema` (already in `tools/requirements.txt`).
 - AC-0036 by byte comparison.
 
-**Done when:** `test_handoff_schema.py` passes.
+**Done when:** `test_session_handoff_schema.py` passes.
 
 ### T4: Skill text and evals pass the source checks
 
