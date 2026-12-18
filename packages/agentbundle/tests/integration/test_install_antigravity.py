@@ -4,9 +4,6 @@ Drives the real command entry points against a fixture pack shipping every
 primitive, at both scopes. Antigravity keeps skills in the shared
 `.agents/skills/` home and agents in `.agents/agents/` (repo) or
 `~/.gemini/config/agents/` (user); everything else is dropped.
-
-Spec: docs/specs/antigravity-adapter/spec.md (AC-0006, AC-0007, AC-0017 to
-AC-0021, AC-0035)
 """
 
 from __future__ import annotations

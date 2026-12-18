@@ -4,8 +4,6 @@ Antigravity is a distribution-only, least-privilege adapter. It
 projects skills to the shared `.agents/skills/` home and agents to
 `.agents/agents/` (rewritten to `.gemini/config/agents/` at user scope), and
 drops every other primitive.
-
-Spec: docs/specs/antigravity-adapter/spec.md
 """
 
 from __future__ import annotations
