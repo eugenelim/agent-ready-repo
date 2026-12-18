@@ -442,6 +442,13 @@ jobs:
         if: "!cancelled() && steps.python.conclusion == 'success'"
         run: python -m pytest tools/test_require_junit_ran_without_skips.py -q
 
+      # The model benchmark's model-free suite (tools/model_benchmark/README.md).
+      # Its verifier tests need Docker, which ubuntu-latest provides, and they
+      # fail rather than skip when CI is set and Docker is missing.
+      - name: pytest model benchmark (model-free)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tools/model_benchmark/ -q
+
       - name: Pull-request template installer and release checker
         if: "!cancelled() && steps.python.conclusion == 'success'"
         # Behavioural suites: the installer is RUN in temporary repositories,

@@ -1,0 +1,33 @@
+# Antigravity CLI on its own. Ships with operator_waiver = false: copy this file and set it only
+# after reading the README's "Operator waiver" section. List model slugs with `agy models`.
+[run]
+seed = 1
+trials = 3
+max_retries = 2
+budget_tokens = 60000000
+tasks = ["*"]
+tasks_root = "../tasks"
+home = "benchmark"
+primary_contrasts = []
+
+[arms.bare]
+kind = "empty"
+
+[arms.core]
+kind = "agentbundle"
+pack = "core"
+catalogue = "../../.."
+
+[[configs]]
+id = "agy-bare"
+backend = "antigravity"
+model = "gemini-4-neon"
+arm = "bare"
+operator_waiver = false
+
+[[configs]]
+id = "agy-core"
+backend = "antigravity"
+model = "gemini-4-neon"
+arm = "core"
+operator_waiver = false

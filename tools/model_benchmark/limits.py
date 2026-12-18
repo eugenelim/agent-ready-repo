@@ -1,0 +1,12 @@
+"""The README's size and count caps, in one place. `test_cli.py` pins each to the README."""
+
+STREAM_CAP = 50 * 1024 * 1024
+ATTEMPT_DIR_CAP = 500 * 1024 * 1024
+ENTRY_CAP = 20_000
+DEPTH_CAP = 64
+PATH_CAP = 1024
+FILE_CAP = 50 * 1024 * 1024
+SNAPSHOT_TOTAL_CAP = 500 * 1024 * 1024
+SCAN_CAP = 2 * 1024 * 1024
+GRADE_TMPFS = "512m"
+EXCLUDED_FROM_GRADING = ".bench-tmp"

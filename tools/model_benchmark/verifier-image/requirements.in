@@ -1,0 +1,7 @@
+# Top-level test packages for the corpus verifier image. Regenerate the lock with:
+# uv pip compile --universal --generate-hashes --python-version 3.14 --no-header requirements.in -o requirements.txt
+pytest==9.2.0
+pyyaml==6.0.3
+jsonschema==4.25.1
+tomlkit==0.15.1
+httpx==0.28.1

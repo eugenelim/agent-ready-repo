@@ -537,6 +537,8 @@ _LOCAL_STEP_DISPOSITION: dict[str, tuple[str, str]] = {
         LOCAL("test-after-build-check"),
     "pytest JUnit no-skip gate checker (windows-confined-write)":
         LOCAL("test-after-build-check"),
+    "pytest model benchmark (model-free)":
+        LOCAL("test-after-build-check"),
     "pytest supervisor config fingerprint (zero skips)":
         CI_ONLY(
             "the suite itself runs locally under `test-after-build-check`; this "
@@ -1159,6 +1161,7 @@ _GATE_MAIN_CHECKS = (
     "pytest gitattributes merge-driver scope (AC1)",
     "pytest merge-driver behaviour (AC2-AC4)",
     "pytest JUnit no-skip gate checker (windows-confined-write)",
+    "pytest model benchmark (model-free)",
     "pytest supervisor config fingerprint (zero skips)",
     "Pull-request template installer and release checker",
     "pytest guides sidebar generation",
@@ -1945,6 +1948,10 @@ SUITE_DISPOSITION: dict[str, tuple[str, ...]] = {
         PR_GATED(
             "build-check.yml / gate-main / "
             "pytest JUnit no-skip gate checker (windows-confined-write)"
+        ),
+    'tools/model_benchmark/':
+        PR_GATED(
+            "build-check.yml / gate-main / pytest model benchmark (model-free)"
         ),
     'tools/test_intent_corpus_gate.py':
         NO_PR_GATE(
