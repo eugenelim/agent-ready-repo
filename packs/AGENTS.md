@@ -45,6 +45,9 @@ Both rules, with the loader recipe and the reasoning, are in the
 Every non-cosmetic pack-content change, including `seeds/**` and `.apm/**`, bumps matching versions in `pack.toml` and
 `.claude-plugin/plugin.json`: patch for changed content, minor for new primitives,
 and major for removals. Do not borrow an unreleased version from another change.
+A bump also moves the generated Copilot and Codex plugin indexes. Rebuild them with
+`PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=packages/agentbundle:packages/credbroker python3 tools/catalogue/agent_plugin_marketplace.py --output <new-dir>`,
+copy the changed `plugin.json` and `marketplace.json` files in, and confirm with `--check`.
 
 ## Shipped pack content carries no internal-governance citations
 

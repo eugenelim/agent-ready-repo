@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-skill-engineering",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Frame, create, update, review, and optimize portable agent skills with governed reference knowledge.",
   "license": "Apache-2.0 OR MIT",
   "author": {

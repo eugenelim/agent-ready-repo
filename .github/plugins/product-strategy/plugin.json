@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "product-strategy",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "description": "The questions someone will ask before they fund the work. SWOT, Five Forces, PESTLE, BCG, OKRs, a PRFAQ — each one ending in a committed document rather than a deck.",
   "license": "Apache-2.0 OR MIT",
   "author": {
