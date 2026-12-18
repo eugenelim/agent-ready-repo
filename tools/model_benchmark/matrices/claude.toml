@@ -1,0 +1,52 @@
+# Claude Code: bare vs core work-loop on two model tiers. Model IDs must be the full IDs the CLI reports.
+[run]
+seed = 1
+trials = 3
+max_retries = 2
+budget_usd = 40.0
+budget_tokens = 60000000
+tasks = ["*"]
+tasks_root = "../tasks"
+home = "benchmark"
+primary_contrasts = [["sonnet-core", "sonnet-bare"], ["opus-core", "opus-bare"]]
+
+[arms.bare]
+kind = "empty"
+
+[arms.core]
+kind = "agentbundle"
+pack = "core"
+catalogue = "../../.."
+hook_inputs = ["docs/knowledge", ".adapt-install-marker.toml"]
+
+[arms.minimal]
+kind = "dir"
+path = "../arms/minimal"
+
+[[configs]]
+id = "sonnet-bare"
+backend = "claude-code"
+model = "claude-sonnet-5-5"
+arm = "bare"
+max_budget_usd = 3.0
+
+[[configs]]
+id = "sonnet-core"
+backend = "claude-code"
+model = "claude-sonnet-5-5"
+arm = "core"
+max_budget_usd = 3.0
+
+[[configs]]
+id = "opus-bare"
+backend = "claude-code"
+model = "claude-opus-5-5"
+arm = "bare"
+max_budget_usd = 6.0
+
+[[configs]]
+id = "opus-core"
+backend = "claude-code"
+model = "claude-opus-5-5"
+arm = "core"
+max_budget_usd = 6.0

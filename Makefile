@@ -400,6 +400,9 @@ sast-unleased:
 	# own invocation below, behind tools/run-pip-audit-gate.py, which carries the
 	# accepted-advisory allowlist (ADR-0131).
 	python3 tools/audit-requirements.py --tools-manifests
+	# The corpus verifier image's hash-locked closure: hashes prove integrity, not freedom
+	# from known vulnerabilities.
+	python3 tools/audit-requirements.py tools/model_benchmark/verifier-image/requirements.txt
 	# Audit the PEP 517 backends that execute during package builds. Extract the
 	# declarations from pyproject.toml itself so the SCA input cannot drift.
 	python3 tools/audit-requirements.py --build-system \
@@ -692,6 +695,7 @@ $(3)
 $(PYTHON) -m pytest tools/test_worktree_hygiene.py -q
 $(PYTHON) -m pytest tools/test_worktree_lease_interlock.py -q
 $(PYTHON) -m pytest tools/test_worktree_import_resolution.py -q
+$(PYTHON) -m pytest tools/model_benchmark/ -q
 $(PYTHON) -m pytest tools/test_editable_install_guard.py -q
 # This exact class is stable in forward/reverse order and under the state-leak
 # characterization controls. The import-time path guard deliberately retains

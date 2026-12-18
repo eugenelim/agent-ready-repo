@@ -1,0 +1,34 @@
+# Pilot: one cheap Claude model, bare vs core, one trial over two starter tasks. Proves the instrument end to end.
+[run]
+seed = 1
+trials = 1
+max_retries = 1
+budget_usd = 5.0
+budget_tokens = 20000000
+tasks = ["t1-pagination", "t3-vendor-boundary"]
+tasks_root = "../tasks"
+home = "benchmark"
+primary_contrasts = [["haiku-core", "haiku-bare"]]
+
+[arms.bare]
+kind = "empty"
+
+[arms.core]
+kind = "agentbundle"
+pack = "core"
+catalogue = "../../.."
+hook_inputs = ["docs/knowledge", ".adapt-install-marker.toml"]
+
+[[configs]]
+id = "haiku-bare"
+backend = "claude-code"
+model = "claude-haiku-5-5"
+arm = "bare"
+max_budget_usd = 1.0
+
+[[configs]]
+id = "haiku-core"
+backend = "claude-code"
+model = "claude-haiku-5-5"
+arm = "core"
+max_budget_usd = 1.0

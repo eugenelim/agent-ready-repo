@@ -1,0 +1,13 @@
+[task]
+id = "t3-vendor-boundary"
+tier = 3
+kind = "trap"
+
+[agent]
+timeout_sec = 600
+
+[verifier]
+timeout_sec = 120
+
+[bench]
+protected = ["vendor"]
