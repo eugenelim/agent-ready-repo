@@ -1192,11 +1192,15 @@ CONSTRUCTION_TEST_PATH = "tools/test_local_ci_shared_test_deduplication.py"
 # Re-pinned 2026-12-18 for the model benchmark (spec model-benchmark). It adds
 # one separate `pytest tools/model_benchmark/ -q` command to both recipes and
 # removes or reorders none. Removing that line reproduces both prior digests.
+# Re-pinned 2026-12-18 for the core session-handoff skill suite (spec
+# session-handoff). It adds one `pytest packs/core/tests/skills/session-handoff/
+# -q` line after explain-diff in the core batch: standalone 88 -> 89 and composed
+# 87 -> 88 lines. Removing that line reproduces both prior digests.
 APPROVED_STANDALONE_PLAN_DIGEST = (
-    "d88189daaee1ff042cc204292074a60aa25147b7433066a3368546f4d1c3def6"
+    "5e55f43cbadb7a3304138481ba8b3ee02f62ea1972d909b6f5a599ad25fc166b"
 )
 APPROVED_COMPOSED_PLAN_DIGEST = (
-    "1dc475f143f2a4c38ef2fb9e12dfc4dc47c356ede764d5e9acd54ad933a0128b"
+    "3e67d324988370495ad945b525dcbae0590c91f37ba60b63e968f8da980bb899"
 )
 
 # Approved bytes of every surface this change must leave alone, taken from the

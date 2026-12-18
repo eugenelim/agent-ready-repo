@@ -422,6 +422,16 @@
     },
     {
       "pack": "core",
+      "skill": "session-handoff",
+      "families": [
+        "artifact-template-producer",
+        "deterministic-script-backed",
+        "progressive-reference"
+      ],
+      "exception": null
+    },
+    {
+      "pack": "core",
       "skill": "init-project",
       "families": [
         "artifact-template-producer",

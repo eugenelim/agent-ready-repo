@@ -1,0 +1,82 @@
+[
+  {
+    "query": "I'm done for the night, save where we are so tomorrow's session can pick it up.",
+    "should_trigger": true
+  },
+  {
+    "query": "Heading to lunch; write down the state of this work before I go.",
+    "should_trigger": true
+  },
+  {
+    "query": "This session is getting sluggish and huge. Wrap up the unit and set me up to start fresh.",
+    "should_trigger": true
+  },
+  {
+    "query": "New session: continue the migration work from yesterday.",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm about to clear the chat. What should the next session know?",
+    "should_trigger": true
+  },
+  {
+    "query": "We just got compacted. Get back on track without rereading everything.",
+    "should_trigger": true
+  },
+  {
+    "query": "Wait until the background build finishes and tell me how it went, without checking every few seconds.",
+    "should_trigger": true
+  },
+  {
+    "query": "The test log is 40,000 lines. Just tell me what failed.",
+    "should_trigger": true
+  },
+  {
+    "query": "Run the sweep over the track sessions now.",
+    "should_trigger": true
+  },
+  {
+    "query": "The child session says its slice is ready. Check its handoff before we merge it.",
+    "should_trigger": true
+  },
+  {
+    "query": "Fix the failing unit test in the parser module.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a spec for webhook retries.",
+    "should_trigger": false
+  },
+  {
+    "query": "Review this pull request for correctness bugs.",
+    "should_trigger": false
+  },
+  {
+    "query": "Close out this finished work item and archive its spec.",
+    "should_trigger": false
+  },
+  {
+    "query": "What does ADR-0054 say about skill names?",
+    "should_trigger": false
+  },
+  {
+    "query": "Rename the sidebar group in the app to Infrastructure.",
+    "should_trigger": false
+  },
+  {
+    "query": "Summarise the product strategy doc for the leadership update.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add type hints to the config loader.",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a cron job that runs the nightly export.",
+    "should_trigger": false
+  },
+  {
+    "query": "Explain how this diff works as an HTML lesson.",
+    "should_trigger": false
+  }
+]
