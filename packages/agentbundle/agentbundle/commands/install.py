@@ -28,6 +28,7 @@ both scope roots use :func:`_classify_for_install`. Writes go through
 from __future__ import annotations
 
 import functools
+import io
 import os
 import re
 import stat
@@ -829,21 +830,29 @@ def _run(args: argparse.Namespace) -> int:
         # (None) and Step 7 re-renders to surface the canonical error; any
         # other render exception propagates here exactly as it did from
         # Step 7 before this change (no new swallowing).
+        # The render's adapter diagnostics are held back: Step 7 renders
+        # again and prints them once. They are replayed only if an
+        # unexpected exception escapes from here instead.
         _orphan_filter_relpaths: set[str] | None = None
+        _early_render_stderr = io.StringIO()
         try:
-            _, _early_repo_projection = _render_for_repo_scope(
-                pack_dir,
-                adapter=cli_adapter,
-                allowed_adapters=_pack_allowed_adapters,
-                contract_version=_pack_contract_version,
-                state_adapter=None,
-                command_name="install",
-                user_config=user_config,
-                preferred_adapter=_org_preferred_adapter,
-            )
+            with contextlib.redirect_stderr(_early_render_stderr):
+                _, _early_repo_projection = _render_for_repo_scope(
+                    pack_dir,
+                    adapter=cli_adapter,
+                    allowed_adapters=_pack_allowed_adapters,
+                    contract_version=_pack_contract_version,
+                    state_adapter=None,
+                    command_name="install",
+                    user_config=user_config,
+                    preferred_adapter=_org_preferred_adapter,
+                )
             _orphan_filter_relpaths = set(_early_repo_projection.keys())
         except (FileNotFoundError, ValueError):
             _orphan_filter_relpaths = None
+        except BaseException:
+            sys.stderr.write(_early_render_stderr.getvalue())
+            raise
         rc = _classify_pre_rfc0012_state(
             output_root=output_root,
             pack_name=pack_name,
@@ -3747,6 +3756,7 @@ def _render_for_user_scope(
     import tempfile
 
     from agentbundle.build.adapters import (
+        antigravity,
         claude_code,
         codex,
         copilot,
@@ -3805,6 +3815,13 @@ def _render_for_user_scope(
             # generic user-root rooting lands the scope-agnostic `.gemini/…`
             # relpaths under `~` (gemini-full-parity).
             gemini.project(pack_dir, contract, out)
+        elif target_adapter == "antigravity":
+            # The build adapter emits repo-relpaths; Antigravity reads
+            # user-scope agents from `~/.gemini/config/agents/`, so agents
+            # move there here. Install, upgrade and diff all render through
+            # this function, so each sees the user-scope paths.
+            antigravity.project(pack_dir, contract, out)
+            return _rewrite_antigravity_user_scope_paths(_collect_tree(out))
         else:
             # Defence-in-depth: every user-scope-capable adapter
             # should have an explicit branch above. A future contract
@@ -3847,6 +3864,7 @@ def _render_for_repo_scope(
     import tempfile
 
     from agentbundle.build.adapters import (
+        antigravity,
         claude_code,
         codex,
         copilot,
@@ -3892,6 +3910,8 @@ def _render_for_repo_scope(
             cursor.project(pack_dir, contract, out)
         elif target_adapter == "gemini":
             gemini.project(pack_dir, contract, out)
+        elif target_adapter == "antigravity":
+            antigravity.project(pack_dir, contract, out)
         else:
             raise _AdapterResolutionRefused(
                 f"{command_name}: no repo-scope projection wired for "
@@ -4389,6 +4409,24 @@ def _rewrite_copilot_user_scope_paths(
     return rewritten
 
 
+def _rewrite_antigravity_user_scope_paths(
+    projection: dict[str, bytes],
+) -> dict[str, bytes]:
+    """Move antigravity agents from `.agents/agents/` to `.gemini/config/agents/`.
+
+    Antigravity reads repo-scope agents from `.agents/agents/` and user-scope
+    agents from `~/.gemini/config/agents/`. Skills stay in the
+    shared `.agents/skills/` home at both scopes.
+    """
+    repo_prefix, user_prefix = ".agents/agents/", ".gemini/config/agents/"
+    rewritten: dict[str, bytes] = {}
+    for relpath, content in projection.items():
+        if relpath.startswith(repo_prefix):
+            relpath = user_prefix + relpath[len(repo_prefix) :]
+        rewritten[relpath] = content
+    return rewritten
+
+
 def _merge_user_scope_hook_wiring(
     pack_dir: Path,
     pack_name: str,
@@ -4598,13 +4636,19 @@ def _shared_prefix_cohorts() -> dict[str, list[str]]:
 # adapters whose dot-dir doesn't equal `.<adapter>/` are listed; the rest fall
 # back to that derivation (so no per-adapter prefix literal is hardcoded —
 # e.g. `.codex/` is built from the name, not written out; T1 contract-driven).
-# Copilot's repo home is `.github/`, its user home `.copilot/`.
+# Copilot's repo home is `.github/`, its user home `.copilot/`. Antigravity's
+# private primitive is its agents folder, which differs by scope.
 _ADAPTER_NATIVE_DIR = {
+    "antigravity": {"repo": ".agents/agents/", "user": ".gemini/config/agents/"},
     "claude-code": ".claude/",
     "copilot": {"repo": ".github/", "user": ".copilot/"},
     "kiro-ide": ".kiro/",
     "kiro-cli": ".kiro/",
 }
+
+# Adapters whose contract drops every hook primitive: their private line names
+# subagents only, so it never points hooks at a folder that holds none.
+_ADAPTERS_WITHOUT_HOOKS = frozenset({"antigravity"})
 
 
 def _shared_prefix_disclosure(
@@ -4653,8 +4697,9 @@ def _shared_prefix_disclosure(
         return None
     lines = [f"Installed {pack_name} for {adapter} ({scope})."]
     lines.extend(skill_lines)
+    private = "Subagents" if adapter in _ADAPTERS_WITHOUT_HOOKS else "Hooks & subagents"
     lines.append(
-        f"  Hooks & subagents → {home}{native} — {adapter} only; install those "
+        f"  {private} → {home}{native} — {adapter} only; install those "
         f"adapters\n  separately to get them there."
     )
     return "\n".join(lines)

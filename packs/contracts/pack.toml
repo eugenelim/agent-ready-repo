@@ -1,6 +1,6 @@
 [pack]
 name = "contracts"
-version = "0.3.8"
+version = "0.3.9"
 description = "Write the OpenAPI or AsyncAPI contract before anyone writes a handler."
 readme = "README.md"
 display_name = "Contracts"
@@ -17,7 +17,7 @@ allowed-scopes = ["user", "repo"]
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro`
 # deprecated). copilot + cursor are admitted for credentialed CLIs now that both declare
 # `.agentbundle/` in `allowed-prefixes.user`. Append-only.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Pack activation evals:
 # the Tier-A activation-eval coverage allowlist. Each listed skill ships

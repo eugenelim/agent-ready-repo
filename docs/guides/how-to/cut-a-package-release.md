@@ -357,6 +357,8 @@ covers cutting the next one, `N.M` below.
 | `contracts/releases/catalogue/N.M/` | The new snapshot: a byte copy of every member file and every page source, such as `overview.md` |
 | `contracts/catalogue-spec.toml` | A new `[[release]]` row |
 | `packages/agentbundle/` version files | The version bump, because the `_data/` copies changed. Follow "Release agentbundle" above |
+| `docs-site/src/build-a-catalogue-nav.json` | A `Catalogue specification N.M` group listing the new pages. `tools/test_build_a_catalogue_nav.py` pins the group count |
+| `tools/test_contract_parity.py` | The list of release versions gains `N.M` |
 
 Never edit a file under an older `contracts/releases/catalogue/<MAJOR.MINOR>/`
 directory to cut a new version. A released member file is never corrected. A new

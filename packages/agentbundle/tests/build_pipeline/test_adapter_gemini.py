@@ -151,8 +151,8 @@ class GeminiContractTests(unittest.TestCase):
         cls.contract = load_contract(CONTRACT_PATH)
 
     def test_contract_version_is_0_14(self) -> None:
-        """Contract version is 0.18 after Claude-plugin hook parity. Name preserved."""
-        self.assertEqual(self.contract["contract"]["version"], "0.18")
+        """Contract version is 0.19 after the antigravity adapter. Name preserved."""
+        self.assertEqual(self.contract["contract"]["version"], "0.19")
 
     def test_gemini_block_projects_five_primitives(self) -> None:
         """Five standard primitives with their gemini targets."""

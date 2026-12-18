@@ -1,6 +1,6 @@
 [pack]
 name = "frontend-engineering"
-version = "0.4.7"
+version = "0.4.8"
 description = "Build the web surface, then prove it holds up. HTML, CSS, and JS with a real token system, a WCAG 2.2 AA target, and Core Web Vitals measured rather than asserted. A reviewer reads the diff for the regressions those three tend to hide."
 readme = "README.md"
 display_name = "Frontend Engineering"
@@ -14,7 +14,7 @@ version = "0.12"
 [pack.install]
 default-scope = "user"
 allowed-scopes = ["user", "repo"]
-allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini", "antigravity"]
 
 [pack.evals]
 skills = ["frontend-engineering", "token-architecture", "a11y-engineering", "fe-performance", "rendering-strategy", "component-contract", "responsive-layout", "css-architecture", "fe-status"]

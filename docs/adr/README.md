@@ -191,3 +191,4 @@
 | 0187 | [Work-loop execution defaults to the session](0187-work-loop-session-default.md) | Accepted | 2026-11-29 |
 | 0188 | [Publish feature history independently of supervisor checkpoints](0188-feature-history-and-supervisor-checkpoints.md) | Accepted | 2026-11-29 |
 | 0189 | [Subagent model tiers map to current vendor models, including on Copilot](0189-subagent-model-tiers-map-to-current-vendor-models.md) | Accepted | 2026-12-18 |
+| 0190 | [Antigravity CLI support: a separate least-privilege distribution adapter](0190-antigravity-cli-distribution-adapter.md) | Accepted | 2026-12-18 |

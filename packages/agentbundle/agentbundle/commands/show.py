@@ -229,7 +229,7 @@ def _skill_from_relpath(relpath: str) -> str | None:
     """Skill name = the path segment immediately after a ``skills/`` component.
 
     Layout-agnostic across ``.claude/skills/``, the shared ``.agents/skills/``
-    (codex/copilot/cursor/gemini), and ``.kiro/skills/``. Any projected file
+    (codex/copilot/cursor/gemini/antigravity), and ``.kiro/skills/``. Any projected file
     under ``skills/<name>/`` maps to ``<name>``; the caller dedupes.
     """
     parts = Path(relpath).parts

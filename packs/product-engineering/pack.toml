@@ -1,6 +1,6 @@
 [pack]
 name = "product-engineering"
-version = "2.1.6"
+version = "2.1.7"
 description = "The messy part, before there is anything to build. Name the outcome, find the assumption that would sink it, and test that one first. What survives gets cut into specs a delivery loop can pick up."
 readme = "README.md"
 display_name = "Product Engineering"
@@ -22,7 +22,7 @@ default-scope = "user"
 allowed-scopes = ["user", "repo"]
 # Declared order is load-bearing (append-only);
 # `kiro-ide` precedes the others so a Kiro user's auto-probe resolves to the IDE.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Consolidated pack layout: the scope-keyed default for the
 # [product] section of an adopter-owned `agentbundle-layout.toml`.

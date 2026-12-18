@@ -56,9 +56,9 @@ In a repository, `agentbundle` installs for Claude Code unless you name another 
 agentbundle install --pack core --adapter codex
 ```
 
-For a user-scope install it looks in your home folder for `~/.claude/`, `~/.codex/`, or `~/.kiro/` and picks the first match. Cursor and Gemini CLI are never detected, so name them with `--adapter`, or [save a default](configure-agentbundle.md#set-your-agent) once.
+For a user-scope install it looks in your home folder for `~/.claude/`, `~/.codex/`, or `~/.kiro/` and picks the first match. Cursor, Gemini CLI and Antigravity CLI are never detected, so name them with `--adapter`, or [save a default](configure-agentbundle.md#set-your-agent) once.
 
-The adapters are `claude-code`, `codex`, `cursor`, `copilot`, `gemini`, `kiro-ide`, and `kiro-cli`. [Adapter support](../reference/adapter-support.md) shows what each one receives.
+The adapters are `claude-code`, `codex`, `cursor`, `copilot`, `gemini`, `antigravity`, `kiro-ide`, and `kiro-cli`. [Adapter support](../reference/adapter-support.md) shows what each one receives.
 
 ## Install a profile
 

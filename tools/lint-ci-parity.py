@@ -675,6 +675,8 @@ _LOCAL_STEP_DISPOSITION: dict[str, tuple[str, str]] = {
         LOCAL("test-after-build-check"),
     "pytest gemini adapter (gemini-full-parity)":
         LOCAL("test-after-build-check"),
+    "pytest antigravity adapter (ADR-0190)":
+        LOCAL("test-after-build-check"),
     "pytest architect design-reviewer guards (RFC-0032)":
         LOCAL("test-after-build-check"),
     "pytest enriched-pack-manifest (RFC-0031)":
@@ -1205,6 +1207,7 @@ _GATE_MAIN_CHECKS = (
     "pytest user-libs vendored floor (credbroker-user-scope T3)",
     "pytest cursor adapter (cursor-full-parity)",
     "pytest gemini adapter (gemini-full-parity)",
+    "pytest antigravity adapter (ADR-0190)",
     "pytest architect design-reviewer guards (RFC-0032)",
     "pytest enriched-pack-manifest (RFC-0031)",
     "pytest catalogue Wave 4 live contracts (roster-owned)",

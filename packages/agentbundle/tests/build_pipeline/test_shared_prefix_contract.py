@@ -27,12 +27,12 @@ class SharedPrefixRegistryTests(unittest.TestCase):
         self.shared = self.contract["contract"]["shared-prefixes"]
 
     def test_contract_version_bumped(self) -> None:
-        self.assertEqual(self.contract["contract"]["version"], "0.18")
+        self.assertEqual(self.contract["contract"]["version"], "0.19")
 
     def test_agents_skills_shared_with_full_cohort(self) -> None:
         self.assertEqual(
             sorted(self.shared[".agents/skills/"]),
-            ["codex", "copilot", "cursor", "gemini"],
+            ["antigravity", "codex", "copilot", "cursor", "gemini"],
         )
 
     def test_kiro_skills_shared_with_kiro_cohort(self) -> None:

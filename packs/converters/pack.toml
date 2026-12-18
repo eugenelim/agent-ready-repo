@@ -1,6 +1,6 @@
 [pack]
 name = "converters"
-version = "0.9.11"
+version = "0.9.12"
 description = "Say \"convert this PDF to Markdown\" or \"turn this into a branded deck\" and it happens. Documents, images, and Outlook email go in; Markdown, HTML, Word, PowerPoint, and Excel come out."
 readme = "README.md"
 display_name = "Converters"
@@ -17,7 +17,7 @@ allowed-scopes = ["user", "repo"]
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro`
 # deprecated). copilot + cursor are admitted for credentialed CLIs now that both declare
 # `.agentbundle/` in `allowed-prefixes.user`. Append-only.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Pack activation evals: the Tier-A activation-eval
 # coverage allowlist (each listed skill ships evals/eval_queries.json, measured

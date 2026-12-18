@@ -1,6 +1,6 @@
 [pack]
 name = "experience-design"
-version = "4.2.5"
+version = "4.2.6"
 description = "Start from what the customer is trying to do and end at a screen someone could build. Journey, copy, flows, visual craft — and a reviewer that asks about the empty state and the focus ring you forgot."
 readme = "README.md"
 display_name = "Experience Design"
@@ -23,7 +23,7 @@ allowed-scopes = ["user", "repo"]
 # assets/, no `seeds/` (Rail A), so it projects to every shipped
 # adapter that supports the skill primitive. Declared order is load-bearing:
 # append-only; `kiro-ide` precedes `kiro-cli`.
-allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini", "antigravity"]
 
 # Consolidated pack layout: the artifact-writing skills
 # resolve their durable output path via the adopter-owned `[design]` section of

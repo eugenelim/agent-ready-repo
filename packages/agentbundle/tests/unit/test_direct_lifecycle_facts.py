@@ -487,7 +487,7 @@ def test_f9_capability_helpers_have_no_production_callers_and_skills_copy_bytes(
         and projection.get("mode") == "direct-directory"
     }
     adapters = set(adapter_targets)
-    assert len(adapters) == 8
+    assert len(adapters) == 9
 
     source = _capability_skill_tree(tmp_path / "source")
     source_bytes = (source / "skills" / "alpha" / "SKILL.md").read_bytes()

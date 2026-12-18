@@ -108,9 +108,9 @@ Neither imports the other, and no
 lint enforces that edge; `tools/lint-adapter-layer-boundary.py` fixes only the
 projection-to-adapter direction.[1]
 
-`contracts/adapter.toml` declares eight adapters: `claude-code`, `codex`,
-`copilot`, `cursor`, `gemini`, `kiro-ide`, `kiro-cli`, and `kiro` (a deprecated
-alias of `kiro-ide`). Each declares, per primitive, a projection mode, a target
+`contracts/adapter.toml` declares nine adapters: `claude-code`, `codex`,
+`copilot`, `cursor`, `gemini`, `antigravity`, `kiro-ide`, `kiro-cli`, and `kiro`
+(a deprecated alias of `kiro-ide`). Each declares, per primitive, a projection mode, a target
 path, and a scope fence (`allowed-prefixes`) for repository and user scope.
 Self-host builds project only `claude-code` and `codex`.[2]
 
@@ -130,9 +130,10 @@ in-package paths. The `apm` and `agent-plugin` routes name no adapter.[3]
 
 ### Scope and settings ownership
 
-Projection remains scope-agnostic. Copilot's divergent user prefix is rewritten
-after render and before path confinement; changing every adapter signature was
-not needed. Cursor and Gemini use the same prefix at both scopes, so generic
+Projection remains scope-agnostic. Copilot's and Antigravity's divergent user
+prefixes (`.copilot/`; `.gemini/config/agents/` for Antigravity agents) are
+rewritten after render and before path confinement; changing every adapter
+signature was not needed. Cursor and Gemini use the same prefix at both scopes, so generic
 user rooting suffices. Cursor reuses generic modes with inline transforms;
 `readonly` follows the declared non-mutating tool predicate, and absence of a
 tool declaration does not assert it. Unmapped Cursor events log and drop, while

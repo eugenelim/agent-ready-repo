@@ -1277,6 +1277,19 @@ jobs:
         working-directory: packages/agentbundle
         run: python -m pytest tests/build_pipeline/test_adapter_gemini.py
 
+      # antigravity adapter (ADR-0190): the contract, projection and grammar
+      # tests live in the tests/build_pipeline root, the command tests in
+      # tests/integration, and the PyYAML agreement check in the roster, none of
+      # which `make build-check` runs. Wire them in explicitly or they never gate.
+      - name: pytest antigravity adapter (ADR-0190)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        working-directory: packages/agentbundle
+        run: >-
+          python -m pytest
+          tests/build_pipeline/test_adapter_antigravity.py
+          tests/integration/test_install_antigravity.py
+          ../../tests/roster/test_antigravity_frontmatter_yaml.py
+
       # architect-design-reviewer (RFC-0032): the design-reviewer subagent's
       # cross-adapter projection check (AC10's "fails if a future adapter change
       # drops it") and its rubric-parity guard (the verdict / severity /

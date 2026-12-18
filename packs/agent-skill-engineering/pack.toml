@@ -1,6 +1,6 @@
 [pack]
 name = "agent-skill-engineering"
-version = "0.4.3"
+version = "0.4.4"
 description = "Frame, create, update, review, and optimize portable agent skills with governed reference knowledge."
 display_name = "Agent Skill Engineering"
 readme = "README.md"
@@ -31,7 +31,7 @@ version = "0.10"
 [pack.install]
 default-scope = "user"
 allowed-scopes = ["user", "repo"]
-allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini", "antigravity"]
 
 [pack.evals]
 skills = ["author-or-update-agent-skill", "review-or-optimize-agent-skill"]

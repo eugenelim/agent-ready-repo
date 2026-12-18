@@ -69,7 +69,7 @@ ALL_PRIMITIVES = {"skill", "agent", "hook-body", "hook-wiring", "command"}
 
 # All reference adapter names (kiro-ide and kiro-cli added by the kiro split; kiro retained as alias;
 # Cursor added).
-ALL_ADAPTERS = {"claude-code", "kiro", "kiro-ide", "kiro-cli", "copilot", "cursor", "codex", "gemini"}
+ALL_ADAPTERS = {"claude-code", "kiro", "kiro-ide", "kiro-cli", "copilot", "cursor", "codex", "gemini", "antigravity"}
 
 # Extra primitives that are kiro-specific and OK to declare in kiro-family
 # adapter blocks without failing the "no extra primitives" check.
@@ -149,8 +149,10 @@ class AllPairsEnumeratedTests(unittest.TestCase):
         hook-wiring dropped to its array_form, which is already counted.
         Cursor added (+5 standard + 1 kiro-ide-hook dropped = +6).
         Gemini added (+5 standard + 1 kiro-ide-hook dropped = +6).
+        Antigravity added (+5 standard + 1 kiro-ide-hook dropped = +6).
         Total: 5 (claude-code) + 5 (kiro) + 6 (kiro-ide) + 6 (kiro-cli)
-               + 5 (copilot) + 6 (cursor) + 5 (codex) + 6 (gemini) = 44.
+               + 5 (copilot) + 6 (cursor) + 5 (codex) + 6 (gemini)
+               + 6 (antigravity) = 50.
         Class name preserved.
         """
         total = 0
@@ -158,7 +160,7 @@ class AllPairsEnumeratedTests(unittest.TestCase):
             array_form = {p["primitive"] for p in adapter_block.get("projection", [])}
             table_form = set(adapter_block.get("projections", {}).keys())
             total += len(array_form | table_form)
-        self.assertEqual(total, 44, f"expected 44 pairs total, got {total}")
+        self.assertEqual(total, 50, f"expected 50 pairs total, got {total}")
 
 
 class ModeEnumTests(unittest.TestCase):
@@ -455,7 +457,7 @@ class ContractV05Tests(unittest.TestCase):
         self.schema = _load_schema()
 
     def test_contract_version_is_v05(self) -> None:
-        """tomllib.loads of adapter.toml returns contract.version == "0.18"
+        """tomllib.loads of adapter.toml returns contract.version == "0.19"
         (bumped from kiro-cli-agent-skill-resources' "0.15" by
         pack.toml gains an optional
         scope-keyed [pack.layout] table). Class/method names preserved to
@@ -463,8 +465,8 @@ class ContractV05Tests(unittest.TestCase):
         """
         self.assertEqual(
             self.contract["contract"]["version"],
-            "0.18",
-            "adapter.toml [contract] version must be '0.18' after Claude-plugin hook parity",
+            "0.19",
+            "adapter.toml [contract] version must be '0.19' after the antigravity adapter",
         )
 
     def test_claude_plugin_hook_route_fields_are_exact(self) -> None:

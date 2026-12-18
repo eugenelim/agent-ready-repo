@@ -26,7 +26,7 @@ def test_user_scope_codex_names_other_cohort_adapters():
     assert out.startswith("Installed research for codex (user).")
     # Skills line names the cohort's *other* shipped adapters (registry
     # order, minus the installed adapter).
-    assert "Skills → ~/.agents/skills/ — also read by cursor, gemini, copilot." in out
+    assert "Skills → ~/.agents/skills/ — also read by cursor, gemini, copilot, antigravity." in out
     # Private boundary line, scope-aware home + native dir.
     assert "Hooks & subagents → ~/.codex/ — codex only" in out
     assert "install those" in out and "separately to get them there." in out
@@ -37,7 +37,7 @@ def test_repo_scope_renders_repo_relative_paths():
         "research", "cursor", "repo", {".agents/skills/x/SKILL.md"}
     )
     assert out is not None
-    assert "Skills → .agents/skills/ — also read by codex, gemini, copilot." in out
+    assert "Skills → .agents/skills/ — also read by codex, gemini, copilot, antigravity." in out
     # No leading ~ at repo scope.
     assert "~/" not in out
     assert "Hooks & subagents → .cursor/ — cursor only" in out
@@ -53,6 +53,20 @@ def test_copilot_native_dir_is_scope_specific():
     )
     assert "Hooks & subagents → .github/ — copilot only" in repo
     assert "Hooks & subagents → ~/.copilot/ — copilot only" in user
+
+
+def test_antigravity_names_subagents_only_at_each_scope():
+    # Antigravity drops hooks, and its agents folder differs by scope.
+    repo = _shared_prefix_disclosure(
+        "research", "antigravity", "repo", {".agents/skills/x/SKILL.md"}
+    )
+    user = _shared_prefix_disclosure(
+        "research", "antigravity", "user", {".agents/skills/x/SKILL.md"}
+    )
+    assert "  Subagents → .agents/agents/ — antigravity only" in repo
+    assert "  Subagents → ~/.gemini/config/agents/ — antigravity only" in user
+    assert "Hooks" not in repo and "Hooks" not in user
+    assert "also read by codex, cursor, gemini, copilot." in repo
 
 
 def test_kiro_cohort_disclosure():

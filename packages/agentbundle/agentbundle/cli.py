@@ -272,7 +272,7 @@ def _build_parser() -> argparse.ArgumentParser:
         # import cost. A test buys the same guarantee for free.
         help=(
             "List adapter targets the CLI supports "
-            "(claude_code, codex, copilot, cursor, gemini, "
+            "(antigravity, claude_code, codex, copilot, cursor, gemini, "
             "kiro (deprecated → kiro_ide), kiro_cli, kiro_ide)."
         ),
     )

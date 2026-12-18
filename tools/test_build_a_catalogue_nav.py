@@ -103,7 +103,7 @@ def test_contract_group_leads_with_the_latest_specification():
         "label": "Catalogue specification",
         "link": SPEC_LATEST_LINK,
     }
-    assert len(group["items"]) == 7  # latest/, three references, and the three releases
+    assert len(group["items"]) == 8  # latest/, three references, and the four releases
 
 
 def test_every_release_has_its_pages_in_the_tab():

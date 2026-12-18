@@ -17,6 +17,9 @@ from agentbundle.scope import shipped_adapters_from_contract
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = PACKAGE_ROOT / "agentbundle" / "_data" / "adapter.toml"
 _SHIPPED_ADAPTERS = shipped_adapters_from_contract()
+# Adapters that project no hook body, so the seeded direct file has no target.
+# antigravity drops `hook-body` and copies no other direct file.
+_NO_DIRECT_FILE_ADAPTERS = frozenset({"antigravity"})
 
 
 def _seed_hook_pack(root: Path) -> tuple[Path, Path]:
@@ -39,7 +42,10 @@ def _seed_hook_pack(root: Path) -> tuple[Path, Path]:
     return pack, hook
 
 
-@pytest.mark.parametrize("adapter", _SHIPPED_ADAPTERS)
+@pytest.mark.parametrize(
+    "adapter",
+    [a for a in _SHIPPED_ADAPTERS if a not in _NO_DIRECT_FILE_ADAPTERS],
+)
 def test_existing_direct_file_preserves_metadata_for_every_shipped_adapter(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

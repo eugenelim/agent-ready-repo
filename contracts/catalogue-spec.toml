@@ -152,3 +152,23 @@ adapter_contract = "0.18"
 
 [release.pages]
 "overview.md" = "b5d3d00049f0b1795251056319e2e2a53fffc5be853d6083f5290b35e147e23b"
+
+[[release]]
+version = "0.4"
+date = "2026-12-18"
+adapter_contract = "0.19"
+
+[release.members]
+"pack.schema.json" = "d2010721c3e7842cc8bb9661be231a54d07d1378ed3aa9f5bf69a4a82005801c"
+"catalogue.schema.json" = "be3b4299a04f2dadd8f385d4d0d099411c2330fd91486b85991820d98b3a128d"
+"profile.schema.json" = "4306d372f2103956b4c527accb83df662f51bd378ff7ec5aeb6b71efc2d18a13"
+"skill.schema.json" = "26c3e03bcf15e18ef74615902d0d1fd79b8a4960a356c783edb2b4e24d642f09"
+"skill-manifest.schema.json" = "7cd9a7291282a4b9b494c6e05125659c93ec6e8d33b8deff2d5da53de46b0491"
+"target-vocab.toml" = "a6e7d8fefca88976ae78b7835ac8ed0c2e4512dcc2e1c9cc8da2f5905f1d17f9"
+"catalogue-index.schema.json" = "9e4f7b6489a2710470100fc73af47c50cab7e9350479ff5b46594521004fd6e5"
+"adapter.toml" = "29e4bcf89fa71ddeae91dffb17c92c89199641e57405762836fa8f0554581c39"
+"adapter.schema.json" = "a0d2c199927369724b69c2fa86f8ca722a02a60b7188e1044b53544c06633478"
+"catalogue-manifest.schema.json" = "7758cbc216e04eee94b2295ba4bce90880a10b5559734a4071ebfc0ff18c46c0"
+
+[release.pages]
+"overview.md" = "b5d3d00049f0b1795251056319e2e2a53fffc5be853d6083f5290b35e147e23b"

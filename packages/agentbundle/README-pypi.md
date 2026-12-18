@@ -14,6 +14,15 @@ python -m pip install agentbundle
 
 Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 
+## What's new in 0.62.2
+
+Packs install for Google Antigravity CLI with `--adapter antigravity`. Skills
+and subagents install; commands and hooks do not. Subagent tools map only to
+names Google documents, and a subagent whose tools cannot be mapped safely is
+skipped. Agentbundle includes adapter contract 0.19 and catalogue
+specification 0.4. Upgrade agentbundle before upgrading the packs that list
+`antigravity`.
+
 ## What's new in 0.62.1
 
 Subagents use current models on Codex, Gemini CLI, Kiro and Copilot. Codex
@@ -635,7 +644,7 @@ Local scope projects the same runtime files as repo scope, then records them in
 projected files and the managed exclude entries; local and repo installs of the
 same pack cannot coexist.
 
-The install auto-detects your agent (`--adapter` overrides). Multi-IDE? Install the same pack for each agent at the same scope — they coexist, and the agents that read `.agents/skills/` (codex, cursor, gemini, copilot) share one skill copy instead of fighting over it. To install from a **different** catalogue, pass it as a trailing argument — a git URL or a local path (`agentbundle install --pack core <catalogue>`); a `config set source <catalogue>` makes that the default, and an editable clone (`pip install -e`) defaults to itself.
+The install auto-detects your agent (`--adapter` overrides). Multi-IDE? Install the same pack for each agent at the same scope — they coexist, and the agents that read `.agents/skills/` (codex, cursor, gemini, copilot, antigravity) share one skill copy instead of fighting over it. To install from a **different** catalogue, pass it as a trailing argument — a git URL or a local path (`agentbundle install --pack core <catalogue>`); a `config set source <catalogue>` makes that the default, and an editable clone (`pip install -e`) defaults to itself.
 
 ## Claude Code marketplace
 

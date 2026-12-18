@@ -89,5 +89,6 @@ def test_all_six_adapters_remain_declared_without_new_runtime_dependency() -> No
         "copilot",
         "cursor",
         "gemini",
+        "antigravity",
     ]
     assert "dependencies" not in manifest["pack"]

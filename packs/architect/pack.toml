@@ -1,6 +1,6 @@
 [pack]
 name = "architect"
-version = "0.15.32"
+version = "0.15.33"
 description = "Understand the architecture you have, decide what to do next, design the future, diagram it, and review the evidence."
 readme = "README.md"
 display_name = "Architect"
@@ -27,7 +27,7 @@ allowed-scopes = ["user", "repo"]
 # `[pack.adapter-contract]` bump. Declared order is load-bearing:
 # `kiro-ide` precedes `kiro-cli` so a Kiro user's `~/.kiro/` auto-probe resolves
 # to the IDE; `cursor` then `gemini` appended last (append-only).
-allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini", "antigravity"]
 
 # Consolidated pack layout: the scope-keyed default for the
 # [architecture] section of an adopter-owned `agentbundle-layout.toml`. Each design
