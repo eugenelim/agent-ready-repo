@@ -145,7 +145,7 @@ def test_manifest_repository_rows_match_the_specification() -> None:
     ]
     assert len(rows) == 21
     releases, corrections = _generator().load_releases(REPO_ROOT / "contracts")
-    assert [row.version for row in releases] == ["0.1", "0.2"]
+    assert [row.version for row in releases] == ["0.1", "0.2", "0.3"]
     assert corrections == []
 
 

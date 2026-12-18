@@ -3,7 +3,8 @@ copilot full parity).
 
 The serialiser converts ``.apm/agents/<name>.md`` (YAML frontmatter + body)
 into Copilot's ``<name>.agent.md`` shape: ``name`` / ``description`` pass
-through the mapping's rename rules, ``model`` is dropped, ``target`` is never
+through the mapping's rename rules, ``model`` translates through the mapping's
+``values`` (a value outside the map emits no ``model`` line), ``target`` is never
 emitted, and ``tools`` passes through verbatim **after** an allow-list
 validation that fails the build on an unknown token (fail-closed).
 """
@@ -48,6 +49,10 @@ def test_known_tools_matches_spec_allow_list() -> None:
 COPILOT_AGENT_FRONTMATTER_V010 = {
     "name": {"rename": "name"},
     "description": {"rename": "description"},
+    "model": {
+        "rename": "model",
+        "values": {"opus": "model-a", "sonnet": "model-b", "haiku": "model-c"},
+    },
 }
 
 RULE = {
@@ -93,12 +98,29 @@ class TestCopilotAgentMdSerialiser(unittest.TestCase):
         self.assertIn("description: bar", fm)
         self.assertTrue(text.endswith("---\nBody content.\n"))
 
-    def test_model_dropped(self) -> None:
+    def test_model_translates_through_values(self) -> None:
         self._write(
-            "---\nname: foo\ndescription: bar\nmodel: sonnet\n---\nBody.\n"
+            "---\nname: foo\ndescription: bar\nmodel: opus\n---\nBody.\n"
+        )
+        fm = self._frontmatter_lines(self._run())
+        self.assertIn("model: model-a", fm)
+        self.assertNotIn("model: opus", fm)
+
+    def test_model_outside_values_dropped(self) -> None:
+        self._write(
+            "---\nname: foo\ndescription: bar\nmodel: inherit\n---\nBody.\n"
         )
         text = self._run()
         self.assertNotIn("model", text)
+
+    def test_rule_without_values_still_renames(self) -> None:
+        self._write("---\nname: foo\ndescription: bar\n---\nBody.\n")
+        mapping = {"name": {"rename": "title"}, "description": {"rename": "description"}}
+        project_copilot_agent_md(self.source, self.output, RULE, mapping)
+        text = (self.output / ".github" / "agents" / "agent.agent.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("title: foo", self._frontmatter_lines(text))
 
     def test_target_never_emitted(self) -> None:
         self._write(

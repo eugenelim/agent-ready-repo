@@ -119,9 +119,9 @@ class KiroAdapterTests(unittest.TestCase):
             opus = json.loads((out / ".kiro" / "agents" / "opus-agent.json").read_text(encoding="utf-8"))
             sonnet = json.loads((out / ".kiro" / "agents" / "sonnet-agent.json").read_text(encoding="utf-8"))
             haiku = json.loads((out / ".kiro" / "agents" / "haiku-agent.json").read_text(encoding="utf-8"))
-            self.assertEqual(opus["model"], "claude-opus-4.6")
-            self.assertEqual(sonnet["model"], "claude-sonnet-4.5")
-            self.assertEqual(haiku["model"], "claude-haiku-4.5")
+            self.assertEqual(opus["model"], "claude-opus-5.5")
+            self.assertEqual(sonnet["model"], "claude-sonnet-5.5")
+            self.assertEqual(haiku["model"], "claude-haiku-5.5")
 
     def test_model_unknown_alias_drops_field_and_warns(self) -> None:
         """A source `model` value not in the contract's values map is

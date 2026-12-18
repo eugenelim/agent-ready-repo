@@ -54,6 +54,31 @@ class KiroCliAdapterTests(unittest.TestCase):
                 "kiro-cli must not project agent as .md",
             )
 
+    def test_cli_model_tiers_map_to_claude_5_5(self) -> None:
+        """Each source tier maps to its Claude 5.5 ID in the kiro-cli JSON."""
+        expected = {
+            "opus": "claude-opus-5.5",
+            "sonnet": "claude-sonnet-5.5",
+            "haiku": "claude-haiku-5.5",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pack = tmp_path / "pack"
+            (pack / ".apm" / "agents").mkdir(parents=True)
+            for tier in expected:
+                (pack / ".apm" / "agents" / f"{tier}-agent.md").write_text(
+                    f"---\nname: {tier}-agent\nmodel: {tier}\n---\nbody\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+            out = tmp_path / "out"
+            project(pack, self.contract, out)
+            for tier, model_id in expected.items():
+                data = json.loads(
+                    (out / ".kiro" / "agents" / f"{tier}-agent.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(data["model"], model_id)
+
     def test_cli_tool_short_names(self) -> None:
         """kiro-cli uses CLI short-name tool tokens per the
         kiro-cli-agent-frontmatter-v1.0 mapping table:

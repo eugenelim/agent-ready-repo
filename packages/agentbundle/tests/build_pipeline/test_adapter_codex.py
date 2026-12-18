@@ -26,8 +26,8 @@ from agentbundle.build.main import CONTRACT_PATH
 @pytest.mark.parametrize(
     ("tier", "model", "effort"),
     [
-        ("opus", "gpt-6-astra", "xhigh"),
-        ("sonnet", "gpt-6.1-sol", "medium"),
+        ("opus", "gpt-6.2-astra", "high"),
+        ("sonnet", "gpt-6.2-sol", "medium"),
         ("haiku", "gpt-6-luna", "medium"),
         (None, None, None),
     ],
@@ -167,7 +167,7 @@ class CodexAdapterTests(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            self.assertEqual(data["model"], "gpt-6.1-sol")
+            self.assertEqual(data["model"], "gpt-6.2-sol")
             self.assertEqual(data["model_reasoning_effort"], "medium")
             self.assertEqual(data["sandbox_mode"], "read-only")
             self.assertEqual(data["features"]["shell_tool"], True)
