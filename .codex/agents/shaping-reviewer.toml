@@ -1,6 +1,6 @@
 description = "Cold contract review for intent, delivery-brief, and spec; not code review. Independent, stateless feedback only."
-model = "gpt-6-astra"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.2-astra"
+model_reasoning_effort = "high"
 name = "shaping-reviewer"
 sandbox_mode = "read-only"
 web_search = "disabled"

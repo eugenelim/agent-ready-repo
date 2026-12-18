@@ -190,3 +190,4 @@
 | 0186 | [Accept the mcp OAuth-client and wcmatch glob advisories in the SAST toolchain until Semgrep allows fixed releases](0186-accept-mcp-oauth-and-wcmatch-advisories-in-the-sast-toolchain.md) | Accepted | 2026-11-22 |
 | 0187 | [Work-loop execution defaults to the session](0187-work-loop-session-default.md) | Accepted | 2026-11-29 |
 | 0188 | [Publish feature history independently of supervisor checkpoints](0188-feature-history-and-supervisor-checkpoints.md) | Accepted | 2026-11-29 |
+| 0189 | [Subagent model tiers map to current vendor models, including on Copilot](0189-subagent-model-tiers-map-to-current-vendor-models.md) | Accepted | 2026-12-18 |

@@ -8,7 +8,7 @@
 - **Supersedes:** none
 - **Supersedes in part:** none
 - **Superseded by:** none
-- **Superseded in part:** ADR-0040 D2
+- **Superseded in part:** ADR-0040 D2; ADR-0189 D8
 - **Related:** RFC-0027 (the decision); RFC-0026 / ADR-0015 (Cursor full-parity adapter —
   the immediate precedent and template); RFC-0024 / ADR-0013 (Copilot
   full-parity, scope-agnostic emission + user-scope rewrite); ADR-0004

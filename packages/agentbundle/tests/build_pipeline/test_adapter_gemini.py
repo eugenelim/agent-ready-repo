@@ -222,8 +222,10 @@ class GeminiContractTests(unittest.TestCase):
         self.assertEqual(m["tools"]["values"]["Bash"], "run_shell_command")
         self.assertEqual(m["tools"]["values"]["Edit"], "replace")
         self.assertEqual(m["tools"]["values"]["MultiEdit"], "replace")
-        self.assertEqual(m["model"]["values"]["opus"], "gemini-2.5-pro")
-        self.assertEqual(m["model"]["values"]["haiku"], "gemini-2.5-flash-lite")
+        self.assertEqual(
+            m["model"]["values"],
+            {"opus": "gemini-4-carbon", "sonnet": "gemini-4-neon", "haiku": "gemini-4-hydrogen"},
+        )
 
     def test_registered_in_both_registries(self) -> None:
         """Gemini in ADAPTERS and registry."""
@@ -268,13 +270,31 @@ class GeminiProjectionTests(unittest.TestCase):
             text = (out / ".gemini" / "agents" / "foo.md").read_text(encoding="utf-8")
             fm = text.split("---")[1]
             self.assertIn("name: foo", fm)
-            self.assertIn("model: gemini-2.5-pro", fm)
+            self.assertIn("model: gemini-4-carbon", fm)
             self.assertIn("read_file", fm)
             self.assertIn("grep_search", fm)
             self.assertIn("run_shell_command", fm)
             self.assertNotIn("Read", fm)  # claude name should not survive
             self.assertNotIn("opus", fm)
             self.assertIn("agent body", text)
+
+    def test_agent_model_tiers_map_to_gemini_4(self) -> None:
+        """Each source tier builds with its Gemini 4 model ID."""
+        expected = {
+            "opus": "gemini-4-carbon",
+            "sonnet": "gemini-4-neon",
+            "haiku": "gemini-4-hydrogen",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pack = tmp_path / "pack"
+            for tier in expected:
+                _seed_agent(pack, f"{tier}-agent", tools="Read", model=tier)
+            out = tmp_path / "out"
+            gemini.project(pack, self.contract, out)
+            for tier, model_id in expected.items():
+                text = (out / ".gemini" / "agents" / f"{tier}-agent.md").read_text(encoding="utf-8")
+                self.assertIn(f"model: {model_id}", text.split("---")[1])
 
     def test_agent_dedups_collided_tools(self) -> None:
         """Edit + MultiEdit both map to `replace`; the list de-duplicates."""

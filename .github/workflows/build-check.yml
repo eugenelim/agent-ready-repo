@@ -643,6 +643,10 @@ jobs:
         if: "!cancelled() && steps.python.conclusion == 'success'"
         run: python -m pytest tests/roster/test_capture_rename_guide.py
 
+      - name: pytest adapter model guide matches contract (roster-owned)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tests/roster/test_adapter_model_guide.py
+
       # The lighter-RFC starter's repository copies (docs/rfc/, docs/GOVERNANCE.md)
       # are compared with the seeds above any one pack, so this is roster-owned
       # and is named here for attribution; the gate-catalogue-tests sibling's shard 1

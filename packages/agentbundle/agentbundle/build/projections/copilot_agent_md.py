@@ -9,7 +9,7 @@ job is narrow: filter and validate the frontmatter, then re-emit.
 
 Field handling (driven by the contract's
 ``[frontmatter-mapping."copilot-agent-frontmatter-v0.10"]`` per-key
-sub-tables for ``name`` / ``description``):
+sub-tables for ``name`` / ``description`` / ``model``):
 
   - YAML ``name`` → ``name`` (identity rename)
   - YAML ``description`` → ``description`` (identity rename)
@@ -17,8 +17,9 @@ sub-tables for ``name`` / ``description``):
     ``.agent.md`` parser accepts the Claude comma-separated format and
     resolves the names itself (``Read``→``view``, ``Grep``→``grep``,
     ``Glob``→``glob``); we keep the source string rather than rewrite it.
-  - YAML ``model`` → **dropped**. The CLI ignores ``model`` and our values
-    (``opus``/``sonnet``) are not Copilot model ids (copilot-cli#2133/#1195).
+  - YAML ``model`` → translated through the mapping's ``values`` to a Copilot
+    CLI model id. A value outside the map emits no ``model`` line,
+    so Copilot uses the session model.
   - ``target`` → **never emitted**; Copilot defaults to both ``vscode`` and
     ``github-copilot``.
   - markdown body → the agent's instructions, byte-for-byte.
@@ -114,19 +115,24 @@ def _parse_frontmatter(lines: list[str]) -> dict[str, str]:
 def _apply_mapping(
     frontmatter: dict[str, str], mapping: dict[str, Any]
 ) -> dict[str, str]:
-    """Apply the frontmatter-mapping rename rules; drop unmapped keys.
+    """Apply the frontmatter-mapping rules; drop unmapped keys.
 
-    The copilot mapping carries ``name`` / ``description`` (identity
-    renames). ``model`` is absent from the mapping, so it drops here.
-    ``tools`` is handled separately by the caller (allow-list pass-through),
-    not via a rename rule.
+    Each rule renames its key. A rule with ``values`` also translates the
+    value, and a value outside that map drops the key: Copilot then uses the
+    session model rather than an id it cannot resolve. ``tools`` is handled
+    separately by the caller (allow-list pass-through), not via a rule.
     """
     rewritten: dict[str, str] = {}
     for source_key, rule in mapping.items():
         if source_key not in frontmatter:
             continue
-        new_key = rule.get("rename", source_key)
-        rewritten[new_key] = frontmatter[source_key]
+        value = frontmatter[source_key]
+        values = rule.get("values")
+        if values is not None:
+            if value not in values:
+                continue
+            value = values[value]
+        rewritten[rule.get("rename", source_key)] = value
     return rewritten
 
 
@@ -190,7 +196,8 @@ def project_copilot_agent_md(
 
     Iterates ``*.md`` files in sorted order. For each:
       1. Split YAML frontmatter from markdown body.
-      2. Apply the rename rules (``name`` / ``description``); ``model`` drops.
+      2. Apply the mapping rules: each renames its key, a rule with ``values``
+         translates the value, and a value outside that map emits no key.
       3. Validate ``tools`` against the allow-list (fail-closed) and emit it
          verbatim; ``target`` is never emitted.
       4. Emit frontmatter + body to ``<name>.agent.md``.

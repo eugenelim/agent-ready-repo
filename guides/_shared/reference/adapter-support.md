@@ -39,7 +39,7 @@ Every tool in the matrix — and any future tool that reads `AGENTS.md` — inhe
 ## Per-tool caveats
 
 - **Slash commands project to Claude Code, Cursor, and Gemini CLI; they're dropped on the others — and that's a tool limit, not a catalogue gap.** Codex deprecated custom prompts in favour of skills (which the catalogue *does* project to Codex, at `.agents/skills/`); the Copilot CLI won't load custom slash-command files by design — prompt files were superseded by skills there too (copilot-cli#618/#1113), and the catalogue projects Copilot skills as instruction files (`.github/instructions/`); and Kiro ships no standalone command-file primitive for the catalogue to project (Kiro IDE still surfaces slash commands via manual-trigger hooks and `inclusion: manual` steering). So on those tools what drops is the *slash invocation*, not reusable prompt content — that lives on as skills. **Cursor** and **Gemini CLI**, by contrast, read native command files (`.cursor/commands/<name>.md`; `.gemini/commands/<...>/<name>.toml`), so the catalogue projects commands there natively. The contract marks `command` as `dropped` for the rest rather than inventing one; when a tool ships command files, the mapping is added and tested — not projected speculatively.
-- **Gemini CLI — full parity, tool allowlist kept.** Gemini projects all five primitives to `.gemini/*` at repo and user scope. Unlike Cursor, Gemini has a real per-agent tool allowlist, so the source `tools:` is **kept and name-mapped** to Gemini tool ids (`Read`→`read_file`, `Bash`→`run_shell_command`, …); `model` aliases map tier-preserving to the Gemini 2.5 line. Commands serialise to TOML (`prompt` + optional `description`), fail-closed on positional `$N` args. Hook wiring and a managed `context.fileName = ["AGENTS.md", "GEMINI.md"]` bridge land in one `.gemini/settings.json` merge, so the repository's `AGENTS.md` is read.
+- **Gemini CLI — full parity, tool allowlist kept.** Gemini projects all five primitives to `.gemini/*` at repo and user scope. Unlike Cursor, Gemini has a real per-agent tool allowlist, so the source `tools:` is **kept and name-mapped** to Gemini tool ids (`Read`→`read_file`, `Bash`→`run_shell_command`, …); `model` tiers map to the Gemini 4 line (see [Other subagent models](#other-subagent-models)). Commands serialise to TOML (`prompt` + optional `description`), fail-closed on positional `$N` args. Hook wiring and a managed `context.fileName = ["AGENTS.md", "GEMINI.md"]` bridge land in one `.gemini/settings.json` merge, so the repository's `AGENTS.md` is read.
 - **Cursor — subagents have no per-agent tool allowlist.** Cursor subagents inherit all parent tools, so the source `tools:` allowlist is dropped on projection; for a non-mutating agent (one declaring none of `Edit`/`Write`/`MultiEdit`/`NotebookEdit`) the catalogue derives `readonly: true` so reviewer/retrieval subagents stay least-privilege, and a mutating agent inherits all tools (no `readonly` emitted). Documented degradation.
 - **Copilot — subagents get the `web` tool on the CLI + app.** Custom Copilot agents resolve `WebFetch`/`WebSearch` to Copilot's `web` tool (the custom-agents reference documents `web` aliasing both), so the `research` pack's retrieval subagents keep live web access — they are **not** degraded. The only non-coverage is the Copilot **cloud agent** (served via repo `.github/` only), which has no `web` tool. An earlier "no web tool" finding came from a confounded CLI 1.0.59 probe.
 - **Copilot — repo-scope hooks load only when the folder is trusted.** Repo-scope `.github/hooks/*.json` wiring is byte-correct and correctly placed, and `.github/hooks/` *is* a loaded hook source in the current CLI — but loading is **conditional** on folder-trust, and in prompt mode (`-p`) on an opt-in, per the copilot-cli changelog (1.0.8 / 1.0.41 / 1.0.51). The AC23 acceptance smoke on CLI 1.0.60 saw the repo-scope hook not fire while the identical **user-scope** hook (`~/.copilot/hooks/`) did — the trust gate is the likely cause, not a scope-wide regression. One open conditional bug also skips repo hooks on `--resume` ([copilot-cli#1503](https://github.com/github/copilot-cli/issues/1503)). Re-checked against CLI 1.0.61 (2026-06-09); tracked in the `copilot-full-parity` follow-ons.
@@ -53,8 +53,8 @@ copy with the CLI:
 
 | Source tier | Codex model | Reasoning effort |
 | --- | --- | --- |
-| `opus` | `gpt-6-astra` | `xhigh` |
-| `sonnet` | `gpt-6.1-sol` | `medium` |
+| `opus` | `gpt-6.2-astra` | `high` |
+| `sonnet` | `gpt-6.2-sol` | `medium` |
 | `haiku` | `gpt-6-luna` | `medium` |
 
 This keeps reviewers on Astra, implementers on Sol, and lightweight helpers on
@@ -81,6 +81,35 @@ efforts. Public model announcements alone do not prove workspace access.[^codex-
 [^codex-model-access]: [OpenAI: workspace model availability](https://learn.chatgpt.com/docs/enterprise/workspace-model-availability).
 [^codex-subagents]: [OpenAI: custom agents and model precedence](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents).
 [^codex-model-list]: [OpenAI: list available models](https://learn.chatgpt.com/docs/app-server#list-models-modellist).
+
+## Other subagent models
+
+The same central mapping sets the model for Gemini CLI, Kiro and Copilot agents:
+
+| Source tier | Gemini CLI | Kiro IDE | Kiro CLI | Copilot |
+| --- | --- | --- | --- | --- |
+| `opus` | `gemini-4-carbon` | `claude-opus-5.5` | `claude-opus-5.5` | `claude-opus-5.5` |
+| `sonnet` | `gemini-4-neon` | `claude-sonnet-5.5` | `claude-sonnet-5.5` | `claude-sonnet-5.5` |
+| `haiku` | `gemini-4-hydrogen` | `claude-haiku-5.5` | `claude-haiku-5.5` | `claude-haiku-5.5` |
+
+On every tool here, a source value outside the map writes no `model` field, so the
+tool uses its own default. Cursor passes `model` through unchanged.
+
+- **Gemini CLI** still serves paid Gemini API keys, Gemini Enterprise, and Code
+  Assist Standard and Enterprise. Since 2026-06-18, free and Pro/Ultra accounts use
+  Antigravity CLI instead, which this catalogue does not yet target.[^gemini-cli-transition]
+  Gemini CLI's own README says its harness "isn't tuned for Gemini 4+".[^gemini-cli-readme]
+- **Kiro** documents model display names, not IDs. The mapping uses Kiro's dotted
+  ID form, which has not been confirmed against a live Kiro host. If Kiro rejects
+  an ID, omit `model` from the source agent so Kiro uses its default.
+- **Copilot** agents installed by `agentbundle install` carry the mapped `model`.
+  If the account cannot use that model, Copilot falls back to the session model
+  instead of failing.[^copilot-models] Agents installed through the Copilot plugin
+  route carry no `model` and inherit the session model.
+
+[^gemini-cli-transition]: [Google: transitioning Gemini CLI to Antigravity CLI](https://developers.googleblog.com/en/an-important-update-transitioning-gemini-cli-to-antigravity-cli/).
+[^gemini-cli-readme]: [Gemini CLI README](https://github.com/google-gemini/gemini-cli).
+[^copilot-models]: [GitHub: Copilot CLI supported models and custom-agent fields](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#supported-models).
 
 ## Choosing a tool
 

@@ -45,13 +45,13 @@ CODEX_AGENT_FRONTMATTER_V08 = {
     "model": {
         "rename": "model",
         "values": {
-            "opus": "gpt-6-astra",
-            "sonnet": "gpt-6.1-sol",
+            "opus": "gpt-6.2-astra",
+            "sonnet": "gpt-6.2-sol",
             "haiku": "gpt-6-luna",
         },
         "related-values": {
             "model_reasoning_effort": {
-                "opus": "xhigh",
+                "opus": "high",
                 "sonnet": "medium",
                 "haiku": "medium",
             }
@@ -140,8 +140,8 @@ class TestCodexAgentTomlSerialiser(unittest.TestCase):
             "---\nname: foo\ndescription: bar\nmodel: opus\n---\nBody.\n"
         )
         data = self._run()
-        self.assertEqual(data["model"], "gpt-6-astra")
-        self.assertEqual(data["model_reasoning_effort"], "xhigh")
+        self.assertEqual(data["model"], "gpt-6.2-astra")
+        self.assertEqual(data["model_reasoning_effort"], "high")
 
     def test_unknown_model_drops_with_warning(self) -> None:
         self._write(
