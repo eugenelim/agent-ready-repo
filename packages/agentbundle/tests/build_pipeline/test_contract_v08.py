@@ -120,8 +120,8 @@ class TestContractV08(unittest.TestCase):
         self.assertEqual(
             mapping["model"]["values"],
             {
-                "opus": "gpt-6-astra",
-                "sonnet": "gpt-6.1-sol",
+                "opus": "gpt-6.2-astra",
+                "sonnet": "gpt-6.2-sol",
                 "haiku": "gpt-6-luna",
             },
         )
@@ -129,7 +129,7 @@ class TestContractV08(unittest.TestCase):
             mapping["model"]["related-values"],
             {
                 "model_reasoning_effort": {
-                    "opus": "xhigh",
+                    "opus": "high",
                     "sonnet": "medium",
                     "haiku": "medium",
                 }

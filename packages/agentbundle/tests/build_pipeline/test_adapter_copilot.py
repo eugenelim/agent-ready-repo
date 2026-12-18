@@ -42,6 +42,32 @@ class CopilotAdapterTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.contract = load_contract(CONTRACT_PATH)
 
+    def test_agent_model_tiers_map_to_copilot_ids(self) -> None:
+        # The bundled contract maps each tier to a Copilot CLI model ID, and a
+        # value outside the map builds with no `model` line (ADR-0189).
+        expected = {
+            "opus": "claude-opus-5.5",
+            "sonnet": "claude-sonnet-5.5",
+            "haiku": "claude-haiku-5.5",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / "pack"
+            (pack / ".apm" / "agents").mkdir(parents=True)
+            for tier in [*expected, "unknown-tier"]:
+                (pack / ".apm" / "agents" / f"{tier}.md").write_text(
+                    f"---\nname: {tier}\ndescription: d\nmodel: {tier}\n---\nbody\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+            out = Path(tmp) / "out"
+            project(pack, self.contract, out)
+            agents = out / ".github" / "agents"
+            for tier, model_id in expected.items():
+                text = (agents / f"{tier}.agent.md").read_text(encoding="utf-8")
+                self.assertIn(f"\nmodel: {model_id}\n", text)
+            unknown = (agents / "unknown-tier.agent.md").read_text(encoding="utf-8")
+            self.assertNotIn("model:", unknown)
+
     def test_skill_projects_as_first_class_skill_md(self) -> None:
         # Copilot `skill` routes to the shared cohort home
         # `.agents/skills/<name>/SKILL.md` (joining codex, cursor, gemini).

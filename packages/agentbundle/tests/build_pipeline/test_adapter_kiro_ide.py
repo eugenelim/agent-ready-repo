@@ -252,14 +252,14 @@ class KiroIdeAdapterTests(unittest.TestCase):
             self.assertIn("agent body", text, "original body must be preserved")
 
     def test_kiro_ide_model_translates_to_kiro_id(self) -> None:
-        """model: opus translates to claude-opus-4.6 (same mapping as kiro-cli)."""
+        """model: opus translates to claude-opus-5.5 (same mapping as kiro-cli)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             pack = _seed_agent_pack(tmp_path, model="opus")
             out = tmp_path / "out"
             project(pack, self.contract, out)
             text = (out / ".kiro" / "agents" / "bar.md").read_text(encoding="utf-8")
-            self.assertIn("claude-opus-4.6", text)
+            self.assertIn("claude-opus-5.5", text)
             self.assertNotIn(": opus", text)
 
     def test_frontmatter_table_renamed(self) -> None:

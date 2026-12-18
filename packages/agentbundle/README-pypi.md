@@ -14,6 +14,14 @@ python -m pip install agentbundle
 
 Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 
+## What's new in 0.62.1
+
+Subagents use current models on Codex, Gemini CLI, Kiro and Copilot. Codex
+reviewers run `gpt-6.2-astra` at `high` effort and implementers run
+`gpt-6.2-sol`. Copilot agents now name a model and fall back to the session
+model when the account cannot use it. Agentbundle includes catalogue
+specification 0.3. Upgrade installed packs to refresh their agent files.
+
 ## What's new in 0.62.0
 
 Use your existing Git credentials to install packs from private GitHub,

@@ -337,3 +337,5 @@ applied to skills); the `agent`/`hook-wiring`/`hook-body`/`command` decisions
 are unchanged.
 
 *Signed-off: eugenelim (Approver), 2026-06-11.*
+
+- **2026-12-18 — The `model` drop is superseded by [ADR-0189](../adr/0189-subagent-model-tiers-map-to-current-vendor-models.md).** This RFC drops `model` on projection because "the CLI ignores the field". Copilot's current CLI reference lists the field and falls back to the session model when a named model is unavailable. ADR-0189 maps each tier to a Copilot model on the adapter route and drops unknown values. The plugin route still omits `model`, and the rest of this RFC stands.

@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the package targets pre-1.0 semver — a minor bump on a 0.x release MAY be
 breaking.
 
+## [0.62.1] — 2026-12-18
+
+### Fixed
+
+- Subagent model tiers map to current vendor models. Codex: `opus` maps to
+  `gpt-6.2-astra` at `high` reasoning effort, `sonnet` to `gpt-6.2-sol`, and
+  `haiku` stays `gpt-6-luna`. Gemini CLI maps to `gemini-4-carbon`,
+  `gemini-4-neon` and `gemini-4-hydrogen`. Kiro IDE and Kiro CLI map to
+  `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-5.5`.
+- Copilot agents installed by `agentbundle install` carry a mapped `model`:
+  `claude-opus-5.5`, `claude-sonnet-5.5` or `claude-haiku-5.5`. A source value
+  outside the map writes no `model` line, so Copilot uses the session model.
+- The bundled catalogue specification advances to 0.3 with the updated model
+  mapping; schema validation rules are unchanged.
+
 ## [0.62.0] — 2026-12-10
 
 ### Added
