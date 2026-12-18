@@ -667,8 +667,7 @@ def _run_gate_logged(
         # A signal while the gate starts is held, so the kill below always runs.
         with _deferred_signals():
             try:
-                # nosec B603 below: argv comes only from the coordinator's own --gate value.
-                process = subprocess.Popen(  # nosec B603
+                process = subprocess.Popen(  # nosec B603  # argv comes only from the coordinator's own --gate
                     argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log,
                     stderr=subprocess.STDOUT,
                     start_new_session=os.name == "posix",
