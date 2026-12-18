@@ -1,0 +1,33 @@
+# Codex CLI on its own. Ships with operator_waiver = false: copy this file and set it only
+# after reading the README's "Operator waiver" section. Model IDs are those your Codex account accepts.
+[run]
+seed = 1
+trials = 3
+max_retries = 2
+budget_tokens = 60000000
+tasks = ["*"]
+tasks_root = "../tasks"
+home = "benchmark"
+primary_contrasts = []
+
+[arms.bare]
+kind = "empty"
+
+[arms.core]
+kind = "agentbundle"
+pack = "core"
+catalogue = "../../.."
+
+[[configs]]
+id = "codex-bare"
+backend = "codex"
+model = "gpt-6.2-sol"
+arm = "bare"
+operator_waiver = false
+
+[[configs]]
+id = "codex-core"
+backend = "codex"
+model = "gpt-6.2-sol"
+arm = "core"
+operator_waiver = false

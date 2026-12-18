@@ -1189,11 +1189,14 @@ CONSTRUCTION_TEST_PATH = "tools/test_local_ci_shared_test_deduplication.py"
 # The Jira delivery suite adds one command to each recipe. HEAD reproduced both
 # prior digests before adding that command beside the Epic outcome tests.
 # The delivery report adds one pack test invocation to both recipes.
+# Re-pinned 2026-12-18 for the model benchmark (spec model-benchmark). It adds
+# one separate `pytest tools/model_benchmark/ -q` command to both recipes and
+# removes or reorders none. Removing that line reproduces both prior digests.
 APPROVED_STANDALONE_PLAN_DIGEST = (
-    "c255c8709ea4931a809d21ba618ef5baef7e9f71f109cce0a3e5cacc7c5a30f4"
+    "d88189daaee1ff042cc204292074a60aa25147b7433066a3368546f4d1c3def6"
 )
 APPROVED_COMPOSED_PLAN_DIGEST = (
-    "32499571cf89318d3b6fb9dce38ff3f0caaaba083b23a235a803fb6f3bbacbcb"
+    "1dc475f143f2a4c38ef2fb9e12dfc4dc47c356ede764d5e9acd54ad933a0128b"
 )
 
 # Approved bytes of every surface this change must leave alone, taken from the
@@ -1243,7 +1246,11 @@ MAKE_BASELINE_DIGESTS = {
     # gate_verdict and gate_verdict_calls all reproduced byte-identically
     # against their existing pins, so these supersede live values rather than
     # stale ones.
-    "sast-unleased": "5dc180a4520410be831f0eea269571e33d2cbc6419bf76ed6c113d7224a383be",
+    # Bumped 2026-12-18 for the model benchmark: the recipe gained one
+    # `audit-requirements.py` call over the corpus verifier image's hash-locked
+    # requirements, plus its two-line comment. `sast-unleased` was the sole
+    # surface to move; every other pin reproduced unchanged.
+    "sast-unleased": "b33f56e89395330d326366e2005b937a8c168b218727e37abad90c7996adc10e",
     "SAST_DIRS": "7cb835cf14ea0c97bf450810aea5b0194dbf289b03659ad9308c6efde146ba8c",
     # Bumped 2026-09-29 for ADR-0131, in the same change and verified in the
     # same sweep as `sast-unleased` above: `tools/pip-audit-allowlist.toml`

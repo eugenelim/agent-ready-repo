@@ -29,6 +29,7 @@ exclude = [
     "__pycache__",
     ".git",
     "node_modules",
+    "tools/model_benchmark/tasks",  # agent-facing task fixtures; their bugs are the point
 ]
 
 [tool.ruff.lint]
@@ -77,6 +78,9 @@ ignore = [
 # link target is what these assertions compare, and `Path.readlink()`
 # normalises it ("./AGENTS.md" -> "AGENTS.md"), silently weakening them.
 "**/test_*.py" = ["ARG001", "ARG002", "ARG005", "E501", "PTH115"]
+# The pytest task harness walks the workspace with os.walk and os.scandir and keeps
+# repository-relative paths as strings, like the starter task harness it mirrors.
+"tools/model_benchmark/templates/**" = ["PTH"]
 "**/*_test.py" = ["ARG001", "ARG002", "ARG005", "E501", "PTH115"]
 "**/test-*.py" = ["ARG001", "ARG002", "ARG005", "E501", "PTH115"]
 # Adapter-root-bins are CLI entry points
