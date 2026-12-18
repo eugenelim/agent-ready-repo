@@ -119,7 +119,7 @@ scoring. This section holds the remaining mechanism.
 ### T6 — Classifier and runner
 - **Depends on:** T2, T4, T5
 - **Verification:** TDD with a fake backend
-- **Touches:** `classify.py`, `runner.py`, `bench.py` (`prepare-arms`, `run`), `test_classify.py`, `test_runner.py`
+- **Touches:** `classify.py`, `runner.py`, `bench.py` (`prepare-arms`, `run`), `test_classify.py`, `test_bench_runner.py`
 - **Tests:** AC3, AC4, AC11, AC19–AC30, AC32–AC36, AC39.
 - **Done when:** both suites pass.
 
@@ -147,7 +147,7 @@ scoring. This section holds the remaining mechanism.
 ### T11 — Repack after setup
 - **Depends on:** T6
 - **Verification:** TDD
-- **Touches:** `runner.py`, `test_runner.py`
+- **Touches:** `runner.py`, `test_bench_runner.py`
 - **Tests:** AC58, through the real `setup_workspace`.
 - **Done when:** the suite passes.
 
@@ -168,7 +168,7 @@ scoring. This section holds the remaining mechanism.
 ### T14 — Git-referenced environments
 - **Depends on:** T2, T6
 - **Verification:** TDD
-- **Touches:** `tasks.py`, `runner.py`, `bench.py`, `test_tasks.py`, `test_runner.py`, `README.md`
+- **Touches:** `tasks.py`, `runner.py`, `bench.py`, `test_tasks.py`, `test_bench_runner.py`, `README.md`
 - **Tests:** AC62–AC64, with a throwaway git repository built in the test.
 - **Done when:** the suite passes.
 
@@ -182,14 +182,14 @@ scoring. This section holds the remaining mechanism.
 ### T16 — Stop reason and behaviour rates
 - **Depends on:** T5, T8
 - **Verification:** TDD
-- **Touches:** `backends/claude.py`, `backends/base.py`, `runner.py`, `records.py`, `report.py`, `fixtures/`, `test_backends.py`, `test_runner.py`, `test_report.py`, `README.md`
+- **Touches:** `backends/claude.py`, `backends/base.py`, `runner.py`, `records.py`, `report.py`, `fixtures/`, `test_backends.py`, `test_bench_runner.py`, `test_report.py`, `README.md`
 - **Tests:** AC66 with a synthetic Claude stream whose result subtype is `error_max_budget_usd`, and Codex and Antigravity records carrying `stop_reason: null`; `runner._record` carrying both fields; AC67–AC68 over fixture trial records with timeouts, budget caps, trap passes, and an escalation that also violated.
 - **Done when:** the suite passes, and README "Trial record" (rows for `stop_reason` and `budget_capped`, and how `stop_reason`, the CLI result subtype, differs from `stop`, the run-halting reason), "Scoring" (Rates line), "Summary interchange" and "Reading a report" name the new fields and columns.
 
 ### T17 — Model cutoffs
 - **Depends on:** T6
 - **Verification:** TDD
-- **Touches:** `runner.py`, `test_runner.py`, `README.md`
+- **Touches:** `runner.py`, `test_bench_runner.py`, `README.md`
 - **Tests:** AC69: each offender refused by name under `run --dry-run`, including a native TOML date and a non-ISO string; a matrix without `[cutoffs]` keeps its key, and adding cutoffs changes it.
 - **Done when:** the suite passes, and README "Matrix format" and "Comparability key" document `[cutoffs]`.
 

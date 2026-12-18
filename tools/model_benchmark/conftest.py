@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(1, str(HERE.parent.parent / "packages" / "agentbundle"))
+sys.path.insert(0, str(HERE))  # pyproject.toml already declares packages/agentbundle
 
 import verifier  # noqa: E402
 

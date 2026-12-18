@@ -18,7 +18,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(1, str(REPO_ROOT / "packages" / "agentbundle"))
+_AGENTBUNDLE = str(REPO_ROOT / "packages" / "agentbundle")
+if _AGENTBUNDLE not in sys.path:  # a CLI run lacks pytest's declared pythonpath
+    sys.path.insert(1, _AGENTBUNDLE)
 
 import json  # noqa: E402
 
