@@ -88,7 +88,7 @@ class RealTreeTests(unittest.TestCase):
             name = Path(row.path).name
             for root in (ROOT / "contracts", DATA):
                 doc = json.loads((root / name).read_text(encoding="utf-8"))
-                self.assertEqual(doc["$id"], rewrite.member_id("0.3", name), f"{root}/{name}")
+                self.assertEqual(doc["$id"], rewrite.member_id("0.4", name), f"{root}/{name}")
                 self.assertIn("$schema", doc)
 
     def test_toml_members_unchanged_and_copies_identical(self) -> None:

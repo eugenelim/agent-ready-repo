@@ -984,12 +984,12 @@ _FRAGMENT = "docs/product/changelog.d/fddd49ef-5bc1-4110-8652-21a38557e3a1.md"
 _RELEASED = {
     "core": ("5.0.13", "docs/product/changelog.d/358478ab-be2e-4f62-bdcd-3c01cf918bec.md"),
     "repo-governance": ("2.5.4", "docs/product/changelog.d/74b4e29e-e0eb-400a-8b23-2cc40bb08d58.md"),
-    "product-strategy": ("0.2.11", _FRAGMENT),
+    "product-strategy": ("0.2.12", "docs/product/changelog.d/30f7f867-9205-430a-a04a-5e33d8b26c0e.md"),
     "experience-design": ("4.2.3", "docs/product/changelog.d/0e318311-3683-47df-bdaa-3f6216c1a004.md"),
     "desk-research": ("1.1.11", _FRAGMENT),
-    "atlassian": ("0.11.4", "docs/product/changelog.d/7849622a-54fa-4f10-b356-a84aaac5a367.md"),
-    "linear": ("0.3.7", "docs/product/changelog.d/5eea79b1-7795-49d2-a6e7-7d8bc5297a01.md"),
-    "github": ("0.3.8", "docs/product/changelog.d/7849622a-54fa-4f10-b356-a84aaac5a367.md"),
+    "atlassian": ("0.11.5", "docs/product/changelog.d/587a831f-b6ac-49a4-8bfa-4a1979b012e6.md"),
+    "linear": ("0.3.8", "docs/product/changelog.d/f6418131-4cd1-4daa-ab78-433be6895631.md"),
+    "github": ("0.3.9", "docs/product/changelog.d/6144e82b-3022-4e2f-9c3d-99a0363a53a0.md"),
     "product-engineering": ("2.1.0", "docs/product/changelog.d/7849622a-54fa-4f10-b356-a84aaac5a367.md"),
 }
 

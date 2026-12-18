@@ -142,10 +142,8 @@ def _skill_path(adapter: str, skill_name: str) -> str:
         # Copilot skill routes to shared cohort home
         # `.agents/skills/` (was `.github/skills/` in v0.11).
         return f".agents/skills/{skill_name}/SKILL.md"
-    # Cursor + gemini skills also route to `.agents/skills/`.
-    if adapter == "cursor":
-        return f".agents/skills/{skill_name}/SKILL.md"
-    if adapter == "gemini":
+    # Cursor, gemini and antigravity skills also route to `.agents/skills/`.
+    if adapter in ("cursor", "gemini", "antigravity"):
         return f".agents/skills/{skill_name}/SKILL.md"
     raise ValueError(f"unknown adapter: {adapter!r}")
 

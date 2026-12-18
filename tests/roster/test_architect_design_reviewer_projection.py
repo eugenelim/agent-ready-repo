@@ -1,6 +1,6 @@
 """Durable projection check for architect's `design-reviewer` subagent.
 
-The architect-design-reviewer agent must project across **all seven**
+The architect-design-reviewer agent must project across **all eight**
 adapters architect declares in `allowed-adapters`. The per-adapter projection
 *mechanism* is covered elsewhere with synthetic agents; this test pins the
 *real* architect agent across every route so a future adapter change that drops
@@ -45,12 +45,12 @@ class ArchitectDesignReviewerProjectionTests(unittest.TestCase):
             "architect must ship .apm/agents/design-reviewer.md",
         )
 
-    def test_allowed_adapters_are_the_expected_seven(self) -> None:
-        # Pin the seven so this test (and its "all seven" claim) stays honest if the
+    def test_allowed_adapters_are_the_expected_eight(self) -> None:
+        # Pin the eight so this test (and its "all eight" claim) stays honest if the
         # list ever changes — update deliberately, with the projection re-checked.
         self.assertEqual(
             set(self.adapters),
-            {"claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini"},
+            {"claude-code", "codex", "copilot", "kiro-ide", "kiro-cli", "cursor", "gemini", "antigravity"},
         )
 
     def test_design_reviewer_projects_for_every_allowed_adapter(self) -> None:

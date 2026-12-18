@@ -20,6 +20,7 @@ TIERS = ("opus", "sonnet", "haiku")
 # Guide column header → contract frontmatter-mapping table name.
 _COLUMN_TABLES = {
     "Gemini CLI": "gemini-agent-frontmatter",
+    "Antigravity CLI": "antigravity-agent-frontmatter",
     "Kiro IDE": "kiro-ide-agent-frontmatter-v0.9",
     "Kiro CLI": "kiro-cli-agent-frontmatter-v1.0",
     "Copilot": "copilot-agent-frontmatter-v0.10",
@@ -85,5 +86,9 @@ def test_other_adapter_table_matches_contract_models() -> None:
     columns = tuple(_COLUMN_TABLES)
     table = _table_with_header(("Source tier", *columns))
     for tier in TIERS:
-        expected = [_model_rule(contract, _COLUMN_TABLES[c])["values"][tier] for c in columns]
+        # A tier outside a map writes no model, which the guide shows as inheriting.
+        expected = [
+            _model_rule(contract, _COLUMN_TABLES[c])["values"].get(tier, "none (inherits)")
+            for c in columns
+        ]
         assert table[tier] == expected, tier

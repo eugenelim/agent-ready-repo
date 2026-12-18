@@ -8,6 +8,7 @@ from types import ModuleType
 from typing import Callable, Mapping
 
 from agentbundle.build.adapters import (
+    antigravity,
     claude_code,
     codex,
     copilot,
@@ -51,6 +52,7 @@ ADAPTERS: dict[str, Callable] = {
     "cursor": cursor.project,
     "codex": codex.project,
     "gemini": gemini.project,
+    "antigravity": antigravity.project,
 }
 
 # Module-keyed registry — the surface the build CLI requires.
@@ -67,4 +69,5 @@ registry: Mapping[str, ModuleType] = {
     "cursor": cursor,
     "codex": codex,
     "gemini": gemini,
+    "antigravity": antigravity,
 }

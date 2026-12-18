@@ -53,7 +53,8 @@ class TestUserScopePacksV07(unittest.TestCase):
         """allowed-adapters started as the three-harness set,
         de-staled to current adapter names (the kiro split renamed bare `kiro` →
         `kiro-ide`), then widened to add `copilot` + `cursor` by the
-        2026-06-12 errata and `gemini` by gemini full parity:
+        2026-06-12 errata, `gemini` by gemini full parity and `antigravity` by
+        the antigravity adapter (ADR-0190):
         all three full-parity adapters declare `.agentbundle/` in
         `allowed-prefixes.user` (the broker's § 4d precondition), so these
         credentialed consumer packs admit them in lockstep with
@@ -63,7 +64,7 @@ class TestUserScopePacksV07(unittest.TestCase):
                 pack = _load_pack_toml(name)
                 self.assertEqual(
                     pack["pack"]["install"]["allowed-adapters"],
-                    ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"],
+                    ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"],
                     f"{name} declared adapter set wrong",
                 )
 

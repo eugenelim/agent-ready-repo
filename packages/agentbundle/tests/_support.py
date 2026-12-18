@@ -97,7 +97,7 @@ version = "^0.1"
 """
         allowed_adapters = (
             '\nallowed-adapters = ["claude-code", "kiro-ide", "kiro", '
-            '"codex", "copilot", "cursor", "gemini"]'
+            '"codex", "copilot", "cursor", "gemini", "antigravity"]'
             if user_scope
             else ""
         )

@@ -326,7 +326,7 @@ unsupported claim.
 | Adapter contract | `0.12` |
 | Default scope | `user` |
 | Allowed scopes | `user`, `repo` |
-| Allowed adapters | `claude-code`, `kiro-ide`, `codex`, `copilot`, `cursor`, `gemini` |
+| Allowed adapters | `claude-code`, `kiro-ide`, `codex`, `copilot`, `cursor`, `gemini`, `antigravity` |
 
 [^comparison]: [Comparison procedure](../../../packs/desk-research/.apm/skills/compare-hypotheses/SKILL.md#procedure).
 

@@ -109,6 +109,55 @@
           "slug": "guides/_reference/catalogue-format"
         },
         {
+          "label": "Catalogue specification 0.4",
+          "items": [
+            {
+              "label": "Overview",
+              "slug": "spec/catalogue/0.4"
+            },
+            {
+              "label": "pack.schema.json",
+              "slug": "spec/catalogue/0.4/pack-schema-json"
+            },
+            {
+              "label": "catalogue.schema.json",
+              "slug": "spec/catalogue/0.4/catalogue-schema-json"
+            },
+            {
+              "label": "profile.schema.json",
+              "slug": "spec/catalogue/0.4/profile-schema-json"
+            },
+            {
+              "label": "skill.schema.json",
+              "slug": "spec/catalogue/0.4/skill-schema-json"
+            },
+            {
+              "label": "skill-manifest.schema.json",
+              "slug": "spec/catalogue/0.4/skill-manifest-schema-json"
+            },
+            {
+              "label": "target-vocab.toml",
+              "slug": "spec/catalogue/0.4/target-vocab-toml"
+            },
+            {
+              "label": "catalogue-index.schema.json",
+              "slug": "spec/catalogue/0.4/catalogue-index-schema-json"
+            },
+            {
+              "label": "adapter.toml",
+              "slug": "spec/catalogue/0.4/adapter-toml"
+            },
+            {
+              "label": "adapter.schema.json",
+              "slug": "spec/catalogue/0.4/adapter-schema-json"
+            },
+            {
+              "label": "catalogue-manifest.schema.json",
+              "slug": "spec/catalogue/0.4/catalogue-manifest-schema-json"
+            }
+          ]
+        },
+        {
           "label": "Catalogue specification 0.3",
           "items": [
             {

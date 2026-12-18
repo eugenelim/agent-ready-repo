@@ -23,9 +23,10 @@ def test_shipped_adapters_choices_stable_alphabetic_tuple() -> None:
     # The kiro split added `kiro-cli` + `kiro-ide` alongside the retained
     # `kiro` alias; cursor full parity added `cursor`; gemini full parity
     # added `gemini` (sorts after `cursor`, before
-    # `kiro`). This CI-only root isn't gated by `make build-check`. Pinning the
-    # full shipped set, sorted.
+    # `kiro`); antigravity sorts first. This CI-only root isn't gated by
+    # `make build-check`. Pinning the full shipped set, sorted.
     assert result == (
+        "antigravity",
         "claude-code",
         "codex",
         "copilot",

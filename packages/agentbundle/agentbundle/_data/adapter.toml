@@ -97,7 +97,12 @@
 # v0.18 (Claude-plugin hook parity): `hook-body` gains the plugin-root
 # `hooks/` target and `hook-wiring` is dropped from the ordinary projection on
 # that route after its entries are compiled into plugin.json.
-version = "0.18"
+# v0.19 (Antigravity CLI adapter): the `antigravity` adapter projects skills to
+# the shared `.agents/skills/` home and agents to `.agents/agents/` (rewritten to
+# `.gemini/config/agents/` at user scope) through the
+# `antigravity-agent-frontmatter` mapping; every other primitive is dropped.
+# Additive: no mode, primitive or schema change.
+version = "0.19"
 
 # Sibling schemas this contract references — pack metadata and the
 # per-pack Claude-plugin manifest.
@@ -112,7 +117,7 @@ plugin-manifest = "plugin-manifest.schema.json"
 # prefix's *other* shipped cohort members; the footprint gate co-owns a shared
 # path across same-pack rows. A future adapter joins a cohort by one line here.
 [contract.shared-prefixes]
-".agents/skills/" = ["codex", "cursor", "gemini", "copilot"]
+".agents/skills/" = ["codex", "cursor", "gemini", "copilot", "antigravity"]
 ".kiro/skills/" = ["kiro-ide", "kiro-cli"]
 
 # ---------------------------------------------------------------------------
@@ -515,7 +520,8 @@ primitive = "skill"
 mode = "direct-directory"
 # Cohort skill home. Copilot reads `.agents/skills/`
 # (project) and `~/.agents/skills/` (personal); routing skills there lets the
-# whole cohort (codex, cursor, gemini, copilot) share one co-owned copy.
+# whole cohort (codex, cursor, gemini, copilot, antigravity) share one
+# co-owned copy.
 target-path = ".agents/skills/"
 on-conflict = "prompt-then-preserve"
 
@@ -797,6 +803,55 @@ allowed-prefixes.repo = [".agents/skills/", ".gemini/", ".agentbundle/"]
 allowed-prefixes.user = [".agents/skills/", ".gemini/", ".agentbundle/"]
 
 # ---------------------------------------------------------------------------
+# Antigravity adapter — Google Antigravity CLI (`agy`), distribution-only (v0.19).
+#
+# Projects only skills and subagents. Skills join the shared
+# `.agents/skills/` cohort. Agents land in `.agents/agents/` at repo scope; the
+# build adapter emits that repo-relative path and the install, upgrade and diff
+# commands rewrite it to `.gemini/config/agents/` at user scope (the copilot
+# user-scope rewrite pattern). Antigravity has no command files, and its hooks
+# expect JSON on stdout, so `command`, `hook-body`, `hook-wiring` and
+# `kiro-ide-hook` are dropped. Allowed prefixes stay narrow so the adapter can
+# never write `.agents/hooks.json`, `.agents/rules/`, `.agents/mcp_config.json`
+# or Gemini CLI's own `.gemini/` files. Not auto-detected: `~/.gemini/` exists
+# for Gemini CLI users too. Distribution-only: not in SELF_HOST_ADAPTERS.
+# ---------------------------------------------------------------------------
+
+[[adapter.antigravity.projection]]
+primitive = "skill"
+mode = "direct-directory"
+target-path = ".agents/skills/"
+on-conflict = "prompt-then-preserve"
+
+[[adapter.antigravity.projection]]
+primitive = "agent"
+mode = "direct-file"
+target-path = ".agents/agents/"
+frontmatter-mapping = "antigravity-agent-frontmatter"
+on-conflict = "prompt-then-preserve"
+
+[[adapter.antigravity.projection]]
+primitive = "hook-body"
+mode = "dropped"
+
+[[adapter.antigravity.projection]]
+primitive = "hook-wiring"
+mode = "dropped"
+
+[[adapter.antigravity.projection]]
+primitive = "command"
+mode = "dropped"
+
+[adapter.antigravity.projections.kiro-ide-hook]
+mode = "dropped"
+
+[adapter.antigravity.scope]
+repo = "."
+user = "~"
+allowed-prefixes.repo = [".agents/skills/", ".agents/agents/", ".agentbundle/"]
+allowed-prefixes.user = [".agents/skills/", ".gemini/config/agents/", ".agentbundle/"]
+
+# ---------------------------------------------------------------------------
 # Frontmatter mappings — rewrite rules applied when projecting a primitive
 # ---------------------------------------------------------------------------
 
@@ -963,3 +1018,25 @@ rename = "model"
 # sonnet→neon (balanced), haiku→hydrogen (fastest). A source value not in the
 # map is dropped, leaving Gemini's CLI default.
 values = { opus = "gemini-4-carbon", sonnet = "gemini-4-neon", haiku = "gemini-4-hydrogen" }
+
+# Antigravity subagent frontmatter. The emitted field set is bounded
+# in `adapters/antigravity.py` (`_AGENT_FIELDS`); a rename target added here must
+# also be a member of that set. Tool values are only names Google documents
+# (an unmapped name may hang an `agy` subagent); `WebFetch` has no documented
+# equivalent and drops. `model` maps the lighter tiers to `flash`; `opus` and any
+# other value drop, so the subagent inherits the parent's model.
+[frontmatter-mapping."antigravity-agent-frontmatter"]
+
+[frontmatter-mapping."antigravity-agent-frontmatter".name]
+rename = "name"
+
+[frontmatter-mapping."antigravity-agent-frontmatter".description]
+rename = "description"
+
+[frontmatter-mapping."antigravity-agent-frontmatter".tools]
+normalize = "to-list"
+values = { Read = "read_file", Edit = "edit_file", MultiEdit = "edit_file", Write = "write_file", Bash = "run_command", WebSearch = "search_web", Grep = "grep_search", Glob = "find_by_name", LS = "list_dir" }
+
+[frontmatter-mapping."antigravity-agent-frontmatter".model]
+rename = "model"
+values = { sonnet = "flash", haiku = "flash" }

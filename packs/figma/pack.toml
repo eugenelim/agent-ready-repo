@@ -1,6 +1,6 @@
 [pack]
 name = "figma"
-version = "0.3.4"
+version = "0.3.5"
 description = "Paste a Figma share URL and the agent can read the file. It pulls nodes, variables, and version history, renders frames as images, leaves comments, and turns a FigJam connector graph into Mermaid."
 readme = "README.md"
 display_name = "Figma"
@@ -27,7 +27,7 @@ allowed-scopes = ["user", "repo"]
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro`
 # deprecated). copilot + cursor are admitted for credentialed CLIs now that both declare
 # `.agentbundle/` in `allowed-prefixes.user`. Append-only.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Pack activation evals:
 # the Tier-A activation-eval coverage allowlist. The skill ships

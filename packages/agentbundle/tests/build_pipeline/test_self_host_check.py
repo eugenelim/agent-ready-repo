@@ -2716,6 +2716,7 @@ class SelfHostAdapterRoutingTests(unittest.TestCase):
             "codex": Path(".agents/skills/okf-skill/references/okf/concepts/topic.md"),
             "cursor": Path(".agents/skills/okf-skill/references/okf/concepts/topic.md"),
             "gemini": Path(".agents/skills/okf-skill/references/okf/concepts/topic.md"),
+            "antigravity": Path(".agents/skills/okf-skill/references/okf/concepts/topic.md"),
         }
         self.assertEqual(set(shipped), set(target_by_adapter))
 

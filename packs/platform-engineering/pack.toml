@@ -1,6 +1,6 @@
 [pack]
 name = "platform-engineering"
-version = "1.1.0"
+version = "1.1.1"
 description = "Container image pipelines, Terraform authoring, release preparation and protected GitHub Actions execution, with reviewed plans and human production decisions."
 readme = "README.md"
 display_name = "Platform Engineering"
@@ -18,7 +18,7 @@ version = "0.13"
 [pack.install]
 default-scope = "repo"
 allowed-scopes = ["repo"]
-allowed-adapters = ["claude-code", "kiro-cli", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-cli", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Enriched pack manifest: catalogue-facing links + maintainer.
 [pack.links]

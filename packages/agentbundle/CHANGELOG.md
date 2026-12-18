@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the package targets pre-1.0 semver — a minor bump on a 0.x release MAY be
 breaking.
 
+## [0.62.2] — 2026-12-18
+
+### Added
+
+- An `antigravity` adapter installs packs for Google Antigravity CLI (`agy`).
+  It projects skills to `.agents/skills/` and subagents to `.agents/agents/`
+  at repo scope or `~/.gemini/config/agents/` at user scope. Commands and
+  hooks are dropped. Choose it with `--adapter antigravity` or a saved
+  default; it is never auto-detected. The `gemini` adapter is unchanged.
+- Subagent `tools` map only to tool names Google documents. An unmapped tool is
+  dropped with a log line, and a subagent whose declared tools all fail to map
+  is skipped. `opus` subagents inherit the main model; `sonnet` and `haiku`
+  map to `flash`.
+- A subagent whose frontmatter uses a layout YAML and agentbundle could read
+  differently, or a key such as `permissionMode` or `hooks`, is skipped with a
+  log line, so a tool restriction is never lost.
+- The adapter contract advances to 0.19 and the bundled catalogue
+  specification to 0.4. Packs that opt in to `antigravity` need this release;
+  older releases refuse them.
+
 ## [0.62.1] — 2026-12-18
 
 ### Fixed

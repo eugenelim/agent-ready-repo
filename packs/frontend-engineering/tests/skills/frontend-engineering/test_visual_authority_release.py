@@ -86,13 +86,14 @@ def test_the_pack_pins_the_shipped_version() -> None:
     0.4.3 when those cases were calibrated against codex runs, and to 0.4.4 when
     a taxonomy-silent domain became an upstream gap, and to 0.4.5 when the
     manifest began listing each held gap. The 0.4.7 release adds native
-    Copilot dispatch for the frontend reviewer.
+    Copilot dispatch for the frontend reviewer, and 0.4.8 opts the pack in to
+    the antigravity adapter.
     This file owns the frontend visual-authority release surface, so its pin
     moves with that release and not with unrelated pack metadata churn.
     """
     version = _pack()["pack"]["version"]
-    assert version == "0.4.7", (
-        f"pack.toml carries {version!r}, not the 0.4.7 this delivery ships at. A "
+    assert version == "0.4.8", (
+        f"pack.toml carries {version!r}, not the 0.4.8 this delivery ships at. A "
         f"later delivery moves this pin with its own bump; it is not a value "
         f"to change on its own."
     )

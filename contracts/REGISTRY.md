@@ -47,6 +47,7 @@ the spec corpus disagree.
 | Contract | Spec |
 | --- | --- |
 | `contracts/README.md` | `docs/specs/catalogue-wave1-contract-convergence/` |
+| `contracts/adapter.toml` | `docs/specs/antigravity-adapter/` |
 | `contracts/adapter.toml` | `docs/specs/claude-plugin-hook-parity/` |
 | `contracts/adapter.toml` | `docs/specs/distribution-route-contract/` |
 | `contracts/adapter.toml` | `docs/specs/enriched-pack-manifest/` |
