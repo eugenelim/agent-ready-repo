@@ -18,7 +18,7 @@ sub-tables for ``name`` / ``description`` / ``model``):
     resolves the names itself (``Read``→``view``, ``Grep``→``grep``,
     ``Glob``→``glob``); we keep the source string rather than rewrite it.
   - YAML ``model`` → translated through the mapping's ``values`` to a Copilot
-    CLI model id (ADR-0189). A value outside the map emits no ``model`` line,
+    CLI model id. A value outside the map emits no ``model`` line,
     so Copilot uses the session model.
   - ``target`` → **never emitted**; Copilot defaults to both ``vscode`` and
     ``github-copilot``.

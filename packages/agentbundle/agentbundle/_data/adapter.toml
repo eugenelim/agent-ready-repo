@@ -38,7 +38,7 @@
 # Codex agent-config correction (no version bump): corrects the existing
 # `codex-agent-frontmatter-v0.8` mapping to preserve `model` and `tools`
 # intent as documented Codex agent config instead of dropping those fields.
-# Subagent model-tier correction (2026-12-18, no version bump; ADR-0189):
+# Subagent model-tier correction (2026-12-18, no version bump):
 # updates the codex, gemini, kiro-ide and kiro-cli `model` values to current
 # vendor IDs, sets codex opus effort to `high`, and adds a `model` values map
 # to `copilot-agent-frontmatter-v0.10`.
@@ -832,7 +832,7 @@ rename = "model"
 # display names, not IDs, so these follow the dotted ID form of its
 # configuration reference
 # (https://kiro.dev/docs/cli/custom-agents/configuration-reference/) and are
-# unconfirmed on a live Kiro host (ADR-0189). A source value not in the map
+# unconfirmed on a live Kiro host. A source value not in the map
 # is dropped from the JSON output, leaving Kiro to fall back to its CLI
 # default with a warning rather than rejecting the agent for an unknown model.
 values = { opus = "claude-opus-5.5", sonnet = "claude-sonnet-5.5", haiku = "claude-haiku-5.5" }
@@ -896,7 +896,7 @@ related-values = { model_reasoning_effort = { opus = "high", sonnet = "medium", 
 # NOT a rename rule — the `copilot-agent-md` mode emits it verbatim after an
 # allow-list validation (Copilot's parser self-resolves the Claude names), so
 # a `values` map here would be redundant. `model` maps each tier to a Copilot
-# CLI model ID (ADR-0189); a source value outside the map emits no `model` line,
+# CLI model ID; a source value outside the map emits no `model` line,
 # so Copilot uses the session model. The CLI falls back to the session model
 # when a named model is unavailable. `target` is never emitted.
 [frontmatter-mapping."copilot-agent-frontmatter-v0.10"]
@@ -959,7 +959,7 @@ values = { Read = "read_file", Grep = "grep_search", Glob = "glob", Edit = "repl
 
 [frontmatter-mapping."gemini-agent-frontmatter".model]
 rename = "model"
-# Tier-preserving map to Gemini's 4 line (ADR-0189). opus→carbon (most capable),
+# Tier-preserving map to Gemini's 4 line. opus→carbon (most capable),
 # sonnet→neon (balanced), haiku→hydrogen (fastest). A source value not in the
 # map is dropped, leaving Gemini's CLI default.
 values = { opus = "gemini-4-carbon", sonnet = "gemini-4-neon", haiku = "gemini-4-hydrogen" }

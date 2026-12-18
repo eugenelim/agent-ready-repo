@@ -51,6 +51,7 @@ the spec corpus disagree.
 | `contracts/adapter.toml` | `docs/specs/distribution-route-contract/` |
 | `contracts/adapter.toml` | `docs/specs/enriched-pack-manifest/` |
 | `contracts/adapter.toml` | `docs/specs/mcp-canonical-primitive-model/` |
+| `contracts/adapter.toml` | `docs/specs/subagent-model-mapping-refresh/` |
 | `contracts/agent-plugin-extension-namespaces.toml` | `docs/specs/portable-agent-plugin-projection/` |
 | `contracts/catalogue-spec.toml` | `docs/specs/catalogue-spec-manifest/` |
 | `contracts/catalogue-spec.toml` | `docs/specs/catalogue-spec-release/` |

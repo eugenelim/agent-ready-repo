@@ -146,7 +146,7 @@ adapter_contract = "0.18"
 "skill-manifest.schema.json" = "abff32e4d8648deb8bece97f35e5fab185fcbbcfb3d86cf436603b6b4f29e007"
 "target-vocab.toml" = "a6e7d8fefca88976ae78b7835ac8ed0c2e4512dcc2e1c9cc8da2f5905f1d17f9"
 "catalogue-index.schema.json" = "9f09a27e3063ad9e0d22f41fec9f3450019a358e1871377958328fdb1ebd1214"
-"adapter.toml" = "3009bdc14a78749d0f9a1edb9170dc32262e15ab23390a2936e6e178b04e7954"
+"adapter.toml" = "e28ac5ff056e1d0f77eb27112ab06d4b86ffdacf2b1240eb0346d9cc2290aa45"
 "adapter.schema.json" = "5239a8d2a414bfd939678c1363b862aceb6ca4c87d019223a9cfcda904af9871"
 "catalogue-manifest.schema.json" = "5457c5549e5f43da1946ea020cbad00e92dfdbdc3c218489023ec10244c5af7b"
 

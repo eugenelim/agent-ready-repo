@@ -44,7 +44,7 @@ class CopilotAdapterTests(unittest.TestCase):
 
     def test_agent_model_tiers_map_to_copilot_ids(self) -> None:
         # The bundled contract maps each tier to a Copilot CLI model ID, and a
-        # value outside the map builds with no `model` line (ADR-0189).
+        # value outside the map builds with no `model` line.
         expected = {
             "opus": "claude-opus-5.5",
             "sonnet": "claude-sonnet-5.5",
