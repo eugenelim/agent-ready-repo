@@ -1,6 +1,6 @@
 {
   "name": "atlassian",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "description": "Run Jira and Confluence from a conversation, including reviewed Jira or Jira Align refresh with capability-scoped write-back.",
   "hooks": {
     "SessionStart": [

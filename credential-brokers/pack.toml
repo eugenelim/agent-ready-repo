@@ -1,6 +1,6 @@
 [pack]
 name = "credential-brokers"
-version = "0.3.4"
+version = "0.3.5"
 description = "Your credentials stay out of the repo and out of the agent's context. credbroker resolves them in-process, sso-broker handles the browser cookie dance, and an LLM-cooperative credential-setup skill walks you through the first time."
 readme = "README.md"
 display_name = "Credential Brokers"
@@ -21,7 +21,7 @@ allowed-scopes = ["user", "repo"]
 # broker delivery rail is adapter-agnostic, fenced only by that prefix.
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro`
 # deprecated). Declared order is load-bearing: append-only.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Enriched pack manifest: catalogue-facing links
 # + maintainer, including the `documentation` link to the per-pack guide home.

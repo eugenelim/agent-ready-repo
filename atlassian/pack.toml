@@ -1,6 +1,6 @@
 [pack]
 name = "atlassian"
-version = "0.11.4"
+version = "0.11.5"
 description = "Run Jira and Confluence from a conversation, including reviewed Jira or Jira Align refresh with capability-scoped write-back."
 readme = "README.md"
 display_name = "Atlassian"
@@ -49,7 +49,7 @@ allowed-scopes = ["user", "repo"]
 # now that both declare `.agentbundle/` in `allowed-prefixes.user`;
 # the consumer skills resolve the broker from
 # `~/.agentbundle/bin/`. Append-only declared-order.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Pack activation evals:
 # the Tier-A activation-eval coverage allowlist. Each listed skill ships

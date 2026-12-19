@@ -1,6 +1,6 @@
 [pack]
 name = "linear"
-version = "0.3.7"
+version = "0.3.8"
 description = "Read Linear work into the shared content-based repository intake route, with a separate approved delta sync for existing briefs."
 readme = "README.md"
 display_name = "Linear"
@@ -29,7 +29,7 @@ allowed-scopes = ["user", "repo"]
 # Admitted adapters match the atlassian/figma precedent for user-scope
 # credentialed packs that declare `.agentbundle/` in `allowed-prefixes.user`.
 # Append-only declared-order.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Enriched pack manifest
 [pack.links]

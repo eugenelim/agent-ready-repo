@@ -1,6 +1,6 @@
 [pack]
 name = "github"
-version = "0.3.8"
+version = "0.3.9"
 description = "Start repository work from a GitHub Issue or Milestone and keep it in step with GitHub. Create clear pull requests, work through reviews, and coordinate dependent PR owners across supported agent sessions. Nothing changes on GitHub until you approve the exact step."
 readme = "README.md"
 display_name = "GitHub"
@@ -18,7 +18,7 @@ bridge-skills = ["github-brief-intake", "github-refresh"]
 default-scope = "user"
 allowed-scopes = ["user", "repo"]
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro` deprecated). Append-only declared-order.
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 [pack.evals]
 skills = ["github-brief-intake", "github-refresh", "github-pr"]

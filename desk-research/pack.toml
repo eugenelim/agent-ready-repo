@@ -1,6 +1,6 @@
 [pack]
 name = "desk-research"
-version = "1.2.3"
+version = "1.2.4"
 description = "Ask a question, get an answer with citations you can check. It runs from a two-minute lookup to a multi-week investigation with its own folder, and argues against its own findings before handing them over."
 readme = "README.md"
 display_name = "Desk Research"
@@ -22,7 +22,7 @@ allowed-scopes = ["user", "repo"]
 # subagents + skills the full-parity adapters are checked against, which is why
 # copilot and cursor are both listed. Declared order is load-bearing: append-only.
 # `kiro-ide` is the current name for the Kiro harness (bare `kiro` deprecated).
-allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini"]
+allowed-adapters = ["claude-code", "kiro-ide", "codex", "copilot", "cursor", "gemini", "antigravity"]
 
 # Copilot projection note: the `evidence-retriever` and `source-extractor` subagents declare
 # `tools: …, WebFetch, WebSearch`. On the Copilot **CLI + app** these resolve to
