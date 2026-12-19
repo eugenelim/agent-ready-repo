@@ -1160,8 +1160,10 @@ _WL_FINISH_END = r'Conventional commit format'
 # Moved for registry-upgrade-notes T5: Step 0 names a registry entry rather than
 # raw `[work].queue` membership, and a direct-light run is not resumable through
 # `dispatch.py`. The engine is not involved; ownership is unchanged.
+# Moved for work-loop-cost-reduction: Step 0 now lives in references/loop-procedure.md;
+# only relative links changed, so ownership is unchanged and the engine needs no edit.
 _WORK_LOOP_CONTRACT_HASH = (
-    "a5f01881045d0e75eaa911a127c6a58f12f3b4e3d1b20f05498ecf1f2d995c2c"
+    "104cf4c5e318a75afa88882c8bb1b7d737374190486162b23924e6aa565aa1f6"
 )
 # Reconciled for spec-registration-stop T2: the supplied-spec-path bullet no longer
 # names the retired `unregistered_work` finding; ownership is unchanged.
@@ -1333,13 +1335,17 @@ _WORK_LOOP_CONTRACT_HASH = (
 # asking whether the run drove a surface its verify entry does not cover.
 # Reviewed as the pin requires, and the engine needs no edit: the item reads no
 # workspace.toml and mutates no queue.
+# Moved for work-loop-cost-reduction: the checklist now lives in
+# references/finish-checklist.md; only relative links changed, so the engine needs no edit.
 _WORK_LOOP_FINISH_HASH = (
-    "118fde80feabcfce9a0b0f2aedeb49072506286c6e278712510debe20e0c15ee"
+    "def49cb228bdb02ecc338cea9d62308b7cb25630c55248e2952b3d2da6e391b4"
 )
-_WORK_LOOP_MD = (
+_WORK_LOOP_REFERENCES = (
     Path(__file__).resolve().parent.parent
-    / "packs/core/.apm/skills/work-loop/SKILL.md"
+    / "packs/core/.apm/skills/work-loop/references"
 )
+_WORK_LOOP_STEP0_MD = _WORK_LOOP_REFERENCES / "loop-procedure.md"
+_WORK_LOOP_FINISH_MD = _WORK_LOOP_REFERENCES / "finish-checklist.md"
 
 
 def _check_section_anchor(
@@ -1396,7 +1402,7 @@ def _check_section_anchor(
 
 
 def case_work_loop_contract_anchor() -> None:
-    """Fail when the Step 0 or finish-checklist contract of work-loop SKILL.md changes.
+    """Fail when the work-loop Step 0 or finish-checklist contract changes.
 
     Two section anchors:
     - '## Step 0. ORIENT' → '## Step 1. PLAN': active-spec resolution,
@@ -1411,12 +1417,12 @@ def case_work_loop_contract_anchor() -> None:
       work-loop) owns workspace.toml queue/active/shipped updates (AC3g invariant).
     """
     _check_section_anchor(
-        _WORK_LOOP_MD,
+        _WORK_LOOP_STEP0_MD,
         _WL_STEP0_START, _WL_STEP0_END,
         _WORK_LOOP_CONTRACT_HASH, "work-loop Step-0 contract",
     )
     _check_section_anchor(
-        _WORK_LOOP_MD,
+        _WORK_LOOP_FINISH_MD,
         _WL_FINISH_START, _WL_FINISH_END,
         _WORK_LOOP_FINISH_HASH, "work-loop finish-checklist contract",
     )
