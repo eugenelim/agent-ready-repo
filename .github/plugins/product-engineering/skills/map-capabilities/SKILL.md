@@ -66,6 +66,10 @@ surface this and ask PE to expand scope — do not emit an empty artifact.
 For each domain, elicit capabilities one at a time. Each entry has seven fields:
 id (kebab-case stable slug), name, description (one sentence), Wardley stage,
 strategic criticality, disposition, and dependencies (other capability ids, or empty).
+Write the name and description in plain English for an executive: the name is
+the business area in two to four everyday words, and the description says what
+gets better for whom, with no ids, acronyms, or tool names. A Build capability's
+child intent takes its title, `Capability: <Area> — <outcome>`, from them.
 
 Wardley stages: *Genesis* (novel/uncertain; explore); *Custom-built* (hand-crafted;
 invest to differentiate); *Product* (standardised solutions exist; buy/adopt unless

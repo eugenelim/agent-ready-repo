@@ -20,7 +20,11 @@ external write still needs authorization for its exact target and payload.
 - **Tracker-owned.** Shape, test and cut the issue tree in place. In a verified
   native session, open the bound issue with the configured connector and run
   the requested intent mode. Use the issue fields and native parent instead of
-  the template file. Skip repository admission, setup, CI, and layout writes
+  the template file. The issue title and description follow the same
+  human-readable rule as a file: the title convention, the overview paragraph
+  first, then the template sections in plain sentences. Keep the `Capability:` or
+  `Intent:` prefix even when the issue type already shows the level, so the
+  title reads the same everywhere. Skip repository admission, setup, CI, and layout writes
   while shaping. When a build is requested, carry the accepted issue revision
   and slice into the target repository's normal delivery path.
 - **Reconciled.** Bind the repository identity and tracker item once. Declare

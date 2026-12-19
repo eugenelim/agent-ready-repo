@@ -61,6 +61,10 @@ capability. Also offer to cut.
      discovery-traceability chain, carry the `Kind:` (`outcome | opportunity`) and
      `Level:` markers on each child (the same markers `intent frame`'s template
      ships) so the structural-orphan lint places each decomposed rung on the chain.
+     Give each child the plain-English title and overview paragraph that
+     `intent frame` step 6 describes; a capability child is titled
+     `Capability: <Area> — <outcome>`, taking the Area from the capability's
+     name in everyday words.
    - If the intent is a **feature** (the leaf), produce the **spec/slice** — the
      shippable, agent-buildable unit (one coherent scope, vertical, ships and
      tests on its own). Cut by **shippability**, never by component or layer.

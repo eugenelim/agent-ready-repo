@@ -98,11 +98,29 @@ Before framing, confirm:
    For full job discovery and opportunity scoring, run `identify-opportunities`
    after framing.
 
-6. **Seed the assumptions.** List what must be true for the bet to pay off — one
-   line each. Don't test them here; `intent de-risk` picks the riskiest and
-   predeclares a kill condition. Leave `Decomposition` empty.
+6. **Title and overview — plain English for an executive.** Write both after
+   the outcome and opportunity are settled, so they summarise what is there.
+   - **Title.** A `capability` intent uses `Capability: <Area> — <outcome>`. The
+     Area is the business area in two to four everyday words, such as `Customer
+     support` or `Supplier payments`. The outcome says what gets better for
+     whom, such as `customers fix password problems without calling us`. Any
+     other level uses `Intent: <outcome in plain English>`.
+   - **Overview.** A plain paragraph directly under the title, above the field
+     list, with no heading. Two to four short sentences: what changes, for whom,
+     and why it matters now, with one concrete number when you have one. A
+     reader who stops there can say what the work is for.
+   - **Wording for both.** Leave out slugs, ids, metric names, tool names,
+     solution detail, and acronyms the reader would have to look up; the
+     sections below carry them. Keep `Slug:` as the stable id, so a later title
+     edit changes no identity. The rest of the intent follows the skill's
+     human-readable intents rule.
 
-7. **Hand off.** For repository-owned output, resolve `output_dir` using the config-driven procedure below and
+7. **Seed the assumptions.** List what must be true for the bet to pay off — one
+   line each. Don't test them here; `intent de-risk` picks the riskiest and
+   predeclares a kill condition. Give `Decomposition` a one-line status
+   saying it is not broken down yet.
+
+8. **Hand off.** For repository-owned output, resolve `output_dir` using the config-driven procedure below and
    record the intent at `<output_dir>/intents/<slug>.md` (file-per-slug — a single
    file handed downstream, not a per-topic folder). When running the
    discovery-traceability chain, stamp the intent's optional `Kind:`
@@ -111,7 +129,7 @@ Before framing, confirm:
    instead, and a feature intent maps downstream to a brief/spec. Point the user at
    `intent de-risk` (to test the riskiest assumption) or, once it survives,
    `intent decompose` (to break it down). See
-   `examples/feature-intent-to-brief.md` for a worked app-scale walk-through.
+   `examples/feature-intent-to-delivery-contract.md` for a worked app-scale walk-through.
 
 ## Situational product-to-experience handoff
 
@@ -320,6 +338,9 @@ plus a retroactive-parent affordance for intents that already exist.
   guardrail you're watching, not just a scoreboard.
 - **Mapping the current process in greenfield.** There's nothing to pave yet —
   current-state inputs are a brownfield-only tool.
+- **A title or overview only the team can read.** `CAP-12 ingest-svc p95 SLO`
+  tells an executive nothing; `Capability: Order tracking — customers see
+  where their order is without asking` does.
 - **Framing at the wrong altitude.** A cross-component bet written as one feature
   intent hides the seams; raise it to a capability intent and decompose.
 

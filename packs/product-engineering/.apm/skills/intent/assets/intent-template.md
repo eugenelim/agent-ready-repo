@@ -1,12 +1,32 @@
-# Intent: <one-line outcome>
+# <Capability: <Area> — <outcome> | Intent: <outcome>>
 
-> **This is a template, not a schema.** It shows the *shape* of a product
-> `intent` — a level-tagged statement of an outcome and the opportunity behind
-> it. Copy it to `docs/product/intents/<slug>.md` and fill in what you have; an
-> empty heading is a prompt, not an error. A `product-vision`, a
-> `product-strategy`, a capability, and a feature intent are the same shape at
-> different levels — the `Level:` field is the only difference. Keep only the
-> sections that earn their place.
+<!-- TITLE. Write it so an executive who has never seen the work knows what it
+is for. A capability intent uses `Capability: <Area> — <outcome>`: the Area is
+the business area in two to four everyday words, and the outcome says what gets
+better for whom. Any other level uses `Intent: <outcome in plain English>`.
+Leave out slugs, ids, metric names, tool names, and acronyms the reader would
+have to look up. Example: `Capability: Customer support — customers fix
+password problems without calling us`. -->
+
+<!-- This is a template, not a schema. It shows the shape of a product
+`intent`: a level-tagged statement of an outcome and the opportunity behind it.
+Copy it to `docs/product/intents/<slug>.md` and fill in what you have. A
+`product-vision`, a `product-strategy`, a capability, and a feature intent are
+the same shape at different levels; the `Level:` field is the only difference.
+Every guidance comment and placeholder is removed from the written intent. -->
+
+<!-- OVERVIEW, FOR AN EXECUTIVE. A plain paragraph directly under the title,
+with no heading, so it is the first thing a reader sees. Two to four short
+sentences: what changes, for whom, and why it matters now, with one concrete
+number when you have one. Leave out slugs, metric names, and solution detail;
+the sections below carry them. A reader who stops here can say what the work is
+for. It sits above the field list because tools read the fields from the lines
+before the first `##` heading, and ignore plain prose there. -->
+
+<what changes, for whom, and why it matters now>
+
+<!-- FIELD LIST. Tracking data for tools: keep the required fields (Slug,
+Level, Owner, Status) and omit any optional line that has no value. -->
 
 - **Slug:** `<slug>` <!-- kebab-case; matches the filename -->
 - **Level:** `<product-vision | product-strategy | capability | feature>` <!-- the altitude this intent sits at; an open recognized set, not a closed enum — name an intervening altitude if your org has one -->
@@ -28,11 +48,16 @@
 <!-- LOAD-BEARING. What changes, and how you'll know. Name a *steerable input
 metric* you can directly move, the *lagging outcome* it should drive, and a
 *guardrail* that must not get worse. A qualitative-but-falsifiable outcome is
-fine in 0-to-1 — name the signal you'd accept as proof. -->
+fine in 0-to-1 — name the signal you'd accept as proof.
 
-- **Input (steerable):** <the metric you can move directly>
-- **Outcome (lagging):** <the result it should drive>
-- **Guardrail:** <what must not get worse>
+Write each line as a plain sentence: what is measured, which way it should
+move, and from what to what (or `baseline unknown`). It must make sense to a
+reader who does not know what "steerable" or "lagging" means; when you keep a
+technical metric name, say what it means first. -->
+
+- **Input (steerable):** <what the team can move directly, which way, from what to what>
+- **Outcome (lagging):** <the result it should drive, which way, from what to what>
+- **Guardrail:** <what must not get worse, in plain words>
 
 ## Opportunity
 
@@ -40,14 +65,12 @@ fine in 0-to-1 — name the signal you'd accept as proof. -->
 user is trying to get done (a job / opportunity), framed without baking in a
 solution.
 
-Optional JTBD sub-fields — include when framing a job-shaped opportunity so all
-three job dimensions are surfaced alongside the struggling moment; free-form
-prose above is still valid for quick framing. See
+Start with one plain sentence naming the need, then fill the four sub-fields
+so all three job dimensions sit beside the struggling moment. See
 `references/jtbd-job-categories.md` for definitions and examples. -->
 
-<the opportunity — one sentence summary, or use the sub-fields below>
+<one plain sentence naming the need>
 
-<!-- optional structured JTBD fields (omit for free-form prose) -->
 - **Functional job:** <what the user is trying to accomplish>
 - **Emotional job:** <how they want to feel during or after the job>
 - **Social job:** <how they want to be perceived by others>
@@ -74,8 +97,8 @@ decisions here. -->
 
 <!-- LEVEL-CONDITIONAL — fill only when `Level: product-vision`. The existence
 bet: why this product should exist, for whom, through what wedge. This is a
-prompt sheet, not a schema — an empty heading is a prompt, not an error; fill
-what you have. Drop this whole section at any other Level. -->
+prompt sheet, not a schema: fill what you have, and write `Not known yet` for
+a field you cannot fill. Drop this whole section at any other Level. -->
 
 - **Customer-shaped pitch:** <the one-liner in the customer's words — what they get>
 - **The change:** <what is different for the customer once this exists>
@@ -93,8 +116,9 @@ what you have. Drop this whole section at any other Level. -->
 ## Product-strategy fields
 
 <!-- LEVEL-CONDITIONAL — fill only when `Level: product-strategy`. The path:
-diagnosis → guiding policy → coherent action. Same prompt-not-schema posture —
-an empty heading is a prompt. Drop this whole section at any other Level. -->
+diagnosis → guiding policy → coherent action. Same prompt-not-schema posture:
+write `Not known yet` for a field you cannot fill. Drop this whole section at
+any other Level. -->
 
 - **Central challenge (diagnosis):** <the crux — the one obstacle the strategy must overcome>
 - **Guiding policy:** <the overall approach chosen to meet the challenge>
@@ -109,16 +133,17 @@ riskiest one, predeclares a kill condition in the test's own currency, and tests
 it under the chosen prototype-approach. -->
 
 - <assumption>
-- **Knowledge surface:** <name of the retrieval surface intent frame consulted, or "none detected"> <!-- the audit home for intent frame's knowledge-surface consult (see references/knowledge-surfaces.md); "none detected" is the trigger for the ask-and-lower-confidence path. Drop this line if no surface was relevant. -->
+- **Knowledge surface:** <the source of team knowledge consulted, or "none detected — no existing team notes or docs on this were found"> <!-- the audit home for intent frame's knowledge-surface consult (see references/knowledge-surfaces.md); "none detected" is the trigger for the ask-and-lower-confidence path. Drop this line if no surface was relevant. -->
 
 ## Decomposition
 
 <!-- The next level down: child intents (a lower `Level:`) or, at the leaf, the
-spec/slice this becomes. At app scale the leaf feature intent *is* a `core`
-brief — `author-delivery-brief continue` takes it from there. Leave empty until intent decompose
-runs. -->
+spec/slice this becomes. One independently shippable feature becomes a
+delivery contract for `new-spec`; only a multi-spec or cross-repository outcome
+becomes a delivery brief for `author-delivery-brief continue`. Until intent
+decompose runs, write a one-line status in place of the list. -->
 
--
+Not broken down yet. This happens after the riskiest assumption is tested.
 
 ### Decomposition decisions
 
@@ -126,6 +151,6 @@ runs. -->
 dropped or replaced — with a pointer to the killed child's de-risk verdict when
 an upward kill forced the re-cut. A line or two per decision; omit if the cut was
 obvious. Keeps the parent from reading as if the tree were always this shape. See
-intent decompose step 2. -->
+intent decompose step 2. Drop this subsection when there is nothing to log. -->
 
 -

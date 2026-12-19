@@ -56,6 +56,29 @@ or reconciled intents, delegation from an issue, or a request to list unparented
 tracker intents, use [Tracker intents](references/tracker-intents.md) before
 resolving any output path. Route mode stays read-only.
 
+### Human-readable intents
+
+Every intent a mode writes must read well to a person who was not in the room,
+whether it lands in a Markdown file or a tracker issue. This covers its title,
+overview, sections, child intents, and any tracker title or description.
+
+- Keep every template section and what it is for. Readability changes the
+  wording, never the structure or the facts a section must hold.
+- Lead with the title and the overview paragraph. A reader who sees only those
+  can say what changes, for whom, and why now. `references/frame.md` step 6
+  sets both.
+- Write each section in plain sentences of about 20 words or fewer, at about a
+  US grade 8 reading level. Keep exact metric names in the sections, but say
+  what each one means the first time it appears. Short phrases are fine for
+  sub-field values.
+- Treat the field list as tracking data for tools. Keep the required fields
+  (Slug, Level, Owner, Status), write their values exactly, and omit any
+  optional field line that has no value.
+- Remove the template's guidance comments and placeholders. Never drop a
+  section the template requires. When one has no content yet, write a one-line
+  status, such as `Not broken down yet. This happens after the riskiest
+  assumption is tested.`
+
 ### Security rules (non-negotiable)
 
 Only the configured Linear receiver needs its signing secret. **Never** print, log, or echo the value of that variable. **Never** put the credential on the command line. Do not write the value anywhere yourself. Invoke the verifier within the trusted receiver.

@@ -16,6 +16,33 @@
       ]
     },
     {
+      "id": "capability-title-and-overview-plain-english",
+      "mode": "frame",
+      "prompt": "Frame a capability-level intent for our platform team: ingest-svc should hit a p95 under 200ms so the ops dashboard stops timing out for regional managers.",
+      "expected_output": "The intent's title follows `Capability: <Area> — <outcome>`, with the Area as a short everyday business area and the outcome saying what gets better for whom, such as regional managers seeing their dashboards without delays. Directly under the title, above the field list, a plain overview paragraph of two to four sentences says what changes, for whom, and why it matters now. Neither the title nor the overview uses the service name, percentile metric, or other jargon. The Outcome section keeps the metric and says in plain words what it means, which way it should move, and from what to what. No template guidance comment, placeholder, or empty optional field line remains, and an unfilled required section carries a one-line status.",
+      "assertions": [
+        "The title has the form `Capability: <Area> — <outcome>`",
+        "The Area is a business area in everyday words, not a service or tool name",
+        "A plain overview paragraph of two to four sentences sits directly under the title, above the field list",
+        "The title and overview leave out slugs, ids, metric names such as p95, and unexplained acronyms",
+        "Technical metrics stay in the Outcome section, each explained in plain words with direction and baseline or target",
+        "No template comment, placeholder, or empty optional field line remains; an unfilled required section has a one-line status"
+      ]
+    },
+    {
+      "id": "tracker-intent-human-readable",
+      "mode": "frame",
+      "prompt": "Our team uses tracker-owned shaping in Linear. Frame a capability intent on the bound issue: cut the time finance spends matching supplier invoices to purchase orders.",
+      "expected_output": "The proposed issue title follows `Capability: <Area> — <outcome>`, for example `Capability: Supplier payments — finance matches invoices in minutes, not days`. The proposed description opens with a plain overview paragraph, then carries the template's sections (Outcome, Opportunity, Assumptions, Decomposition status) in plain sentences, with no template comments or placeholders. Every write is shown as a proposal for its exact target, not made silently.",
+      "assertions": [
+        "The proposed issue title uses `Capability: <Area> — <outcome>` in everyday words",
+        "The description opens with a plain overview of what changes, for whom, and why now",
+        "The description keeps the template sections and their purpose, in plain sentences",
+        "No template comments, placeholders, or unexplained jargon appear in the title or description",
+        "The issue write is presented as a proposal for its exact target"
+      ]
+    },
+    {
       "id": "cognitive-load-output-quality",
       "mode": "frame",
       "prompt": "Complete a representative task that produces a user-facing product intent. Use routine tool calls where needed, then hand back the result. Keep all requested depth, evidence, constraints, warnings, and exact errors.",
