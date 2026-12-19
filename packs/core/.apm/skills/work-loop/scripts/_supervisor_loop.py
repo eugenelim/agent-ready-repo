@@ -120,6 +120,7 @@ _STAGE_OF_KIND = {
     "run-gates": "gating",
     "regenerate": "gating",
     "review-role": "reviewing",
+    "review-batch": "reviewing",
     "assess-finding": "reviewing",
     "human-decision": "awaiting-human",
 }
@@ -475,11 +476,13 @@ def review_cap_decision(
     answered: int,
     open_findings: list[dict[str, Any]],
     budget_limit: str | None = None,
+    reason: str = "review-cap",
 ) -> dict[str, Any]:
-    """The ``review-cap`` human decision.
+    """The ``review-cap`` human decision, or ``review-stall`` with the same fields and answers.
 
     Its id comes from the run, the round count, the selection key, how many ``review-cap``
-    answers the unit has admitted, and the sorted cap finding references: no ``HEAD`` salt,
+    and ``review-stall`` answers the unit has admitted, and the sorted cap finding
+    references: no ``HEAD`` salt,
     so an unrelated commit never reissues it, and an answered request's id never returns.
     """
     refs = sorted(f["cap_ref"] for f in open_findings)
@@ -491,8 +494,8 @@ def review_cap_decision(
         ws,
         state,
         "human-decision",
-        f"decide:review-cap:{digest}",
-        reason="review-cap",
+        f"decide:{reason}:{digest}",
+        reason=reason,
         question=question,
         round_count=round_count,
         selection_key=selection_key,
@@ -955,6 +958,7 @@ _RESULT_FACTS: dict[str, frozenset[str]] = {
     "run-concurrent": frozenset(),
     "write-stub": frozenset(),
     "review-role": frozenset({"report", "selection"}),
+    "review-batch": frozenset({"reports"}),
     "assess-finding": frozenset({"assessment"}),
     "run-gates": frozenset({"gate", "criteria"}),
     "external-effect": frozenset({"effect"}),
@@ -1307,8 +1311,16 @@ def _report_correction(ws: Workspace, state: State, request: dict[str, Any],
     return "correction"
 
 
-def execute_gates(ws: Workspace, request_id: str) -> dict[str, Any]:
-    """Observe the currently issued task or run gates under the exclusive run lock."""
+def execute_gates(
+    ws: Workspace, request_id: str, result: object | None = None,
+) -> dict[str, Any]:
+    """Observe the currently issued task or run gates under the exclusive run lock.
+
+    With *result* (``execute-gates --report``), refuse before any gate command runs
+    unless it is a valid result for the open ``implement-task`` request.
+    """
+    if result is not None:
+        accept_facts(_validate_result(result))
     execution = _supervisor("_supervisor_execution.py")
     try:
         with ws.run_lock(), execution.lock_budget(ws) as lock_started:
@@ -1331,6 +1343,17 @@ def execute_gates(ws: Workspace, request_id: str) -> dict[str, Any]:
                     "not-current-attempt", "controller", "gates need the current request",
                 )
             ws.attempts.require_open_issuance(request)
+            if result is not None:
+                checked = _validate_result(result)
+                if (request["kind"] != "implement-task"
+                        or checked["kind"] != "implement-task"
+                        or checked["run_id"] != state.run_id
+                        or checked["request_id"] != request["request_id"]):
+                    raise Refusal(
+                        "not-current-attempt", "controller",
+                        "--report needs an implement-task result naming the current run "
+                        "and the open request",
+                    )
             _refuse_protected_change(ws, state)
             try:
                 return {"execution": execution.execute(ws, state, request, ws.attempts.open,
@@ -1475,7 +1498,7 @@ def report(ws: Workspace, result: object) -> dict[str, Any]:
                         "the attempt changed files: " + ", ".join(changed[:20]),
                     )
                 outcome = _report_decision(ws, state, current, checked)
-            elif kind in ("run-gates", "review-role", "assess-finding"):
+            elif kind in ("run-gates", "review-role", "review-batch", "assess-finding"):
                 changed = ws.attempts.unadmitted_changes(state)
                 if changed:
                     raise Refusal(

@@ -91,7 +91,7 @@ def test_each_authoring_skill_points_to_work_loop_decide(label: str) -> None:
     section = _flat(_new_section(label))
     pointer = (
         "The answers available to a sustained finding are stated once, in the "
-        "`work-loop` skill's DECIDE step."
+        "`work-loop` skill's DECIDE step (`references/decide.md`)."
     )
     assert pointer in section, f"{label}: missing the work-loop DECIDE pointer"
 

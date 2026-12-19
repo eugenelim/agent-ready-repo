@@ -42,13 +42,15 @@ the schema and curation conventions.
 
 ### `work-loop-check.py` (shipped, adopter-facing)
 
-Runs on every prompt. Prints a short `=== work-loop ===` reminder to
+Runs once per session. Prints a short `=== work-loop ===` reminder to
 stdout so the agent is nudged to load the work-loop skill for
 non-trivial work (anything beyond a one-line edit) rather than "just
 going". Input-free and stdlib-only; always exits 0. Wired to Claude
-Code's `UserPromptSubmit` (and the Copilot / Cursor / Gemini / Codex
-equivalents); Kiro IDE gets the same nudge via the companion
-`promptSubmit` `.kiro.hook`. Deciding what counts as non-trivial is the
+Code's `SessionStart`, which also fires after a clear, resume or
+compaction (and the Copilot / Cursor / Gemini / Codex equivalents). It
+does not fire per prompt, because a per-prompt reminder is re-sent with
+every message between agents. Kiro IDE has no session-start event and
+gets the same nudge via the companion `promptSubmit` `.kiro.hook`. Deciding what counts as non-trivial is the
 agent's call — the hook only reminds.
 
 Usage:
@@ -127,7 +129,7 @@ surfaces carry it, with the same JSON body in both:
 
 - **Install-via-`agentbundle`:** `<install-root>/.claude/settings.local.json` —
   verified: `agentbundle install --pack core … --output <root>` writes the
-  `SessionStart` and `UserPromptSubmit` bindings there. There is no
+  `SessionStart` bindings there. There is no
   `claude-plugins/core/` subtree and no plugin-cache edit target: that route
   publishes only packs whose `allowed-scopes` admits `user`, and `core` is
   repo-scoped (`docs/specs/claude-plugin-route-scope`).

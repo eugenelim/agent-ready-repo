@@ -35,7 +35,7 @@ follows.
 
    | `status` shows | Action |
    | --- | --- |
-   | `terminal: true` | The run is ready or ended. Run `status --check`, then the Finish checklist and PR if they are not done. |
+   | `terminal: true` | The run is ready or ended. Run `status --check`, then the [Finish checklist](finish-checklist.md) and PR if they are not done. |
    | a `request` of a worker kind | Answer it. A request is re-issued, with the same identity, until its result is reported, so run `next` and answer what it returns. |
    | a `human-decision` request | Wait for the named human, then report only the answers [`supervisor.md`](supervisor.md) lists for that reason. |
    | a `refusal` | Follow its `owner`, and look its `code` up in [`supervisor.md`](supervisor.md#refusals-and-their-owners). |

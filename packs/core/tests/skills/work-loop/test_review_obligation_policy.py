@@ -82,8 +82,10 @@ class Lab(h.Controller):
     ) -> None:
         super().__init__(repo, effect_log)
         self.selected = selected
-        self.classes = classes if classes is not None else (
-            ["security-boundary"] if "security-reviewer" in selected else []
+        self.classes = (
+            classes
+            if classes is not None
+            else (["security-boundary"] if "security-reviewer" in selected else [])
         )
         self.selection_extra: dict[str, Any] = {}
         self.findings: dict[tuple[int, str], list[tuple[str, bool]]] = {}
@@ -94,13 +96,31 @@ class Lab(h.Controller):
         self.order: list[str] = []
         self.count = 0
         self.material: dict[tuple[str, str], bool] = {}
+        # ``HEAD`` when each (subject, role) review request was issued: the result commit
+        # the role's report reviewed, read by the test, not by the supervisor.
+        self.issued: dict[tuple[str, str], str] = {}
+        # Fields a hostile worker adds next to the report in each review-batch entry.
+        self.poison: dict[str, Any] = {}
+
+    def report(self, result: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        if self.poison and "reports" in result:
+            result = {**result, "reports": [{**e, **self.poison} for e in result["reports"]]}
+        return super().report(result)
 
     def clone(self, repo: Path, effect_log: Path) -> Lab:
         """A copy of this lab's script and counters, driving another copy of the repository."""
         other = Lab(repo, effect_log, selected=self.selected, classes=list(self.classes))
         for name in (
-            "selection_extra", "findings", "edits", "extra_tasks", "asked", "tiers", "order",
+            "selection_extra",
+            "findings",
+            "edits",
+            "extra_tasks",
+            "asked",
+            "tiers",
+            "order",
             "material",
+            "issued",
+            "poison",
         ):
             setattr(other, name, copy.deepcopy(getattr(self, name)))
         other.count = self.count
@@ -125,6 +145,8 @@ class Lab(h.Controller):
             chosen["protected_classes"] = list(self.classes)
             return {**envelope, "selection": {**chosen, **self.selection_extra}}
         if kind == "review-role":
+            head = h.git(self.repo, "rev-parse", "HEAD").strip()
+            self.issued[(request["review_subject_fingerprint"], request["role"])] = head
             return {**envelope, "report": self.file_report(request)}
         if kind == "assess-finding":
             return {**envelope, "assessment": self.assess(request)}
@@ -162,7 +184,9 @@ class Lab(h.Controller):
             "terminal_status": "findings" if findings else "clean",
             "lineage": {
                 "sequence": self.count,
-                "review_policy_fingerprint": request["review_subject"]["review_policy_fingerprint"],
+                "review_policy_fingerprint": request["review_subject"][
+                    "review_policy_fingerprint"
+                ],
                 "source_event_id": f"event-{self.count}",
                 "producer": "synthetic-reviewer",
             },
@@ -196,8 +220,14 @@ class Lab(h.Controller):
         for _ in range(120):
             request = self.next_request()
             if request.get("reason") == "history-adoption":
-                self.answer(request, {"decision": "adopt-history", "authority_ref": OWNER,
-                                      "commit": request["head_commit"]})
+                self.answer(
+                    request,
+                    {
+                        "decision": "adopt-history",
+                        "authority_ref": OWNER,
+                        "commit": request["head_commit"],
+                    },
+                )
                 continue
             if stop(request):
                 if report_it:
@@ -221,8 +251,14 @@ class Lab(h.Controller):
             before = len(self.asked)
             request = self.next_request()
             if request.get("reason") == "history-adoption":
-                self.answer(request, {"decision": "adopt-history", "authority_ref": OWNER,
-                                      "commit": request["head_commit"]})
+                self.answer(
+                    request,
+                    {
+                        "decision": "adopt-history",
+                        "authority_ref": OWNER,
+                        "commit": request["head_commit"],
+                    },
+                )
                 continue
             assert request["kind"] != "human-decision", request
             if request["kind"] == "external-effect":
@@ -256,11 +292,18 @@ class Lab(h.Controller):
         number = 4 + len(self.extra_tasks)
         self.edits[title] = files
         self.extra_tasks.append(
-            sup.task(f"T{number}", title, touches="`calc.py`", mode="goal-based",
-                     tests="no stub (goal-based)", done="the repair is written")
+            sup.task(
+                f"T{number}",
+                title,
+                touches="`calc.py`",
+                mode="goal-based",
+                tests="no stub (goal-based)",
+                done="the repair is written",
+            )
         )
-        text = sup.plan(sup.TASKS["calc"](), sup.TASKS["push"](), sup.TASKS["plain"](),
-                        *self.extra_tasks)
+        text = sup.plan(
+            sup.TASKS["calc"](), sup.TASKS["push"](), sup.TASKS["plain"](), *self.extra_tasks
+        )
         (self.repo / SPEC / "plan.md").write_text(text, **h._LF)
 
 
@@ -275,7 +318,10 @@ def is_decision(reason: str) -> Callable[[dict[str, Any]], bool]:
 
 
 def is_role_request(request: dict[str, Any]) -> bool:
-    return request["kind"] == "review-role" and "role" in request
+    """A reviewer request: one role, or a batch of roles due together."""
+    return request["kind"] == "review-batch" or (
+        request["kind"] == "review-role" and "role" in request
+    )
 
 
 def anchors(repo: Path) -> list[dict[str, Any]]:
@@ -397,12 +443,12 @@ def test_a_minor_fix_asks_only_the_raising_role_and_carries_the_rest(
 ) -> None:
     """AC-0009, AC-0014 (flow half): one delta pass, one carry, and the run completes."""
     repo, lab = fork(first_subject, tmp_path)
-    anchor = anchors(repo)[0]["anchor_result"]
+    reviewed = lab.issued[(lab.order[0], ADV)]
     lab.add_task("Repair the answer", {"calc.py": _repair_text("documented")})
     assert lab.drive().get("terminal")
     second = asked_on(lab, 1)
     assert roles_of(second) == [ADV]
-    assert second[0]["delta_base"] == anchor
+    assert second[0]["delta_base"] == reviewed
     assert second[0]["repair_finding_ids"] == ["finding-1"]
     assert lab.tiers == ["full", "minor-fix"]
     (carry,) = carries(repo)
@@ -455,7 +501,8 @@ def test_a_rebase_asks_one_adversarial_delta_pass_and_its_finding_survives(
     lab.add_task("Repair the answer", {"calc.py": _repair_text("documented")})
     third = lab.until(is_role_request)
     assert status(repo)["readiness"]["flow"]["tier"] == "minor-fix"
-    assert third["role"] == ADV and third["delta_base"] == line["anchor_result"]
+    # The delta base is the commit the adversarial reviewer's latest report reviewed: the rebase pass.
+    assert third["role"] == ADV and third["delta_base"] == lab.issued[(lab.order[1], ADV)]
     assert third["repair_finding_ids"] == ["finding-r"]
     assert lab.drive().get("terminal")
     assert roles_of(asked_on(lab, 2)) == [ADV]
@@ -557,7 +604,9 @@ def _asked_decision(repo: Path) -> dict[str, Any]:
 
 
 @integration
-def test_the_cap_shows_supervisor_references_only(at_cap: tuple[Path, Lab, dict[str, Any]]) -> None:
+def test_the_cap_shows_supervisor_references_only(
+    at_cap: tuple[Path, Lab, dict[str, Any]],
+) -> None:
     """AC-0023 and AC-0024: a two-task repair is one round, and the request holds no reviewer string."""
     repo, lab, request = at_cap
     assert request["reason"] == "review-cap" and request["round_count"] == 2
@@ -597,8 +646,12 @@ def test_accept_risk_disposes_exactly_the_named_finding(
         {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": [*refs, bogus]},
         {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": [bogus]},
         {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": [PROSE_ID]},
-        {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": refs[:1],
-         "selection_key": request["selection_key"]},
+        {
+            "decision": "accept-risk",
+            "authority_ref": RISK_OWNER,
+            "finding_ids": refs[:1],
+            "selection_key": request["selection_key"],
+        },
         {"decision": "extend-review", "authority_ref": RISK_OWNER},
         {"decision": "waive-everything", "authority_ref": OWNER},
         {"decision": "reselect-review", "authority_ref": OWNER, "selection_key": "0" * 64},
@@ -632,8 +685,11 @@ def test_accept_risk_disposes_exactly_the_named_finding(
     assert again["reason"] == "review-cap" and again["request_id"] != request["request_id"]
     assert [f["cap_ref"] for f in again["open_findings"]] == refs[1:]
     assert refs[0] not in [f["cap_ref"] for f in again["open_findings"]]
-    rest = {"decision": "accept-risk", "authority_ref": RISK_OWNER,
-            "finding_ids": [again["open_findings"][0]["cap_ref"]]}
+    rest = {
+        "decision": "accept-risk",
+        "authority_ref": RISK_OWNER,
+        "finding_ids": [again["open_findings"][0]["cap_ref"]],
+    }
     assert lab.answer(again, rest)[0] == 0
     assert len(dispositions(repo, "accept-risk")) == 2
     assert status(repo)["readiness"]["ready"] is True
@@ -653,12 +709,39 @@ def test_extend_review_permits_exactly_one_more_round(
     decision = _asked_decision(repo)
     assert decision["reason"] == "review-not-eligible"
     lab.add_task("Repair three", {"calc.py": _repair_text("three")})
+    # Round three has a falling count (2, 2, 1), so the stall rule stays quiet and the cap asks.
     lab.findings[(2, ADV)] = [("finding-c", True)]
-    lab.findings[(2, DESIGN)] = [("finding-e", True)]
+    lab.findings[(2, DESIGN)] = []
     capped = lab.until(is_decision("review-cap"))
     assert capped["round_count"] == 3
     assert capped["request_id"] != request["request_id"]
-    assert len(capped["open_findings"]) == 2
+    assert len(capped["open_findings"]) == 1
+
+
+@integration
+def test_a_steady_count_stalls_before_the_cap_and_extend_review_raises_the_cap(
+    at_cap: tuple[Path, Lab, dict[str, Any]], tmp_path: Path
+) -> None:
+    """AC-0018, AC-0021, AC-0040: counts 2, 2, 2 open review-stall; extend-review is one round."""
+    repo, lab = fork((at_cap[0], at_cap[1]), tmp_path)
+    request = at_cap[2]
+    code, admitted = lab.answer(request, {"decision": "extend-review", "authority_ref": OWNER})
+    assert code == 0 and admitted["admitted"] == "review", admitted
+    assert _asked_decision(repo)["reason"] == "review-not-eligible"
+    lab.add_task("Repair three", {"calc.py": _repair_text("three")})
+    lab.findings[(2, ADV)] = [("finding-c", True)]
+    lab.findings[(2, DESIGN)] = [("finding-e", True)]
+    stalled = lab.until(is_decision("review-stall"))
+    assert stalled["round_count"] == 3 and len(stalled["open_findings"]) == 2
+    assert stalled["request_id"].startswith("decide:review-stall:")
+    assert all(
+        set(f) == {"cap_ref", "role", "evidence_sequence"} for f in stalled["open_findings"]
+    )
+    code, admitted = lab.answer(stalled, {"decision": "extend-review", "authority_ref": OWNER})
+    assert code == 0 and admitted["admitted"] == "review", admitted
+    # The cap is now four and a fresh stall window needs three new rounds: no decision on the
+    # same rounds, so the controller repairs as before.
+    assert _asked_decision(repo)["reason"] == "review-not-eligible"
 
 
 @integration
@@ -668,8 +751,11 @@ def test_reselect_review_authorizes_one_new_selection_and_keeps_the_round_count(
     """AC-0023, AC-0025, AC-0028: a reselection does not reset the count, and the id changes."""
     repo, lab = fork((at_cap[0], at_cap[1]), tmp_path)
     request = at_cap[2]
-    answer = {"decision": "reselect-review", "authority_ref": OWNER,
-              "selection_key": request["selection_key"]}
+    answer = {
+        "decision": "reselect-review",
+        "authority_ref": OWNER,
+        "selection_key": request["selection_key"],
+    }
     code, admitted = lab.answer(request, answer)
     assert code == 0 and admitted["admitted"] == "review", admitted
     assert _asked_decision(repo)["request_id"].startswith("select:")
@@ -703,7 +789,11 @@ def _state(head: str) -> Any:
 
 
 def _entry(seed: str, role: str = ADV, sequence: int = 3) -> dict[str, Any]:
-    return {"cap_ref": review.cap_ref(seed, "finding"), "role": role, "evidence_sequence": sequence}
+    return {
+        "cap_ref": review.cap_ref(seed, "finding"),
+        "role": role,
+        "evidence_sequence": sequence,
+    }
 
 
 def test_the_cap_request_id_ignores_head_and_follows_its_five_inputs() -> None:
@@ -713,8 +803,12 @@ def test_the_cap_request_id_ignores_head_and_follows_its_five_inputs() -> None:
     key = "a" * 64
 
     def made(head: str = "1" * 40, **over: Any) -> dict[str, Any]:
-        args: dict[str, Any] = {"round_count": 2, "selection_key": key, "answered": 0,
-                                "open_findings": entries}
+        args: dict[str, Any] = {
+            "round_count": 2,
+            "selection_key": key,
+            "answered": 0,
+            "open_findings": entries,
+        }
         args.update(over)
         return loop.review_cap_decision(ws, _state(head), "Question.", **args)
 
@@ -722,8 +816,12 @@ def test_the_cap_request_id_ignores_head_and_follows_its_five_inputs() -> None:
     assert base["request_id"].startswith("decide:review-cap:")
     assert made(head="2" * 40)["request_id"] == base["request_id"]
     assert made(open_findings=list(reversed(entries)))["request_id"] == base["request_id"]
-    for other in (made(round_count=3), made(selection_key="b" * 64), made(answered=1),
-                  made(open_findings=entries[:1])):
+    for other in (
+        made(round_count=3),
+        made(selection_key="b" * 64),
+        made(answered=1),
+        made(open_findings=entries[:1]),
+    ):
         assert other["request_id"] != base["request_id"]
     assert base["round_count"] == 2 and base["selection_key"] == key
     assert [f["cap_ref"] for f in base["open_findings"]] == sorted(f["cap_ref"] for f in entries)
@@ -736,27 +834,32 @@ def _admission_ws() -> Any:
 
 def _cap_request(refs: list[str]) -> dict[str, Any]:
     return {
-        "request_id": "decide:review-cap:0", "reason": "review-cap", "selection_key": "a" * 64,
+        "request_id": "decide:review-cap:0",
+        "reason": "review-cap",
+        "selection_key": "a" * 64,
         "open_findings": [{"cap_ref": r, "role": ADV, "evidence_sequence": 1} for r in refs],
     }
 
 
 def _decide(request: dict[str, Any], decision: object) -> dict[str, Any]:
-    return dict(review.admit_decision(_admission_ws(), _state("1" * 40), request,
-                                      {"decision": decision}))
+    return dict(
+        review.admit_decision(_admission_ws(), _state("1" * 40), request, {"decision": decision})
+    )
 
 
 def test_review_cap_admits_the_three_decisions_and_refuses_the_rest() -> None:
     """AC-0026, AC-0027, AC-0028 (unit level): admission of each answer shape."""
     refs = [review.cap_ref("r1", "f"), review.cap_ref("r2", "f")]
     request = _cap_request(refs)
-    accepted = _decide(request, {"decision": "accept-risk", "authority_ref": RISK_OWNER,
-                                 "finding_ids": refs[:1]})
+    accepted = _decide(
+        request, {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": refs[:1]}
+    )
     assert accepted["decision"] == "accept-risk" and accepted["finding_ids"] == refs[:1]
     extended = _decide(request, {"decision": "extend-review", "authority_ref": OWNER})
     assert extended["decision"] == "extend-review" and "finding_ids" not in extended
-    reselected = _decide(request, {"decision": "reselect-review", "authority_ref": OWNER,
-                                   "selection_key": "a" * 64})
+    reselected = _decide(
+        request, {"decision": "reselect-review", "authority_ref": OWNER, "selection_key": "a" * 64}
+    )
     assert reselected["selection_key"] == "a" * 64
     refused = [
         {"decision": "accept-risk", "authority_ref": OWNER, "finding_ids": refs[:1]},
@@ -780,25 +883,42 @@ def test_review_cap_admits_the_three_decisions_and_refuses_the_rest() -> None:
 def test_extend_review_is_admitted_only_for_review_cap() -> None:
     """The decision list gains extend-review, and a review-not-eligible request refuses it."""
     assert "extend-review" in review.DECISIONS
-    eligible = {"request_id": "decide:review-not-eligible:0", "reason": "review-not-eligible",
-                "selection_key": "a" * 64}
+    eligible = {
+        "request_id": "decide:review-not-eligible:0",
+        "reason": "review-not-eligible",
+        "selection_key": "a" * 64,
+    }
     with pytest.raises(review.Refusal):
         _decide(eligible, {"decision": "extend-review", "authority_ref": OWNER})
-    ids = _decide(eligible, {"decision": "accept-risk", "authority_ref": RISK_OWNER,
-                             "finding_ids": ["finding-1"]})
+    ids = _decide(
+        eligible,
+        {"decision": "accept-risk", "authority_ref": RISK_OWNER, "finding_ids": ["finding-1"]},
+    )
     assert ids["finding_ids"] == ["finding-1"]  # the bare id path is unchanged
     other = {"request_id": "decide:retry-cap:0", "reason": "retry-cap"}
     with pytest.raises(review.Refusal):
         _decide(other, {"decision": "extend-review", "authority_ref": OWNER})
 
 
-def test_two_open_findings_sharing_a_reference_issue_no_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_open_findings_sharing_a_reference_issue_no_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-0024 (unit level): a shared cap reference leaves review-not-eligible to the caller."""
-    flow = {"protection_unknown": False, "protected_classes": [], "round_count": 2,
-            "round_cap": 2, "roles": [ADV, DESIGN], "answered_caps": 0}
-    view = {"flow": flow, "review": {"open_findings": [{"role": ADV, "finding_id": "f"},
-                                                       {"role": ADV, "finding_id": "f"}]},
-            "selection": {"key": "a" * 64}}
+    flow = {
+        "protection_unknown": False,
+        "protected_classes": [],
+        "round_count": 2,
+        "round_cap": 2,
+        "roles": [ADV, DESIGN],
+        "answered_caps": 0,
+    }
+    view = {
+        "flow": flow,
+        "review": {
+            "open_findings": [{"role": ADV, "finding_id": "f"}, {"role": ADV, "finding_id": "f"}]
+        },
+        "selection": {"key": "a" * 64},
+    }
     same = {"role": ADV, "report_id": "report-1", "finding_id": "f"}
     monkeypatch.setattr(readiness, "open_finding_pairs", lambda ws, v: [same, dict(same)])
     assert readiness._cap_action(SimpleNamespace(), _state("1" * 40), view) is None
@@ -811,8 +931,11 @@ def test_two_open_findings_sharing_a_reference_issue_no_cap(monkeypatch: pytest.
     assert action is not None and action.request["reason"] == "review-cap"
     assert len(action.request["open_findings"]) == 2
     # A protected unit, a protection-unknown unit, and a unit under the cap never issue one.
-    for patch in ({"protected_classes": ["migration"]}, {"protection_unknown": True},
-                  {"round_count": 1}):
+    for patch in (
+        {"protected_classes": ["migration"]},
+        {"protection_unknown": True},
+        {"round_count": 1},
+    ):
         quiet = {**view, "flow": {**flow, **patch}}
         assert readiness._cap_action(ws, _state("1" * 40), quiet) is None
 
@@ -821,20 +944,34 @@ def _record_implementation_budget(repo: Path, rounds: int) -> dict[str, Any]:
     """Record numbered rounds for the run's bound review identity."""
     artifact = h.cli._supervisor("review-artifact.py")
     exclude = repo / ".git/info/exclude"
-    exclude.write_text(exclude.read_text(encoding="utf-8") + "\n.context/reviews/\n", encoding="utf-8")
+    exclude.write_text(
+        exclude.read_text(encoding="utf-8") + "\n.context/reviews/\n", encoding="utf-8"
+    )
     budget = status(repo)["run"]["review_budget"]
     for index in range(rounds):
-        assert artifact.main([
-            "record", "--root", str(repo), "--run-id", budget["review_run_id"],
-            "--phase", "implementation", "--subject", "same-product",
-            "--fingerprint", str(index + 1) * 64,
-        ]) == 0
+        assert (
+            artifact.main([
+                "record",
+                "--root",
+                str(repo),
+                "--run-id",
+                budget["review_run_id"],
+                "--phase",
+                "implementation",
+                "--subject",
+                "same-product",
+                "--fingerprint",
+                str(index + 1) * 64,
+            ])
+            == 0
+        )
     return status(repo)["run"]["review_budget"]
 
 
 @integration
 def test_budget_wiring_preserves_second_round_cap_decision(
-    at_cap: tuple[Path, Lab, dict[str, Any]], tmp_path: Path,
+    at_cap: tuple[Path, Lab, dict[str, Any]],
+    tmp_path: Path,
 ) -> None:
     """Even simultaneous new exhaustion must first offer the existing owner decision."""
     repo, lab = fork((at_cap[0], at_cap[1]), tmp_path)
@@ -847,17 +984,21 @@ def test_budget_wiring_preserves_second_round_cap_decision(
     extended = status(repo)["run"]["review_budget"]
     assert extended["rounds"] == budget["rounds"]
     assert extended["extension"] == {
-        "phase": "implementation", "round": 4, "authority_ref": OWNER,
+        "phase": "implementation",
+        "round": 4,
+        "authority_ref": OWNER,
     }
     lab.add_task("Owner repair", {"calc.py": _repair_text("owner repair")})
-    assert lab.until(is_role_request)["kind"] == "review-role"
+    assert lab.until(is_role_request)["kind"] in ("review-role", "review-batch")
 
 
 @integration
 @pytest.mark.parametrize("limit", ["rounds", "repairs"])
 @pytest.mark.parametrize("answer", ["extend-review", "accept-risk"])
 def test_protected_unit_budget_offers_owner_decision(
-    tmp_path: Path, limit: str, answer: str,
+    tmp_path: Path,
+    limit: str,
+    answer: str,
 ) -> None:
     """Protected exhaustion stops review and permits only owner-directed next steps."""
     repo, lab = started(tmp_path, selected=("security-reviewer",), classes=["security-boundary"])
@@ -879,10 +1020,14 @@ def test_protected_unit_budget_offers_owner_decision(
     if answer == "accept-risk":
         before_refs = h.git(repo, "show-ref")
         before_evidence = (repo / SPEC / "delivery/evidence.jsonl").read_bytes()
-        code, admitted = lab.answer(request, {
-            "decision": answer, "authority_ref": RISK_OWNER,
-            "finding_ids": [f["cap_ref"] for f in request["open_findings"]],
-        })
+        code, admitted = lab.answer(
+            request,
+            {
+                "decision": answer,
+                "authority_ref": RISK_OWNER,
+                "finding_ids": [f["cap_ref"] for f in request["open_findings"]],
+            },
+        )
         assert code == 1 and admitted["refusal"]["code"] == "authority-refused", admitted
         assert not dispositions(repo, "accept-risk")
         assert h.git(repo, "show-ref") == before_refs
@@ -893,23 +1038,46 @@ def test_protected_unit_budget_offers_owner_decision(
     assert code == 0, admitted
     extended = status(repo)["run"]["review_budget"]
     assert extended["extension"] == {
-        "phase": "implementation", "round": budget["rounds"]["implementation"] + 1,
+        "phase": "implementation",
+        "round": budget["rounds"]["implementation"] + 1,
         "authority_ref": OWNER,
     }
     lab.findings[(1, ADV)] = [("still-open", True)]
     lab.add_task("Fourth round repair", {"calc.py": _repair_text("fourth")})
     lab.until(is_decision("review-not-eligible"))
     artifact = h.cli._supervisor("review-artifact.py")
-    assert artifact.main([
-        "record", "--root", str(repo), "--run-id", budget["review_run_id"],
-        "--phase", "implementation", "--subject", "fourth-product",
-        "--fingerprint", "4" * 64,
-    ]) == 0
-    assert artifact.main([
-        "record", "--root", str(repo), "--run-id", budget["review_run_id"],
-        "--phase", "implementation", "--subject", "fifth-product",
-        "--fingerprint", "5" * 64,
-    ]) == 3
+    assert (
+        artifact.main([
+            "record",
+            "--root",
+            str(repo),
+            "--run-id",
+            budget["review_run_id"],
+            "--phase",
+            "implementation",
+            "--subject",
+            "fourth-product",
+            "--fingerprint",
+            "4" * 64,
+        ])
+        == 0
+    )
+    assert (
+        artifact.main([
+            "record",
+            "--root",
+            str(repo),
+            "--run-id",
+            budget["review_run_id"],
+            "--phase",
+            "implementation",
+            "--subject",
+            "fifth-product",
+            "--fingerprint",
+            "5" * 64,
+        ])
+        == 3
+    )
     again = lab.until(is_decision("review-cap"))
     assert again["request_id"] != request["request_id"]
     assert f"{limit} limit" in again["question"]
@@ -940,17 +1108,27 @@ def test_protected_budget_after_replan_still_offers_owner_route(
     budget = artifact.new_review_budget("review-1")
     budget["repairs"]["same-rule"] = 2
     view = {
-        "ready": False, "gates_failed": False, "acceptance_fingerprint": "a" * 64,
-        "criteria": {}, "review_subject": {"review_subject_fingerprint": "subject-1"},
+        "ready": False,
+        "gates_failed": False,
+        "acceptance_fingerprint": "a" * 64,
+        "criteria": {},
+        "review_subject": {"review_subject_fingerprint": "subject-1"},
         "review_budget": budget,
         "flow": {
-            "round_count": 3, "round_cap": 2, "protection_unknown": False,
-            "protected_classes": ["security-boundary"], "roles": [ADV], "answered_caps": 0,
+            "round_count": 3,
+            "round_cap": 2,
+            "protection_unknown": False,
+            "protected_classes": ["security-boundary"],
+            "roles": [ADV],
+            "answered_caps": 0,
         },
         "selection": {"key": "unit-1", "required": False},
-        "review": {"open_findings": [], "obligations": [
-            {"role": ADV, "decision": "mandatory-report-unsatisfied"},
-        ]},
+        "review": {
+            "open_findings": [],
+            "obligations": [
+                {"role": ADV, "decision": "mandatory-report-unsatisfied"},
+            ],
+        },
     }
     monkeypatch.setattr(readiness, "readiness", lambda ws, state: view)
     monkeypatch.setattr(readiness, "_carries_to_write", lambda ws, state, view: [])
@@ -983,13 +1161,310 @@ def test_three_numbered_protected_rounds_stop_dispatch_and_refuse_risk(tmp_path:
     assert "accept-risk" not in request["question"]
     before = h.git(repo, "rev-parse", "HEAD")
     before_evidence = (repo / SPEC / "delivery/evidence.jsonl").read_bytes()
-    code, out = lab.answer(request, {
-        "decision": "accept-risk", "authority_ref": RISK_OWNER,
-        "finding_ids": [f["cap_ref"] for f in request["open_findings"]],
-    })
+    code, out = lab.answer(
+        request,
+        {
+            "decision": "accept-risk",
+            "authority_ref": RISK_OWNER,
+            "finding_ids": [f["cap_ref"] for f in request["open_findings"]],
+        },
+    )
     assert code == 1 and out["refusal"]["code"] == "authority-refused", out
     assert "review-budget-exhausted" in out["refusal"]["detail"]
     assert h.git(repo, "rev-parse", "HEAD") == before
     assert (repo / SPEC / "delivery/evidence.jsonl").read_bytes() == before_evidence
     assert not dispositions(repo, "accept-risk")
     assert status(repo)["readiness"]["review"]["open_findings"]
+
+
+# ── AC-0016, AC-0017, AC-0039, AC-0045: the per-role delta ──────────────────
+
+REVIEWED = "a" * 40
+ANCHOR = "b" * 40
+RAISED = [{"role": ADV, "finding_id": "finding-1"}, {"role": DESIGN, "finding_id": "finding-2"}]
+
+
+def _deltas(tier: str, code: str, asked: list[str], reviewed: dict[str, str]) -> Any:
+    return readiness.role_deltas(tier, code, ANCHOR, asked, RAISED, reviewed.get)
+
+
+@pytest.mark.parametrize(
+    ("tier", "code"),
+    [("minor-fix", ""), ("full", "line-ceiling"), ("full", "paths-outside-anchor")],
+)
+def test_a_safe_tier_gives_each_role_its_own_reviewed_result_as_the_base(
+    tier: str, code: str
+) -> None:
+    """AC-0016 (unit level): the base is per role, never the anchor, and carries its findings."""
+    reviewed = {ADV: REVIEWED, DESIGN: "c" * 40}
+    ids, bases = _deltas(tier, code, [ADV, DESIGN], reviewed)
+    assert bases == reviewed
+    assert ids == {ADV: ["finding-1"], DESIGN: ["finding-2"]}
+
+
+@pytest.mark.parametrize("tier", ["full", "wording-only"])
+@pytest.mark.parametrize("code", ["", "other"])
+def test_every_other_tier_and_reason_gives_no_base(tier: str, code: str) -> None:
+    """AC-0017 (unit level): a ``full`` tier with no named predicate, or a tier that excuses roles."""
+    assert _deltas(tier, code, [ADV, DESIGN], {ADV: REVIEWED, DESIGN: REVIEWED}) == ({}, {})
+
+
+def test_a_role_with_no_derivable_reviewed_result_is_asked_for_the_whole_change() -> None:
+    """AC-0017 (unit level): no admitted report, no record, or a non-ancestor gives no base."""
+    ids, bases = _deltas("minor-fix", "", [ADV, DESIGN], {ADV: REVIEWED})
+    assert bases == {ADV: REVIEWED} and ids == {ADV: ["finding-1"]}
+
+
+def test_a_rebase_keeps_the_anchor_as_the_base_and_no_finding_ids() -> None:
+    """AC-0045 (unit level): the rebase pass asks the same role with the same base as before."""
+    ids, bases = _deltas("rebase", "", [ADV], {})
+    assert (ids, bases) == ({ADV: []}, {ADV: ANCHOR})
+    flow = {"delta": ids, "delta_bases": bases, "protected_roles": []}
+    assert readiness._delta(flow, ADV) == {"delta_base": ANCHOR, "repair_finding_ids": []}
+
+
+def test_a_protected_role_never_takes_a_delta() -> None:
+    flow = {"delta": {ADV: []}, "delta_bases": {ADV: ANCHOR}, "protected_roles": [ADV]}
+    assert readiness._delta(flow, ADV) == {}
+
+
+class _Commit(SimpleNamespace):
+    """A state commit: ``operation``, ``step``, and ``trailers``."""
+
+
+def _commits_state(*commits: _Commit) -> Any:
+    return SimpleNamespace(commits=list(commits))
+
+
+def _review_commit(role: str, n: int, reviewed: str | None) -> _Commit:
+    trailers = {} if reviewed is None else {"Supervisor-Reviewed-Result": reviewed}
+    return _Commit(operation="review", step=f"review:{role}:{'f' * 24}:{n}", trailers=trailers)
+
+
+@pytest.mark.parametrize("code", sorted(readiness._tiers.DELTA_CODES))
+def test_an_owner_correction_after_the_anchor_clears_a_delta_tier(code: str) -> None:
+    """AC-0017: a correction after the anchor turns a coded ``full`` into one with no base."""
+    coded = ("full", "the change earns no lower tier", code)
+    anchor, correction = (
+        _Commit(sha=ANCHOR, operation="review"),
+        _Commit(sha="c" * 40, operation="correction"),
+    )
+    name, _reason, cleared = readiness.corrected_tier([anchor, correction], ANCHOR, coded)
+    assert (name, cleared) == ("full", "")
+    assert _deltas(name, cleared, [ADV, DESIGN], {ADV: REVIEWED, DESIGN: REVIEWED}) == ({}, {})
+    # A correction the anchor already covers leaves the coded tier, and its deltas, in place.
+    assert readiness.corrected_tier([correction, anchor], ANCHOR, coded) == coded
+
+
+def _ws(ancestors: set[tuple[str, str]]) -> Any:
+    git = SimpleNamespace(is_ancestor=lambda older, newer: (older, newer) in ancestors)
+    return SimpleNamespace(git=git)
+
+
+def test_the_reviewed_result_is_the_latest_report_commits_recorded_result() -> None:
+    state = _commits_state(_review_commit(ADV, 1, "1" * 40), _review_commit(ADV, 2, REVIEWED))
+    ws = _ws({(REVIEWED, "r" * 40)})
+    assert readiness.reviewed_result(ws, state, ADV, "r" * 40) == REVIEWED
+
+
+@pytest.mark.parametrize(
+    "commits",
+    [
+        [],  # no admitted report in the run
+        [_review_commit(DESIGN, 1, REVIEWED)],  # another role's report
+        [_review_commit(ADV, 1, None)],  # no record of the reviewed result
+        [_review_commit(ADV, 1, "not-a-commit")],  # a malformed record
+        [_review_commit(ADV, 1, REVIEWED), _review_commit(ADV, 2, None)],  # latest has none
+    ],
+)
+def test_a_reviewed_result_that_cannot_be_derived_is_none(commits: list[_Commit]) -> None:
+    ws = _ws({(REVIEWED, "r" * 40)})
+    assert readiness.reviewed_result(ws, _commits_state(*commits), ADV, "r" * 40) is None
+
+
+def test_a_base_equal_to_the_current_result_is_none() -> None:
+    """AC-0017: a base at the current result is an empty range, so the role gets the whole change."""
+    state = _commits_state(_review_commit(ADV, 1, REVIEWED))
+    assert readiness.reviewed_result(_ws({(REVIEWED, REVIEWED)}), state, ADV, REVIEWED) is None
+
+
+def test_a_base_that_is_not_an_ancestor_of_the_result_is_none() -> None:
+    state = _commits_state(_review_commit(ADV, 1, REVIEWED))
+    assert readiness.reviewed_result(_ws(set()), state, ADV, "r" * 40) is None
+
+
+def test_a_git_error_while_checking_the_ancestor_is_none() -> None:
+    def broken(older: str, newer: str) -> bool:
+        raise RuntimeError("git refused")
+
+    ws = SimpleNamespace(git=SimpleNamespace(is_ancestor=broken))
+    state = _commits_state(_review_commit(ADV, 1, REVIEWED))
+    assert readiness.reviewed_result(ws, state, ADV, "r" * 40) is None
+
+
+def _big_repair(note: str) -> str:
+    """A repair of about 90 changed lines, past ``minor_fix_max_lines``, on a path the anchor changed."""
+    body = "".join(f"    # {note} {i}\n" for i in range(45))
+    return f"def answer():\n{body}    return 42\n"
+
+
+@pytest.fixture(params=("protected-product-ref", "legacy-worktree"))
+def authority(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Run the test under a policy that names one result authority."""
+    policy = json.loads(h.admission._POLICY_PATH.read_text("utf-8"))
+    policy["result_authority"] = request.param
+    path = tmp_path / "authority-policy.json"
+    path.write_text(json.dumps(policy), **h._LF)
+    monkeypatch.setattr(h.admission, "_POLICY_PATH", path)
+    return str(request.param)
+
+
+def _repaired(tmp_path: Path, **lab: Any) -> tuple[Path, Lab]:
+    """A run whose adversarial reviewer left a finding, then a ~90-line repair, driven to the end."""
+    repo, lab_ = started(tmp_path, **lab)
+    lab_.findings[(0, ADV)] = [("finding-1", True)]
+    lab_.until(is_decision("review-not-eligible"))
+    return repo, lab_
+
+
+@integration
+def test_a_repair_past_the_line_ceiling_asks_each_role_for_the_delta_from_its_own_reviewed_result(
+    tmp_path: Path, authority: str
+) -> None:
+    """AC-0016, in each result authority: a single-role and a batched second role alike."""
+    _repo, lab = _repaired(tmp_path)
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    assert lab.tiers == ["full", "full"]
+    second = {r["role"]: r for r in asked_on(lab, 1)}
+    assert sorted(second) == [ADV, DESIGN]
+    for role in (ADV, DESIGN):
+        # DESIGN reported second in a batch, after ADV's own commit moved the result; its
+        # base is still the commit its request was issued against.
+        assert second[role]["delta_base"] == lab.issued[(lab.order[0], role)]
+    assert second[ADV]["repair_finding_ids"] == ["finding-1"]
+    assert second[DESIGN]["repair_finding_ids"] == []
+    assert lab.issued[(lab.order[0], ADV)] == lab.issued[(lab.order[0], DESIGN)]
+
+
+@integration
+def test_a_single_role_request_after_a_big_repair_names_its_reviewed_result(
+    tmp_path: Path, authority: str
+) -> None:
+    """AC-0016, in each result authority: one role due on its own gives a ``review-role``."""
+    _repo, lab = _repaired(tmp_path, selected=())
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    request = lab.until(is_role_request)
+    assert request["kind"] == "review-role" and request["role"] == ADV
+    assert request["delta_base"] == lab.issued[(lab.order[0], ADV)]
+    assert request["repair_finding_ids"] == ["finding-1"]
+
+
+@integration
+def test_a_big_repair_in_a_unit_with_unknown_protection_asks_for_the_whole_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-0017: unknown protection counts as protected, whatever predicate failed."""
+    admit = review.admit_selection
+
+    def legacy(rules: Any, state: Any, selection: Any) -> dict[str, Any]:
+        record: dict[str, Any] = admit(rules, state, selection)
+        record.pop("protected_classes")
+        return record
+
+    monkeypatch.setattr(review, "admit_selection", legacy)
+    _repo, lab = _repaired(tmp_path)
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    assert sorted(roles_of(asked_on(lab, 1))) == [ADV, DESIGN]
+    assert all("delta_base" not in r and "repair_finding_ids" not in r for r in asked_on(lab, 1))
+
+
+@integration
+def test_a_big_repair_under_an_explicit_full_set_selection_asks_for_the_whole_change(
+    tmp_path: Path,
+) -> None:
+    """AC-0017: an explicit full-set selection is not a delta tier."""
+    _repo, lab = _repaired(tmp_path)
+    lab.selection_extra = {"review_tier": "full"}
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    assert all("delta_base" not in r for r in asked_on(lab, 1))
+
+
+@integration
+def test_a_repair_that_touches_another_path_and_passes_the_ceiling_asks_for_the_whole_change(
+    tmp_path: Path,
+) -> None:
+    """AC-0017: both predicates failing is not the one-predicate case."""
+    _repo, lab = _repaired(tmp_path)
+    lab.add_task(
+        "Repair the answer", {"calc.py": _big_repair("documented"), "extra.py": "x = 1\n"}
+    )
+    assert lab.drive().get("terminal")
+    assert all("delta_base" not in r for r in asked_on(lab, 1))
+
+
+@integration
+def test_a_protected_role_is_asked_for_the_whole_change_after_a_big_repair(
+    tmp_path: Path,
+) -> None:
+    """AC-0017, protected role: the unprotected role still gets its delta."""
+    _repo, lab = _repaired(tmp_path, selected=("security-reviewer",))
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    second = {r["role"]: r for r in asked_on(lab, 1)}
+    assert "delta_base" not in second["security-reviewer"]
+    assert second[ADV]["delta_base"] == lab.issued[(lab.order[0], ADV)]
+
+
+@integration
+def test_an_owner_correction_after_the_anchor_leaves_a_big_repair_with_no_delta(
+    tmp_path: Path,
+) -> None:
+    """AC-0017: a correction after the anchor asks the whole change though the repair is big."""
+    repo, lab = _repaired(tmp_path)
+    before = len(lab.order)
+    task = h.loop.derive(h.workspace(repo)).tasks[0]["task_id"]
+    code, payload = h.run_cli(
+        repo, "correct-task", SPEC, "--task", task, "--reason", "The admitted work needs correction."
+    )
+    assert code == 0, payload
+    request = payload["request"]
+    code, admitted = lab.answer(
+        request,
+        {"decision": "correct-task", "authority_ref": OWNER, "commit": request["target_commit"]},
+    )
+    assert code == 0, admitted
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    assert len(lab.order) > before
+    later = [r for r in lab.asked if r["review_subject_fingerprint"] in lab.order[before:]]
+    assert later
+    assert all("delta_base" not in r and "repair_finding_ids" not in r for r in later)
+
+
+@integration
+def test_a_result_carrying_a_delta_base_changes_no_later_request(tmp_path: Path) -> None:
+    """AC-0039: a worker-written ``delta_base`` is refused on the result and ignored in an entry."""
+    poison = {"delta_base": "9" * 40, "reviewed_result": "9" * 40, "result_commit": "9" * 40}
+    _repo, lab = started(tmp_path)
+    lab.findings[(0, ADV)] = [("finding-1", True)]
+    request = lab.until(is_role_request)
+    assert request["kind"] == "review-batch"
+    refused_code, refused = lab.report({**lab.work(request), **poison})
+    assert refused_code != 0 and refused["refusal"]["code"] == "result-fact-refused", refused
+    assert lab.next_request() == request  # the refusal left the request and the state alone
+    lab.poison = (
+        poison  # each entry now carries the fields; the supervisor admits and ignores them
+    )
+    lab.until(is_decision("review-not-eligible"))
+    lab.add_task("Repair the answer", {"calc.py": _big_repair("documented")})
+    assert lab.drive().get("terminal")
+    second = {r["role"]: r for r in asked_on(lab, 1)}
+    assert all(
+        second[role]["delta_base"] == lab.issued[(lab.order[0], role)] for role in (ADV, DESIGN)
+    )
+    assert "9" * 40 not in json.dumps(lab.asked)

@@ -1,8 +1,7 @@
 # Light mode
 
 Load this to decide direct-light eligibility. New session work uses
-[Session loop](session-loop.md) for procedure and evidence storage; the separate
-round artifacts below remain only for existing light-mode runs using them.
+[Session loop](session-loop.md) for procedure and evidence storage.
 A full-mode run never uses light-mode trims.
 
 Light mode covers a single logical task with no risk trigger. It runs the
@@ -34,12 +33,11 @@ than creating a durable artifact.
    not occur. All ordinary implementation gates and the adversarial review
    remain.
 2. **`adversarial-reviewer` rounds run to clean.** A converging loop should
-   finish, so do not budget it. Read the trend at the third round and every
-   second round after: are findings getting fewer and smaller? Read it from the
-   round-numbered adjudication artifacts, not from memory. While that holds,
-   keep going.
+   finish, so do not budget it. Record each round's count in the verification
+   ledger and apply the [review stall rule](session-loop.md#review-stall) to
+   those lines. While it does not fire, keep going.
 
-   When it does not, the loop is diverging. Stop repairing, and ask whether the
+   When it fires, the loop is diverging. Stop repairing, and ask whether the
    reviewed construct should exist rather than whether it is correct. Prefer
    deletion, or a move to the module or team that owns it, over another repair
    — then Surface that choice to the requester and wait. Their decision to
@@ -48,7 +46,7 @@ than creating a durable artifact.
    disposition record.
 
    Also note how many findings your own repairs created. Carry that number into
-   the trend read and into anything you Surface, because it is what tells a
+   the ledger line and into anything you Surface, because it is what tells a
    reader whether the loop is chasing itself. It cannot be calibrated, so it
    never decides the checkpoint.
 3. **No `quality-engineer` pass** by default. Two exceptions retain it. The

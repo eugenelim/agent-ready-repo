@@ -182,18 +182,33 @@ def test_security_report_always_includes_not_checked_footer() -> None:
 def test_active_work_loop_has_no_reviewer_knowledge_enquiry() -> None:
     """Keep captured knowledge outside reviewer dispatch and review evals."""
     skill = _text(PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md")
+    # The procedure, DECIDE, and finish checklist moved out of SKILL.md; the
+    # bans below cover every file of the skill body.
+    procedure = _text(
+        PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
+    )
+    body = "\n".join(
+        (
+            skill,
+            procedure,
+            _text(PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "decide.md"),
+            _text(
+                PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "finish-checklist.md"
+            ),
+        )
+    )
     evals = _text(
         PACK_ROOT / ".apm" / "skills" / "work-loop" / "evals" / "evals.json"
     )
-    assert "CQ-REVIEW" not in skill
-    assert "project-knowledge --enquire" not in skill
+    assert "CQ-REVIEW" not in body
+    assert "project-knowledge --enquire" not in body
     # The ban is on the review-time captured-knowledge enquiry, not the
     # envelope format: planning-time containment from a different provider is
     # deliberately admitted, and it now lives in its own reference. That makes
     # the containment claim strictly simpler to state -- no envelope occurs in
     # this file at all -- and the window that used to bound it would no longer
     # be able to fail, because the section it bounded has moved.
-    assert "knowledge-evidence" not in skill
+    assert "knowledge-evidence" not in body
     provider_reference = _text(
         PACK_ROOT
         / ".apm"
@@ -216,7 +231,7 @@ def test_active_work_loop_has_no_reviewer_knowledge_enquiry() -> None:
             assert case["id"].startswith("skill-engineering-reference-")
     # Reviewer dispatch must still name its inputs, and must not reacquire the
     # envelope. Flattened so a reflow of the paragraph cannot redden this.
-    dispatch = _flat(skill)
+    dispatch = _flat(procedure)
     assert (
         "Select a subagent matching `adversarial-reviewer`. Pass the diff and spec path."
         in dispatch

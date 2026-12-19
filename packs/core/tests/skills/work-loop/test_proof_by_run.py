@@ -766,9 +766,10 @@ def _section(path: Path, heading: str) -> str:
 
 
 def test_t5_fix_section_points_at_recorded_before_run() -> None:
-    section = _section(_SKILL_DIR / "SKILL.md", "## FIX")
+    # FIX moved out of SKILL.md; its links are relative to `references/`.
+    section = _section(_SKILL_DIR / "references" / "loop-procedure.md", "## FIX")
     assert "already recorded as the finding's assessment" in section
-    assert "references/supervisor.md#review" in section
+    assert "](supervisor.md#review)" in section
     assert "passes before the fix is Surfaced instead of fixed" in section
     assert "Failing means its exit status or printed output shows the defect" in section
     assert "passing means it no longer does" in section

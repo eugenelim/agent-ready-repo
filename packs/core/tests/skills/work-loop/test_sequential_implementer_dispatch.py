@@ -6,12 +6,15 @@ from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
 SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# The supervised procedure (Step 0 through FIX) moved out of SKILL.md; its links
+# are relative to `references/`.
+LOOP_PROCEDURE = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
 IMPLEMENTER = PACK_ROOT / ".apm" / "agents" / "implementer.md"
 
 
 def _execute_section() -> str:
     """Return the EXECUTE section without adjacent phase rules."""
-    text = SKILL.read_text(encoding="utf-8")
+    text = LOOP_PROCEDURE.read_text(encoding="utf-8")
     return text.split("## Step 2. EXECUTE", 1)[1].split("## Step 3. GATES", 1)[0]
 
 
@@ -79,6 +82,6 @@ def test_implementer_requires_inlined_craft_and_a_complete_brief() -> None:
 
 def test_existing_lifecycle_pointer_count_is_preserved() -> None:
     """The dispatch addition cannot displace the linked amendment contract."""
-    assert SKILL.read_text(encoding="utf-8").count(
-        "references/delivery-contract-lifecycle.md"
+    assert LOOP_PROCEDURE.read_text(encoding="utf-8").count(
+        "](delivery-contract-lifecycle.md"
     ) >= 3

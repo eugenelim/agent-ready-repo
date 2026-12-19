@@ -317,8 +317,13 @@ def _report_subjects(reports: list[dict[str, Any]], run_id: str) -> list[dict[st
     return list(found.values())
 
 
-def _raised(store: Any, reports: list[dict[str, Any]], fp: str) -> list[dict[str, str]]:
+def _raised(
+    store: Any, reports: list[dict[str, Any]], fp: str, *, include_accepted: bool = False
+) -> list[dict[str, str]]:
     """Supported material findings in each role's tip report on subject *fp*, not accepted.
+
+    With *include_accepted*, a finding later accepted as a risk is kept: a closed round's
+    stall count is every supported finding, and a later acceptance must not lower it.
 
     A finding a later fresh report closes with ``fixed-by`` is still listed: the tier a
     subject earns must not change as the reports on that subject arrive.
@@ -343,7 +348,7 @@ def _raised(store: Any, reports: list[dict[str, Any]], fp: str) -> list[dict[str
             assessment = entry["assessment"]
             if assessment["assessment"] != "supported":
                 continue
-            if any(
+            if not include_accepted and any(
                 d["assessment_id"] == assessment["assessment_id"]
                 and d["disposition"] == "accept-risk"
                 and store.disposition_closes(d["disposition_id"], tip["subject"])
@@ -384,14 +389,14 @@ def _implemented_between(commits: list[Any], earlier: str, later: str | None) ->
     )
 
 
-def _rounds(
+def _round_subjects(
     store: Any,
     reports: list[dict[str, Any]],
     subjects: list[dict[str, str]],
     current: dict[str, str],
     commits: list[Any],
-) -> tuple[int, bool]:
-    """``(rounds among the reviewed subjects, whether the current subject is a round)``.
+) -> tuple[list[str], bool]:
+    """``(fingerprints of the reviewed subjects that are rounds, whether the current one is)``.
 
     A subject is a round when it is the unit's first, or the run's own implement step changed
     the product after a subject whose supported findings were not accepted. A selection alone
@@ -401,7 +406,7 @@ def _rounds(
     """
     reviewed = {s["fp"] for s in subjects}
     ordered = subjects if current["fp"] in reviewed else [*subjects, current]
-    count = 0
+    rounds: list[str] = []
     is_round = False
     previous: dict[str, str] | None = None
     for subject in ordered:
@@ -415,9 +420,77 @@ def _rounds(
         if subject["fp"] == current["fp"]:
             is_round = counts
         if counts and subject["fp"] in reviewed:
-            count += 1
+            rounds.append(subject["fp"])
         previous = subject
-    return count, is_round
+    return rounds, is_round
+
+
+def _rounds(
+    store: Any,
+    reports: list[dict[str, Any]],
+    subjects: list[dict[str, str]],
+    current: dict[str, str],
+    commits: list[Any],
+) -> tuple[int, bool]:
+    """``(rounds among the reviewed subjects, whether the current subject is a round)``."""
+    rounds, is_round = _round_subjects(store, reports, subjects, current, commits)
+    return len(rounds), is_round
+
+
+def stall_holds(counts: list[int]) -> bool:
+    """Whether a review has stalled, from its per-round supported-finding counts, oldest first.
+
+    Each of the three newest rounds has a count of at least 1 and the newest count is at
+    least the count of the round two before it. The same comparison the session route reads
+    from the verification ledger (`session-loop.md`).
+    """
+    if len(counts) < 3:
+        return False
+    first, _, last = counts[-3:]
+    return min(counts[-3:]) >= 1 and last >= first
+
+
+def stall_answer_positions(steps: list[str]) -> list[int]:
+    """The positions in *steps* (commit steps, oldest first) of each ``review-stall`` answer."""
+    prefix = "decision:decide:review-stall:"
+    return [i for i, step in enumerate(steps) if step.startswith(prefix)]
+
+
+def window_counts(rounds: list[tuple[int, int]], answers: list[int]) -> list[int]:
+    """The counts of the rounds that closed after the latest stall answer, oldest first.
+
+    *rounds* is ``(position of the round's last report commit, supported count)`` and
+    *answers* the positions of the ``review-stall`` answers. A ``review-cap`` answer is not
+    in *answers*, so it never narrows the window.
+    """
+    cutoff = max(answers, default=-1)
+    return [count for closed, count in rounds if closed > cutoff]
+
+
+def extensions_granted(answers: list[dict[str, Any]]) -> int:
+    """How many cap or stall answers granted one more round."""
+    return sum(1 for d in answers if d["decision"] == "extend-review")
+
+
+def _stalled(
+    store: Any, reports: list[dict[str, Any]], round_fps: list[str], commits: list[Any]
+) -> bool:
+    """Whether the rounds closed since the latest stall answer show the stall."""
+    if len(round_fps) < 3:
+        return False
+    steps = [c.step for c in commits]
+    closed: list[tuple[int, int]] = []
+    for fp in round_fps:
+        tag = f":{fp[-24:]}:"
+        positions = [
+            i for i, c in enumerate(commits)
+            if c.operation == "review" and c.step.startswith("review:") and tag in c.step
+        ]
+        if positions:
+            closed.append(
+                (positions[-1], len(_raised(store, reports, fp, include_accepted=True)))
+            )
+    return stall_holds(window_counts(closed, stall_answer_positions(steps)))
 
 
 def _unit_protection(
@@ -465,7 +538,7 @@ def review_flow(
     line = anchors[-1] if anchors else None
     result = result_lineage(ws, state)[1]
     changed = [c["path"] for c in changes]
-    tier_name, reason = _tiers.FULL, "no anchor facts"
+    tier_name, reason, code = _tiers.FULL, "no anchor facts", ""
     if unknown:
         reason = "protection is unknown for a selection that predates protected classes"
     elif line is not None and line["review_subject_fingerprint"] == fp:
@@ -511,7 +584,7 @@ def review_flow(
         found = _memoized(
             ws, key, lambda: _tiers.classify(ws.git, rules, facts, **inputs)
         )
-        tier_name, reason = found.name, found.reason
+        tier_name, reason, code = found.name, found.reason, found.code
         if base_why and tier_name == _tiers.FULL:
             reason = f"{reason} ({base_why})"
     if line is None and reason == "no anchor facts":
@@ -525,24 +598,27 @@ def review_flow(
         )
         if skipped:
             reason = f"no anchor facts: {skipped}"
-    correction = max((i for i, c in enumerate(state.commits)
-                      if c.operation == "correction"), default=-1)
-    anchor = next((i for i, c in enumerate(state.commits)
-                   if line is not None and c.sha == line["anchor_result"]), -1)
-    if correction > anchor:
-        tier_name, reason = _tiers.FULL, "an owner correction invalidated earlier review"
+    tier_name, reason, code = corrected_tier(
+        state.commits, line["anchor_result"] if line is not None else None,
+        (tier_name, reason, code),
+    )
     plain = [r for r in roles if r not in protected]
-    delta: dict[str, list[str]] = {}
     if tier_name == _tiers.WORDING_ONLY:
         asked: list[str] = []
     elif tier_name == _tiers.REBASE:
         asked = [r for r in plain if r == "adversarial-reviewer"]
-        delta = {r: [] for r in asked}
     elif tier_name == _tiers.MINOR_FIX:
         asked = [r for r in plain if any(f["role"] == r for f in raised)]
-        delta = {r: sorted(f["finding_id"] for f in raised if f["role"] == r) for r in asked}
     else:
         asked = list(plain)
+    delta, delta_bases = role_deltas(
+        tier_name,
+        code,
+        line["anchor_result"] if line is not None else "",
+        asked,
+        raised,
+        lambda r: reviewed_result(ws, state, r, result),
+    )
     digest = None
     if line is not None:
         body = _admission.canonical_line(line)
@@ -551,9 +627,10 @@ def review_flow(
             + rules["rules_version"].encode()
         ).hexdigest()
     current = {"fp": fp, "acceptance": subject["acceptance_fingerprint"]}
-    count, is_round = _rounds(store, reports, subjects, current, state.commits)
+    round_fps, is_round = _round_subjects(store, reports, subjects, current, state.commits)
+    count = len(round_fps)
     reported = fp in {s["fp"] for s in subjects}
-    extensions = sum(1 for d in answers if d["decision"] == "extend-review")
+    extensions = extensions_granted(answers)
     return {
         "tier": tier_name,
         "reason": reason,
@@ -564,6 +641,7 @@ def review_flow(
         "asked_roles": asked,
         "excused_roles": [] if tier_name == _tiers.FULL else [r for r in plain if r not in asked],
         "delta": delta,
+        "delta_bases": delta_bases,
         "delta_base": line["anchor_result"] if line is not None else None,
         "anchor_round": line["round"] if line is not None else None,
         "classifier_digest": digest,
@@ -572,7 +650,80 @@ def review_flow(
         "current_is_round": is_round,
         "round_cap": int(rules["code_review_round_cap"]) + extensions,
         "answered_caps": len(answers),
+        "stalled": _stalled(store, reports, round_fps, state.commits),
     }
+
+
+def corrected_tier(
+    commits: list[Any], anchor_result: str | None, tier: tuple[str, str, str]
+) -> tuple[str, str, str]:
+    """*tier* as ``(name, reason, code)``, or ``full`` with no failed-predicate code when an
+    owner correction follows the anchor.
+
+    Clearing the code is what stops a correction from leaving a per-role delta in place.
+    """
+    correction = max((i for i, c in enumerate(commits)
+                      if c.operation == "correction"), default=-1)
+    anchor = next((i for i, c in enumerate(commits)
+                   if anchor_result is not None and c.sha == anchor_result), -1)
+    if correction > anchor:
+        return _tiers.FULL, "an owner correction invalidated earlier review", ""
+    return tier
+
+
+REVIEWED_TRAILER = "Supervisor-Reviewed-Result"
+_COMMIT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def reviewed_result(ws: Any, state: Any, role: str, result: str) -> str | None:
+    """The result commit *role*'s latest admitted report reviewed, or ``None``.
+
+    The supervisor writes it as a trailer on the report's own ``review`` commit, read from
+    the result lineage before any commit of the admission moved it. A role with no report, a
+    report with no recorded result (an ``unable`` or ``indeterminate`` report records none),
+    a malformed record, a base equal to *result* (an empty range), or a result that does not
+    descend from it has no derivable base, so the role is asked for the whole change.
+    """
+    prefix = f"review:{role}:"
+    latest = next(
+        (
+            c
+            for c in reversed(state.commits)
+            if c.operation == "review" and c.step.startswith(prefix)
+        ),
+        None,
+    )
+    base = latest.trailers.get(REVIEWED_TRAILER) if latest is not None else None
+    if base is None or not _COMMIT_ID.fullmatch(base) or base == result:
+        return None
+    try:
+        return base if ws.git.is_ancestor(base, result) else None
+    except Exception:  # noqa: BLE001 - a Git doubt is the whole change, never a guessed base
+        return None
+
+
+def role_deltas(
+    tier: str,
+    code: str,
+    anchor_result: str,
+    asked: list[str],
+    raised: list[dict[str, Any]],
+    reviewed: Callable[[str], str | None],
+) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """``(finding ids, base)`` per asked role that takes a delta pass.
+
+    ``rebase`` keeps the anchor result and no finding ids. ``minor-fix``, and ``full`` when
+    the line ceiling or the anchor-path set alone failed, take each role's own reviewed
+    result. Every other tier and reason, and any role with no derivable base, asks for the
+    whole change.
+    """
+    if tier == _tiers.REBASE:
+        return {r: [] for r in asked}, dict.fromkeys(asked, anchor_result)
+    if tier != _tiers.MINOR_FIX and not (tier == _tiers.FULL and code in _tiers.DELTA_CODES):
+        return {}, {}
+    bases = {r: b for r in asked if (b := reviewed(r)) is not None}
+    ids = {r: sorted(f["finding_id"] for f in raised if f["role"] == r) for r in bases}
+    return ids, bases
 
 
 def open_finding_pairs(ws: Any, view: dict[str, Any]) -> list[dict[str, str]]:
@@ -802,8 +953,12 @@ def review_budget_action(view: dict[str, Any], *, retained_caps: bool = True) ->
     """Refuse dispatch against the cumulative budget supplied by the run store.
 
     The owning loop carries the pre-admission review identity into this view.
-    The tier's two-round counter stays separate: it counts an unprotected unit's
-    product repairs, whereas the budget counts every numbered findings record.
+    For every unit this refuses at the budget's phase limit (once three rounds
+    leave findings open) and its repairs limit; a one-round owner extension
+    lifts both. The retained caps apply here only when ``retained_caps`` is
+    true: the supervisor's dispatch callers pass false and leave them to
+    ``review-artifact.py record``. The supervisor's ``code_review_round_cap``
+    additionally bounds unprotected units.
     """
     if "review_budget" not in view:
         return None
@@ -811,19 +966,8 @@ def review_budget_action(view: dict[str, Any], *, retained_caps: bool = True) ->
     try:
         budget = copy.deepcopy(view["review_budget"])
         artifact.validate_review_budget(budget)
-        flow = view.get("flow")
-        unit = None
-        protected = False
-        if flow is not None:
-            unit = view["selection"]["key"]
-            budget["code_review_rounds"][unit] = max(
-                budget["code_review_rounds"].get(unit, 0), flow["round_count"],
-            )
-            protected = bool(flow["protection_unknown"] or flow["protected_classes"])
         refusal = artifact.review_budget_refusal(
-            budget, phase="implementation", unit=unit, protected=protected,
-            has_open_findings=bool(view["review"]["open_findings"]),
-            retained_caps=retained_caps,
+            budget, phase="implementation", retained_caps=retained_caps,
         )
     except artifact.ArtifactError as exc:
         return _loop.Action("refusal", refusal=Refusal(exc.code, "controller", exc.code))
@@ -892,6 +1036,11 @@ def readiness_action(ws: Any, state: Any) -> Any:
     if _carries_to_write(ws, state, view):
         # The supervisor writes the carries itself before it asks anyone for anything.
         return _loop.Action("review-carry")
+    due = [
+        d["role"]
+        for d in view["review"]["obligations"]
+        if d["decision"] == "mandatory-report-unsatisfied"
+    ]
     for decision in view["review"]["obligations"]:
         role = decision["role"]
         if decision["decision"] == "mandatory-report-unsatisfied":
@@ -901,33 +1050,25 @@ def readiness_action(ws: Any, state: Any) -> Any:
             if budget_action is not None:
                 capped = _cap_action(ws, state, view) if flow is not None else None
                 return capped if capped is not None else budget_action
-            sequence = 1 + sum(
-                1
-                for r in reports
-                if r["role"] == role and r["subject"]["review_subject_fingerprint"] == subject_fp
-            )
-            # A delta pass names the anchor result and the role's open findings; a protected
-            # role and every role under `full` is asked for the whole change.
-            delta: dict[str, Any] = {}
-            if role in flow["delta"] and role not in flow["protected_roles"]:
-                delta = {
-                    "delta_base": flow["delta_base"],
-                    "repair_finding_ids": flow["delta"][role],
-                }
+            if len(due) > 1:
+                # Roles due together on one subject are asked in one request, so one
+                # dispatch round answers them all.
+                return _loop.Action("request", _batch_request(ws, state, view, due, reports))
             return _loop.Action(
                 "request",
                 _loop.make_request(
                     ws,
                     state,
                     "review-role",
-                    f"review:{role}:{subject_fp[-24:]}:{sequence}",
+                    _review_step(reports, role, subject_fp),
                     role=role,
                     review_subject_fingerprint=subject_fp,
                     review_subject=review,
-                    **delta,
+                    **_delta(flow, role),
                 ),
             )
-        if decision["decision"] == "finding-assessment-required":
+        if decision["decision"] == "finding-assessment-required" and not due:
+            # Assessments follow recording: a role still owed a report is asked first.
             assessed = {
                 (a["report_id"], a["finding_id"])
                 for a in ws.open_evidence().get_semantic_records("finding-assessment.v1")
@@ -971,11 +1112,70 @@ def readiness_action(ws: Any, state: Any) -> Any:
     )
 
 
-def _cap_action(ws: Any, state: Any, view: dict[str, Any]) -> Any:
-    """The ``review-cap`` decision, or ``None`` when the cap does not apply or cannot be shown.
+def _review_step(reports: list[dict[str, Any]], role: str, subject_fp: str) -> str:
+    """The step a role's next report on the subject commits under: ``review:<role>:<fp24>:<n>``."""
+    sequence = 1 + sum(
+        1
+        for r in reports
+        if r["role"] == role and r["subject"]["review_subject_fingerprint"] == subject_fp
+    )
+    return f"review:{role}:{subject_fp[-24:]}:{sequence}"
 
-    It applies when the cumulative budget is exhausted, including protected units,
-    or an unprotected unit reaches its round cap with a supported finding open.
+
+def _delta(flow: dict[str, Any], role: str) -> dict[str, Any]:
+    """A delta pass names the role's base and open findings; a protected role and every
+    role without a derived base is asked for the whole change."""
+    if role in flow["delta_bases"] and role not in flow["protected_roles"]:
+        return {"delta_base": flow["delta_bases"][role], "repair_finding_ids": flow["delta"][role]}
+    return {}
+
+
+def batch_request_id(state: Any, subject_fp: str, roles: list[str]) -> str:
+    """``review-batch:<fp24>:<n>:<roles8>``.
+
+    *n* counts the ``review:`` commits already recorded on the subject, so a partial
+    admission or a later batch gets a new id; an unchanged state yields the same one.
+    """
+    tag = f":{subject_fp[-24:]}:"
+    recorded = sum(
+        1
+        for c in state.commits
+        if c.operation == "review" and c.step.startswith("review:") and tag in c.step
+    )
+    roles8 = hashlib.sha256("".join(sorted(roles)).encode()).hexdigest()[:8]
+    return f"review-batch:{subject_fp[-24:]}:{recorded}:{roles8}"
+
+
+def _batch_request(
+    ws: Any, state: Any, view: dict[str, Any], due: list[str], reports: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """One ``review-batch`` request naming each due role, in roster order."""
+    review = view["review_subject"]
+    subject_fp = review["review_subject_fingerprint"]
+    return _loop.make_request(
+        ws,
+        state,
+        "review-batch",
+        batch_request_id(state, subject_fp, due),
+        roles=[
+            {
+                "role": role,
+                "review_subject_fingerprint": subject_fp,
+                "review_subject": review,
+                **_delta(view["flow"], role),
+            }
+            for role in due
+        ],
+    )
+
+
+def _cap_action(ws: Any, state: Any, view: dict[str, Any]) -> Any:
+    """The ``review-stall`` or ``review-cap`` decision, or ``None`` when neither applies.
+
+    The stall is checked first, so a unit that would raise both opens the stall. It applies
+    on any unit once the rounds since its latest stall answer stall. The cap applies when
+    the cumulative budget is exhausted, including protected units, or an unprotected unit
+    reaches its round cap with a supported finding open.
     Findings show only as supervisor-derived references; when two share one,
     or one cannot be tied to its report, nothing is shown and the caller
     issues ``review-not-eligible`` with every finding left open.
@@ -987,7 +1187,8 @@ def _cap_action(ws: Any, state: Any, view: dict[str, Any]) -> Any:
         if budget_action.refusal.code != "review-budget-exhausted":
             return budget_action
         budget_limit = json.loads(budget_action.refusal.detail)["limit"]
-    if budget_limit is None:
+    stalled = bool(flow.get("stalled"))
+    if budget_limit is None and not stalled:
         if flow["protection_unknown"] or flow["protected_classes"]:
             return None
         if flow["round_count"] < flow["round_cap"]:
@@ -1008,10 +1209,18 @@ def _cap_action(ws: Any, state: Any, view: dict[str, Any]) -> Any:
         {"cap_ref": ref, "role": p["role"], "evidence_sequence": positions[p["report_id"]]}
         for ref, p in zip(refs, pairs, strict=True)
     ]
-    limit_description = (
-        f"The review budget reached its {budget_limit} limit, " if budget_limit is not None
-        else f"The review ran {flow['round_count']} rounds and the cap is {flow['round_cap']}, "
-    )
+    if budget_limit is not None:
+        limit_description = f"The review budget reached its {budget_limit} limit, "
+    elif stalled:
+        limit_description = (
+            f"The review has stalled after {flow['round_count']} rounds: the newest three "
+            "rounds each kept a supported finding and the newest did not fall below the one "
+            "before the last, "
+        )
+    else:
+        limit_description = (
+            f"The review ran {flow['round_count']} rounds and the cap is {flow['round_cap']}, "
+        )
     answers = (
         "Answer extend-review with an owner authority reference to allow one more round, "
         "or reselect-review with an owner authority reference and the selection key "
@@ -1038,6 +1247,7 @@ def _cap_action(ws: Any, state: Any, view: dict[str, Any]) -> Any:
             answered=flow["answered_caps"],
             open_findings=entries,
             budget_limit=budget_limit,
+            reason="review-stall" if stalled else "review-cap",
         ),
     )
 
@@ -1128,7 +1338,7 @@ def _current_report(
 
 
 def report_readiness(ws: Any, state: Any, request: dict[str, Any], result: dict[str, Any]) -> str:
-    """Admit a run-gates, review-role, or assess-finding result as one supervisor step."""
+    """Admit a run-gates, review-role, review-batch, or assess-finding result."""
     step = request["request_id"]
     view = readiness(ws, state)
     fingerprint = view["acceptance_fingerprint"]
@@ -1202,8 +1412,9 @@ def report_readiness(ws: Any, state: Any, request: dict[str, Any], result: dict[
         return "evidence"
     if request["kind"] == "review-role" and "candidates" in request:
         return _report_selection(ws, state, request, result, view)
-    persistence = sibling("_review_persistence.py")
     bridge = sibling("_review_bridge.py")
+    if request["kind"] == "review-batch":
+        return _report_batch(ws, state, request, result)
     if request["kind"] == "review-role":
         if "selection" in result:
             raise Refusal(
@@ -1214,79 +1425,166 @@ def report_readiness(ws: Any, state: Any, request: dict[str, Any], result: dict[
             raise Refusal(
                 "invalid-result", "controller", "the report is not for the requested role"
             )
-
-        def write_report(store: Any, issuer: Any, grant: Any, sink: Any) -> None:
-            persistence.append_current_review_report(
-                store,
-                report,
-                transaction_id=f"tx:{step}",
-                expected_subject=view["review_subject"],
-                issuer=issuer,
-                grant=grant,
-                audit_sink=sink,
-            )
-            _review.record_dispositions(
-                ws, state, store, issuer, sink, subject=view["review_subject"], step=step
-            )
-
-        writer = write_report
-    else:
-        assessment = result.get("assessment")
-        if (
-            not isinstance(assessment, dict)
-            or assessment.get("report_id") != request["report_id"]
-            or assessment.get("finding_id") != request["finding_id"]
-        ):
-            raise Refusal("invalid-result", "controller", "the assessment is not for the request")
-        denial = sibling("_review_assessment.py").check_proof_by_run(
-            assessment, result_lineage(ws, state)[1]
+        return _record_report(
+            ws, state, view, step, request["role"], report, result_lineage(ws, state)[1]
         )
-        if denial is not None:
-            raise Refusal("review-record-refused", "controller", denial)
-        reports = ws.open_evidence().get_semantic_records("review-report.v1")
-        source = next(r for r in reports if r["report_id"] == request["report_id"])
-        finding = next(f for f in source["findings"] if f["finding_id"] == request["finding_id"])
+    assessment = result.get("assessment")
+    if (
+        not isinstance(assessment, dict)
+        or assessment.get("report_id") != request["report_id"]
+        or assessment.get("finding_id") != request["finding_id"]
+    ):
+        raise Refusal("invalid-result", "controller", "the assessment is not for the request")
+    denial = sibling("_review_assessment.py").check_proof_by_run(
+        assessment, result_lineage(ws, state)[1]
+    )
+    if denial is not None:
+        raise Refusal("review-record-refused", "controller", denial)
+    reports = ws.open_evidence().get_semantic_records("review-report.v1")
+    source = next(r for r in reports if r["report_id"] == request["report_id"])
+    finding = next(f for f in source["findings"] if f["finding_id"] == request["finding_id"])
 
-        def write_assessment(store: Any, issuer: Any, grant: Any, sink: Any) -> None:
-            bridge.append_finding_assessment_bridge(
-                store,
-                assessment,
-                report_id=request["report_id"],
-                finding=finding,
-                affected_criteria=list(finding.get("affected_acceptance_criteria", [])),
-                transaction_id=f"tx:{step}",
-                acceptance_fingerprint=fingerprint,
-                issuer=issuer,
-                grant=grant,
-                audit_sink=sink,
-            )
-            _review.record_dispositions(
-                ws, state, store, issuer, sink, subject=view["review_subject"], step=step
-            )
+    def write_assessment(store: Any, issuer: Any, grant: Any, sink: Any) -> None:
+        bridge.append_finding_assessment_bridge(
+            store,
+            assessment,
+            report_id=request["report_id"],
+            finding=finding,
+            affected_criteria=list(finding.get("affected_acceptance_criteria", [])),
+            transaction_id=f"tx:{step}",
+            acceptance_fingerprint=fingerprint,
+            issuer=issuer,
+            grant=grant,
+            audit_sink=sink,
+        )
+        _review.record_dispositions(
+            ws, state, store, issuer, sink, subject=view["review_subject"], step=step
+        )
 
-        writer = write_assessment
+    evidence = _append_evidence(ws, write_assessment)
+    ws.git.build_commit(
+        run_id=state.run_id,
+        step=step,
+        operation="review",
+        appends={"evidence.jsonl": evidence},
+        summary=f"record {request['kind']}",
+        known_steps=state.steps,
+    )
+    return "review"
+
+
+def _report_writer(
+    ws: Any, state: Any, view: dict[str, Any], step: str, report: dict[str, Any]
+) -> Callable[[Any, Any, Any, Any], None]:
+    """The evidence writer for one role's report: the report, then the dispositions it owes."""
+    persistence = sibling("_review_persistence.py")
+
+    def write_report(store: Any, issuer: Any, grant: Any, sink: Any) -> None:
+        persistence.append_current_review_report(
+            store,
+            report,
+            transaction_id=f"tx:{step}",
+            expected_subject=view["review_subject"],
+            issuer=issuer,
+            grant=grant,
+            audit_sink=sink,
+        )
+        _review.record_dispositions(
+            ws, state, store, issuer, sink, subject=view["review_subject"], step=step
+        )
+
+    return write_report
+
+
+def _append_evidence(
+    ws: Any, writer: Callable[[Any, Any, Any, Any], None]
+) -> bytes:
+    """The frames *writer* appends, with every review-record refusal named by its own code."""
     try:
-        evidence = ws.evidence_append(writer=writer)
+        return ws.evidence_append(writer=writer)
     except Exception as exc:  # noqa: BLE001 - every review-record refusal names its own code
         code = getattr(exc, "denial_code", None) or type(exc).__name__
         raise Refusal("review-record-refused", "controller", str(code)) from exc
+
+
+def _record_report(
+    ws: Any,
+    state: Any,
+    view: dict[str, Any],
+    step: str,
+    role: str,
+    report: dict[str, Any],
+    reviewed: str,
+) -> str:
+    """Commit one role's report as one ``review`` step, with the anchor line it completes.
+
+    *reviewed* is the result commit the request was issued against, read before any commit
+    of this admission moved the result; the commit records it as a trailer.
+    """
+    evidence = _append_evidence(ws, _report_writer(ws, state, view, step, report))
     appends = {"evidence.jsonl": evidence}
-    trailers: dict[str, str] = {}
-    if request["kind"] == "review-role":
-        line, skipped = _anchor_line(ws, state, view, request["role"], report)
-        if line is not None:
-            appends[_review.ANCHORS_FILE] = _admission.canonical_line(line)
-        elif skipped:
-            trailers["Supervisor-Anchor-Skipped"] = skipped
+    # A report that reviewed nothing records no reviewed result, so a re-ask is a whole change.
+    reviewed_nothing = report.get("terminal_status") in {"unable", "indeterminate"}
+    trailers: dict[str, str] = {} if reviewed_nothing else {REVIEWED_TRAILER: reviewed}
+    line, skipped = _anchor_line(ws, state, view, role, report)
+    if line is not None:
+        appends[_review.ANCHORS_FILE] = _admission.canonical_line(line)
+    elif skipped:
+        trailers["Supervisor-Anchor-Skipped"] = skipped
     ws.git.build_commit(
         run_id=state.run_id,
         step=step,
         operation="review",
         trailers=trailers or None,
         appends=appends,
-        summary=f"record {request['kind']}",
+        summary="record review-role",
         known_steps=state.steps,
     )
+    return "review"
+
+
+def _report_batch(ws: Any, state: Any, request: dict[str, Any], result: dict[str, Any]) -> str:
+    """Admit a ``review-batch`` result: every role checked, then one ``review`` commit per role.
+
+    Nothing is written until every role's report has passed the checks the writer makes
+    (envelope, subject, policy, evidence-store authority, content safety, transaction reuse),
+    so a refusal leaves no evidence line and no commit. The roles then commit in roster
+    order, each under the step and transaction its standalone report would use.
+    """
+    roles = [entry["role"] for entry in request["roles"]]
+    entries = result.get("reports")
+    given = (
+        {e["role"]: e.get("report") for e in entries
+         if isinstance(e, dict) and isinstance(e.get("role"), str)}
+        if isinstance(entries, list) else {}
+    )
+    if (
+        not isinstance(entries, list)
+        or len(entries) != len(given)
+        or sorted(given) != sorted(roles)
+        or any(not isinstance(r, dict) or r.get("role") != role for role, r in given.items())
+    ):
+        raise Refusal(
+            "invalid-result", "controller", "a review-batch result needs one report per role"
+        )
+    fingerprint = request["roles"][0]["review_subject_fingerprint"]
+    view = readiness(ws, state)
+    if view["review_subject"]["review_subject_fingerprint"] != fingerprint:
+        raise Refusal("not-current-attempt", "controller", "the review subject changed")
+    prior = ws.open_evidence().get_semantic_records("review-report.v1")
+    steps = {role: _review_step(prior, role, fingerprint) for role in roles}
+
+    def check_all(store: Any, issuer: Any, grant: Any, sink: Any) -> None:
+        for role in roles:
+            _report_writer(ws, state, view, steps[role], given[role])(store, issuer, grant, sink)
+
+    _append_evidence(ws, check_all)  # a dry run on a private copy: the bytes are dropped
+    reviewed = result_lineage(ws, state)[1]  # one issue-time result for every role in the batch
+    for number, role in enumerate(roles):
+        if number:
+            state = _loop.derive(ws)
+            view = readiness(ws, state)
+        _record_report(ws, state, view, steps[role], role, given[role], reviewed)
     return "review"
 
 

@@ -25,6 +25,11 @@ PACK_ROOT = Path(__file__).resolve().parents[2]
 
 # Literal paths within the pack — satisfies lint-pack-test-boundary.py.
 _WORK_LOOP_SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# The work-loop procedure, DECIDE, and finish checklist moved out of SKILL.md;
+# they are part of the consuming procedure and carry the same ban.
+_WORK_LOOP_PROCEDURE = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
+_WORK_LOOP_DECIDE = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "decide.md"
+_WORK_LOOP_FINISH = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "finish-checklist.md"
 _NEW_SPEC_SKILL = PACK_ROOT / ".apm" / "skills" / "new-spec" / "SKILL.md"
 _BUG_FIX_SKILL = PACK_ROOT / ".apm" / "skills" / "bug-fix" / "SKILL.md"
 _EXPLAIN_DIFF_SKILL = PACK_ROOT / ".apm" / "skills" / "explain-diff" / "SKILL.md"
@@ -37,6 +42,9 @@ _FINDING_ADJUDICATOR = PACK_ROOT / ".apm" / "agents" / "finding-adjudicator.md"
 # All files subject to the absence check.
 _SUBJECT_FILES = (
     _WORK_LOOP_SKILL,
+    _WORK_LOOP_PROCEDURE,
+    _WORK_LOOP_DECIDE,
+    _WORK_LOOP_FINISH,
     _NEW_SPEC_SKILL,
     _BUG_FIX_SKILL,
     _EXPLAIN_DIFF_SKILL,
@@ -63,7 +71,8 @@ _AC3_SENTENCE = (
     "settle, you may ask `repository-exploration` for them with attribution."
 )
 _ROUTE_SENTENCES: dict[Path, tuple[str, ...]] = {
-    _WORK_LOOP_SKILL: (_AC1_FRAGMENT, _AC2_SENTENCE),
+    _WORK_LOOP_DECIDE: (_AC1_FRAGMENT,),
+    _WORK_LOOP_PROCEDURE: (_AC2_SENTENCE,),
     _BUG_FIX_SKILL: (_AC3_SENTENCE,),
 }
 
@@ -123,8 +132,9 @@ def test_subject_files_do_not_name_repository_exploration() -> None:
 
 def test_unquoted_mention_in_work_loop_is_still_caught() -> None:
     """Mutation: an extra, unquoted mention survives the strip and is reported."""
-    text = _flat(_WORK_LOOP_SKILL) + " Also see `repository-exploration`."
-    assert "repository-exploration" in _strip_route_sentences(_WORK_LOOP_SKILL, text)
+    # DECIDE carries an allowlisted sentence, so the strip has something to remove.
+    text = _flat(_WORK_LOOP_DECIDE) + " Also see `repository-exploration`."
+    assert "repository-exploration" in _strip_route_sentences(_WORK_LOOP_DECIDE, text)
 
 
 def test_subject_files_carry_no_provider_setup_phrases() -> None:

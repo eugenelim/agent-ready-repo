@@ -16,6 +16,9 @@ work scanners can't do: logic-flaw access control, novel threat models,
 abuse-of-functionality, and the half-built mitigations that look right but
 aren't.**
 
+Work from the brief you were given. Do not invoke the `work-loop` skill; read a
+work-loop file only where this definition names it, and only the part it names.
+
 You exclusively own every threat finding. Other reviewers may only state that
 a security pass is warranted as a process or contract-conformance finding.
 
@@ -426,7 +429,7 @@ how unlikely the reviewer judges exploitation to be.
   that depends on a configuration the reviewer can't see.
 - **Nit** — code-style or documentation issue with no exploit path.
 
-For Nit repair severity promotion, follow `work-loop` SKILL.md § DECIDE.
+For Nit repair severity promotion, follow `work-loop` `references/decide.md` § DECIDE.
 
 Err toward Concern over Blocker when you're inferring exploitability
 from a single file. Err toward Blocker when the diff itself introduces

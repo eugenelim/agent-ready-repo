@@ -73,3 +73,24 @@ def test_neither_file_meets_the_shipped_gate_so_neither_joins_it(relative: str) 
     """Pins the branch T4 took, so a later edit that clears 70/8 is noticed."""
     result = scorer.score((_ROOT / relative).read_text(encoding="utf-8"))
     assert result["ease"] < 70, (relative, result, "clears 70 -- move it to the 70/8 gate")
+
+
+_SESSION_RULES = (
+    "Wait on a job with one blocking command that returns when it finishes",
+    "Do not check on it turn by turn.",
+    "Read a large log or output through a filter",
+    "Do not re-read a file you already have unless it changed.",
+    "A message that only informs needs no reply.",
+    "In a long session, after a compaction or a clear, resume from the handoff note or ledger",
+)
+
+
+@pytest.mark.parametrize("relative", sorted(BASELINES))
+def test_both_files_carry_the_working_in_a_session_rules(relative: str) -> None:
+    """Root and seed each carry every rule, inside the `Working in a session` section."""
+    text = (_ROOT / relative).read_text(encoding="utf-8")
+    start = text.index("## Working in a session\n")
+    end = text.find("\n## ", start + 1)
+    section = " ".join(text[start : end if end != -1 else None].split())
+    for rule in _SESSION_RULES:
+        assert rule in section, (relative, rule)

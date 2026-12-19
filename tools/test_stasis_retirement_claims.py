@@ -216,7 +216,6 @@ SWEEP_CORPUS = (
 # Statements the change preserves. A retired phrase matching any of these would
 # red on the compliant tree, which is the "too tight and too loose" failure.
 _REFS = "packs/core/.apm/skills/work-loop/references/"
-_SKILL = "packs/core/.apm/skills/work-loop/SKILL.md"
 
 PRESERVED_TEXT = (
     (_REFS + "delivery-contract-lifecycle.md",
@@ -225,9 +224,9 @@ PRESERVED_TEXT = (
     (_REFS + "delivery-contract-lifecycle.md",
      "Retry caps, review stasis, and a clean intermediate unit never complete "
      "intent or create follow-ons"),
-    (_SKILL,
+    (_REFS + "loop-procedure.md",
      "an intermediate clean unit, retry cap, or stasis never completes accepted intent"),
-    (_SKILL,
+    (_REFS + "finish-checklist.md",
      "A merged PR, retry cap, or review stasis alone is not completion"),
     (_REFS + "finding-adjudication.md",
      "Surface it, and continue the round sequence"),

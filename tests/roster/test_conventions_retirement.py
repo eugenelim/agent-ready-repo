@@ -1078,7 +1078,8 @@ RELOCATED_OWNERS = {
         ("tutorial", "how-to", "reference", "explanation"),
     "packs/core/.apm/skills/work-loop/references/knowledge-base.md":
         ("pattern", "gotcha", "antipattern", "show-knowledge"),
-    "packs/core/.apm/skills/work-loop/SKILL.md":
+    # The finish checklist moved out of work-loop's SKILL.md into this reference.
+    "packs/core/.apm/skills/work-loop/references/finish-checklist.md":
         ("not done until those are updated",),
     "CONTRIBUTING.md": ("Profile A", "Profile B", "Profile C"),
     "guides/_shared/how-to/author-a-skill.md": ("three times", "speculatively"),

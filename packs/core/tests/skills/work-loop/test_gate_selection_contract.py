@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 
 _SKILL_DIR = Path(__file__).resolve().parents[3] / ".apm" / "skills" / "work-loop"
-_SKILL = _SKILL_DIR / "SKILL.md"
+# PLAN, which carries the gate-selection rule, moved out of SKILL.md; its links
+# are relative to `references/`.
+_SKILL = _SKILL_DIR / "references" / "loop-procedure.md"
 _MODES = _SKILL_DIR / "references" / "verification-modes.md"
 _EVALS = _SKILL_DIR / "evals" / "evals.json"
 _HEADING = "## Gate selection for a repository change"
-_LINK = "references/verification-modes.md#gate-selection-for-a-repository-change"
+_LINK = "](verification-modes.md#gate-selection-for-a-repository-change)"
 _FORBIDDEN = ("packs/", ".apm", "make precheck", "self-host")
 _EVAL_ID = "plan-task-omits-declared-precheck"
 
@@ -18,9 +20,9 @@ def _flat(text: str) -> str:
 
 
 def _rule_paragraph() -> str:
-    """Return the SKILL.md lines that carry the gate-selection rule."""
+    """Return the loop-procedure lines that carry the gate-selection rule."""
     lines = [ln for ln in _SKILL.read_text(encoding="utf-8").splitlines() if _LINK in ln]
-    assert lines, "SKILL.md does not link the gate-selection section"
+    assert lines, "loop-procedure.md does not link the gate-selection section"
     return _flat(" ".join(lines))
 
 

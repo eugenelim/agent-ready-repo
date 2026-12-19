@@ -36,7 +36,9 @@ WORK_LOOP_REFS = APM_ROOT / "skills" / "work-loop" / "references"
 # Named per file rather than joined from a variable at call time: the
 # pack-test-boundary lint reads path construction statically and cannot tell
 # that a runtime join stays inside the pack.
-SKILL = APM_ROOT / "skills" / "work-loop" / "SKILL.md"
+# The procedure and finish checklist moved out of SKILL.md into these references.
+LOOP_PROCEDURE = WORK_LOOP_REFS / "loop-procedure.md"
+FINISH_CHECKLIST = WORK_LOOP_REFS / "finish-checklist.md"
 EVALS = APM_ROOT / "skills" / "work-loop" / "evals" / "evals.json"
 LIFECYCLE = WORK_LOOP_REFS / "delivery-contract-lifecycle.md"
 ADJUDICATION = WORK_LOOP_REFS / "finding-adjudication.md"
@@ -79,12 +81,12 @@ AUTHORITY_STATEMENTS = (
         "intent or create follow-ons",
     ),
     (
-        SKILL,
+        LOOP_PROCEDURE,
         "an intermediate clean unit, retry cap, or stasis never completes "
         "accepted intent",
     ),
     (
-        SKILL,
+        FINISH_CHECKLIST,
         "A merged PR, retry cap, or review stasis alone is not completion",
     ),
     (

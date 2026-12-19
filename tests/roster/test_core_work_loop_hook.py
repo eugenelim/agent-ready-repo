@@ -1,9 +1,9 @@
 """Gate for the core pack's work-loop activation hook (matched pair).
 
-The `core` pack ships a per-prompt "use the work-loop skill" nudge as two
-artifacts: a `hook-wiring` (`UserPromptSubmit`) + hook body for the
+The `core` pack ships a "use the work-loop skill" nudge as two artifacts: a
+once-per-session `hook-wiring` (`SessionStart`) + hook body for the
 hook-wiring-consuming adapters, and a standalone `kiro-ide-hook`
-(`promptSubmit` + `askAgent`) for Kiro IDE.
+(`promptSubmit` + `askAgent`) for Kiro IDE, which has no session-start event.
 
 This module is the *only* thing that gates the kiro-ide-hook rail and the
 real-pack projection in CI: `make build-check` / `lint-packs` / the `make
@@ -28,6 +28,7 @@ CORE_PACK = REPO_ROOT / "packs" / "core"
 CONTRACT = REPO_ROOT / "contracts" / "adapter.toml"
 KIRO_HOOK = CORE_PACK / ".apm" / "kiro-ide-hooks" / "work-loop-check.kiro.hook"
 HOOK_BODY = CORE_PACK / ".apm" / "hooks" / "work-loop-check.py"
+WIRING = CORE_PACK / ".apm" / "hook-wiring" / "work-loop-check.toml"
 
 
 def _kiro_ide_hook_contract() -> dict:
@@ -38,6 +39,12 @@ def _kiro_ide_hook_contract() -> dict:
 
 
 class TestCoreWorkLoopHook(unittest.TestCase):
+    def test_wiring_fires_once_per_session(self) -> None:
+        """The reminder fires at session start, not on every prompt: a
+        per-prompt reminder is re-sent on every message between agents."""
+        hooks = tomllib.loads(WIRING.read_text(encoding="utf-8"))["hooks"]
+        self.assertEqual(list(hooks), ["SessionStart"])
+
     def test_kiro_ide_hook_passes_validate_rail(self) -> None:
         """check_kiro_ide_hook returns None for core against the real vocab."""
         from agentbundle.build.scope_rails import check_kiro_ide_hook

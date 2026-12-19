@@ -259,6 +259,49 @@ def test_a_review_cap_request_holds_closed_open_finding_entries() -> None:
     assert _errors(schema, _review_cap_request(round_count=0)) != []
 
 
+def test_a_review_stall_request_needs_the_same_fields_as_a_review_cap() -> None:
+    schema = "execution-request.v1.schema.json"
+    stall = _review_cap_request(request_id="decide:review-stall:0", reason="review-stall")
+    assert _errors(schema, stall) == []
+    for field in ("round_count", "selection_key", "open_findings"):
+        assert _errors(schema, {k: v for k, v in stall.items() if k != field}) != []
+
+
+def _batch_request(**extra: Any) -> dict[str, Any]:
+    roles = [{"role": r, "review_subject_fingerprint": "fp", "review_subject": {}}
+             for r in ("adversarial-reviewer", "quality-engineer")]
+    return {
+        "schema_version": 1, "request_id": "review-batch:fp:0:0123abcd", "run_id": "run-0",
+        "spec": "docs/specs/x", "kind": "review-batch", "stage": "reviewing",
+        "roles": roles, **extra,
+    }
+
+
+def _batch_result(**extra: Any) -> dict[str, Any]:
+    return {
+        "schema_version": 1, "request_id": "review-batch:fp:0:0123abcd", "run_id": "run-0",
+        "kind": "review-batch",
+        "reports": [{"role": "adversarial-reviewer", "report": {"report_id": "a"}},
+                    {"role": "quality-engineer", "report": {"report_id": "b"}}],
+        **extra,
+    }
+
+
+def test_a_review_batch_request_and_result_validate() -> None:
+    request, result = "execution-request.v1.schema.json", "execution-result.v1.schema.json"
+    assert _errors(request, _batch_request()) == []
+    delta = _batch_request()
+    delta["roles"][0].update(delta_base="c" * 40, repair_finding_ids=["finding-1"])
+    assert _errors(request, delta) == []
+    assert _errors(request, {k: v for k, v in _batch_request().items() if k != "roles"}) != []
+    bare = _batch_request()
+    del bare["roles"][0]["review_subject"]
+    assert _errors(request, bare) != []
+    assert _errors(result, _batch_result()) == []
+    assert _errors(result, {k: v for k, v in _batch_result().items() if k != "reports"}) != []
+    assert _errors(result, _batch_result(reports=[{"report": {}}])) != []
+
+
 def _selection_result(**selection: Any) -> dict[str, Any]:
     return {
         "schema_version": 1, "request_id": "select:x:1", "run_id": "run-0",

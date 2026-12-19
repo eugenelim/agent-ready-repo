@@ -1,7 +1,7 @@
 # Delivery-contract lifecycle
 
 This reference owns the work-loop details for controlled contract amendments and
-the bounded evidence handoff to `close-work`. The main skill owns when these gates
+the bounded evidence handoff to `close-work`. The [loop procedure](loop-procedure.md) owns when these gates
 fire; this page owns their complete payload and recovery rules.
 
 ## What a delivery contract binds, and for how long
@@ -223,7 +223,7 @@ Stop the current iteration when any of these is true:
 
 1. What the accepted intent requires is done, verification passes, no
    unresolved Blocker or Concern remains, the diff is coherent, and review is
-   clean. Proceed to the finish checklist. **Do not continue searching for
+   clean. Proceed to the [finish checklist](finish-checklist.md). **Do not continue searching for
    additional improvements.** A clean or merged unit does not complete the
    accepted intent while work that intent requires remains.
 2. `work-supervisor.py status --check` exits non-zero: 3 names the

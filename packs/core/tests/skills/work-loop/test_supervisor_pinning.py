@@ -241,6 +241,10 @@ _VERBS = {
     "start": _start_args(),
     "next": ["next", SPEC],
     "report": ["report", SPEC, "RESULT"],
+    "report --next": ["report", SPEC, "RESULT", "--next"],
+    "execute-gates --report": [
+        "execute-gates", SPEC, "--request", "req-0123456789abcdef", "--report", "RESULT",
+    ],
     "status": ["status", SPEC],
     "resolve-effect": [
         "resolve-effect",

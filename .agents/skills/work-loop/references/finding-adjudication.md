@@ -309,5 +309,6 @@ recording forms do not.
 Keep each raw/adjudication pair until handoff but never commit it or store its
 paths in a record. After recording, evict both bodies from controller
 context. Re-read only the adjudication artifact when FIX needs a sustained
-finding's detail, or when light mode's divergence checkpoint reads the trend
-across rounds from those adjudication artifacts; DECIDE determines which sustained findings remain open.
+finding's detail; DECIDE determines which sustained findings remain open.
+Light mode reads its divergence signal from the per-round counts in the
+verification ledger, by the [review stall rule](session-loop.md#review-stall).

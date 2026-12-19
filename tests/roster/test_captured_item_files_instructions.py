@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instruction roster for the captured-item-files feature (AC-0038 to AC-0040, AC-0044).
 
-AC-0040: in ``work-loop``'s SKILL.md, the paragraph beginning ``Then apply the
+AC-0040: in ``work-loop``'s Step 0 (``references/loop-procedure.md``), the paragraph beginning ``Then apply the
 **Shaping-item guard**`` names ``captured.items``, ``routes_to``, ``invalid``,
 and ``unreadable``, and names neither ``[shaping_queue]`` nor ``[backlog].open``.
 AC-0038: each file in the closed list names ``docs/product/captured/``, and no
@@ -20,7 +20,8 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[2]
-_WORK_LOOP = _REPO / "packs/core/.apm/skills/work-loop/SKILL.md"
+# Step 0, with the Shaping-item guard, moved out of SKILL.md into this reference.
+_WORK_LOOP = _REPO / "packs/core/.apm/skills/work-loop/references/loop-procedure.md"
 _OPENING = "Then apply the **Shaping-item guard**"
 
 _REQUIRED = ("captured.items", "routes_to", "invalid", "unreadable")
@@ -49,7 +50,8 @@ _CAPTURED_DIR = "docs/product/captured/"
 _OKR_SKILL = "packs/product-strategy/.apm/skills/run-okr-cascade/SKILL.md"
 _CLOSED_LIST = (
     "packs/core/.apm/skills/work-intake/SKILL.md",
-    "packs/core/.apm/skills/work-loop/SKILL.md",
+    # Step 0, which names the captured-item directory, moved out of SKILL.md.
+    "packs/core/.apm/skills/work-loop/references/loop-procedure.md",
     "packs/core/.apm/skills/work-loop/references/pre-flight-failures.md",
     _OKR_SKILL,
     "packs/product-strategy/.apm/skills/run-okr-cascade/references/cross-pack-routing.md",
@@ -58,6 +60,14 @@ _CLOSED_LIST = (
     "packs/product-engineering/.apm/skills/diverge-solutions/SKILL.md",
     "packs/product-engineering/.apm/skills/diverge-solutions/examples/opportunity-to-options.md",
     "guides/architect/how-to/establish-reference-architecture.md",
+)
+# The no-stray-path and no-slug-only checks still cover the rest of the work-loop
+# skill body, which no longer needs to name the directory itself.
+_TOML_CHECKED = (
+    *_CLOSED_LIST,
+    "packs/core/.apm/skills/work-loop/SKILL.md",
+    "packs/core/.apm/skills/work-loop/references/decide.md",
+    "packs/core/.apm/skills/work-loop/references/finish-checklist.md",
 )
 _ALLOWED_PATH = re.compile(
     r"docs/product/captured/[^/]+|docs/specs/[^/]+/spec\.md"
@@ -99,14 +109,14 @@ def test_file_names_the_captured_item_directory(rel: str) -> None:
     assert _CAPTURED_DIR in _text(rel)
 
 
-@pytest.mark.parametrize("rel", _CLOSED_LIST)
+@pytest.mark.parametrize("rel", _TOML_CHECKED)
 def test_toml_paths_are_captured_spec_brief_or_intent_paths(rel: str) -> None:
     for block in _toml_blocks(_text(rel)):
         for value in _PATH_KEY.findall(block):
             assert _ALLOWED_PATH.fullmatch(value), f"{rel}: path {value!r}"
 
 
-@pytest.mark.parametrize("rel", _CLOSED_LIST)
+@pytest.mark.parametrize("rel", _TOML_CHECKED)
 def test_no_slug_only_table_remains(rel: str) -> None:
     text = _text(rel)
     prose = _FENCE.sub("", text)

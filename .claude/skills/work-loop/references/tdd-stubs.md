@@ -2,7 +2,7 @@
 
 Loaded on demand from `work-loop` PLAN's *Design tests up front* step and from
 EXECUTE's TDD line, in **full mode** only, for **TDD-mode tasks** only. Every
-mode in `work-loop` PLAN step 7 other than TDD (goal-based, visual / manual QA,
+mode in `work-loop` `references/loop-procedure.md` PLAN step 7 other than TDD (goal-based, visual / manual QA,
 behavior pin, measurement, infra/deploy) writes no red test here. Light mode's
 lean path runs none of this.
 
@@ -199,5 +199,5 @@ when they conflict or are absent:
   implementation, from code + spec. Both can coexist on one spec.
 - **No new artifact, no new gate.** The red test lives in the repository test
   tree; the coverage signal is the set of `Tests:` subsections.
-- **Full-mode, TDD-tasks-only.** Every mode in `work-loop` PLAN step 7 other
+- **Full-mode, TDD-tasks-only.** Every mode in `work-loop` `references/loop-procedure.md` PLAN step 7 other
   than TDD, and all of light mode, writes nothing here.

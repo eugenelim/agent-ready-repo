@@ -378,7 +378,7 @@ grade a finding: every finding this skill's shaping review sustains blocks
 `Ready` exactly as it did.
 
 The answers available to a sustained finding are stated once, in the `work-loop`
-skill's DECIDE step. They are not restated here. `demote-the-claim` lands
+skill's DECIDE step (`references/decide.md`). They are not restated here. `demote-the-claim` lands
 differently on a brief, because a brief's contract is a named field set rather
 than a criterion set: it moves an assertion out of a Ready-gate field and into a
 section the gate does not read. A design trap worth remembering goes to `Rabbit

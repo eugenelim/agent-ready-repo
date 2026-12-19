@@ -1,7 +1,7 @@
 # Pre-existing failure capture
 
 > **Loaded when:** a gate fails on a file not in the diff — the "Pre-existing
-> failure triage" paragraph in `work-loop` SKILL.md step 3 (GATES) tells you to
+> failure triage" paragraph in `work-loop` `references/loop-procedure.md` step 3 (GATES) tells you to
 > load this reference for the full schema and heuristics.
 > **What this is:** the complete doctrine behind that paragraph — file schema,
 > detection methods, known-skip heuristic, "made it worse" test, deduplication,

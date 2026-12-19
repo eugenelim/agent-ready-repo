@@ -58,10 +58,19 @@ def test_source_inventory_finds_no_capture_gate_mention() -> None:
 
 def test_the_work_loop_hands_the_producer_no_capture_gate() -> None:
     """The skill names no capture gate and passes no `--semantic-gate` capture argument."""
-    text = (_SKILLS / "work-loop" / "SKILL.md").read_text(encoding="utf-8")
-    section = text.split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
+    # PLAN, with its Project-knowledge integration block, moved out of SKILL.md.
+    work_loop = _SKILLS / "work-loop"
+    procedure = (work_loop / "references" / "loop-procedure.md").read_text(encoding="utf-8")
+    section = procedure.split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
     assert "spec-approved" not in section and "plan-locked" not in section
-    assert not set(re.findall(r"--semantic-gate[ =]([\w-]+)", text))
+    for path in (
+        work_loop / "SKILL.md",
+        work_loop / "references" / "loop-procedure.md",
+        work_loop / "references" / "decide.md",
+        work_loop / "references" / "finish-checklist.md",
+    ):
+        text = path.read_text(encoding="utf-8")
+        assert not set(re.findall(r"--semantic-gate[ =]([\w-]+)", text)), path.name
 
 
 def test_no_delivery_runtime_script_references_knowledge_tooling() -> None:

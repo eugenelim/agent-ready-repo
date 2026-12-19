@@ -93,6 +93,8 @@ __all__ = [
     "admit_decision",
     "admit_selection",
     "CAP_REASON",
+    "CAP_REASONS",
+    "STALL_REASON",
     "cap_answers",
     "cap_ref",
     "Protection",
@@ -122,12 +124,17 @@ MODES = ("light", "full")
 ROLE_KINDS = ("always", "conditional")
 MANDATORY_WHEN = ("always", "selected", "never")
 DECISIONS = ("reselect-review", "accept-risk", "extend-review")
-# The decisions each human-decision reason takes; extend-review belongs to review-cap alone.
+# The decisions each human-decision reason takes; extend-review belongs to review-cap and
+# review-stall, which share one answer set.
 _REASON_DECISIONS = {
     "review-not-eligible": ("reselect-review", "accept-risk"),
     "review-cap": ("reselect-review", "accept-risk", "extend-review"),
+    "review-stall": ("reselect-review", "accept-risk", "extend-review"),
 }
 CAP_REASON = "review-cap"
+STALL_REASON = "review-stall"
+# The reasons whose request lists ``cap_ref`` finding references and counts as a cap answer.
+CAP_REASONS = (CAP_REASON, STALL_REASON)
 # The protected risk classes a selection may declare; each maps to one reviewer.
 PROTECTED_CLASSES = (
     "security-boundary",
@@ -775,10 +782,10 @@ def cap_ref(report_id: str, finding_id: str) -> str:
 
 
 def cap_answers(ws: Any) -> list[dict[str, Any]]:
-    """The admitted decisions that answered a ``review-cap`` request, oldest first."""
-    prefix = f"decide:{CAP_REASON}:"
+    """The admitted decisions that answered a ``review-cap`` or ``review-stall`` request."""
+    prefixes = tuple(f"decide:{reason}:" for reason in CAP_REASONS)
     records = parse_decisions(_delivery_bytes(ws, DECISIONS_FILE))
-    return [d for d in records if str(d["request_id"]).startswith(prefix)]
+    return [d for d in records if str(d["request_id"]).startswith(prefixes)]
 
 
 def admit_decision(
@@ -786,21 +793,21 @@ def admit_decision(
 ) -> dict[str, Any]:
     """The ``review-decisions.jsonl`` record for a ``human-decision`` result, or a refusal.
 
-    The ``review-not-eligible`` and ``review-cap`` requests take a decision.
+    The ``review-not-eligible``, ``review-cap`` and ``review-stall`` requests take one.
     ``reselect-review`` needs an owner authority reference naming the request's
     selection key; ``accept-risk`` needs a ``risk-owner`` reference and the finding
-    ids it accepts (the cap finding references, for ``review-cap``, every one of which
-    must name a finding the request lists), and ``accept_risk_evidence`` then checks
-    those findings against the evidence log before anything commits. ``extend-review``
-    needs an owner reference and takes ``review-cap`` alone. Every other decision, role,
-    or reason refuses ``authority-refused``.
+    ids it accepts (the cap finding references, for ``review-cap`` and ``review-stall``,
+    every one of which must name a finding the request lists), and ``accept_risk_evidence``
+    then checks those findings against the evidence log before anything commits.
+    ``extend-review`` needs an owner reference and takes ``review-cap`` and
+    ``review-stall``. Every other decision, role, or reason refuses ``authority-refused``.
     """
     reason = request.get("reason")
     if reason not in _REASON_DECISIONS:
         raise Refusal(
             "authority-refused",
             "controller",
-            "only a review-not-eligible or review-cap request takes one",
+            "only a review-not-eligible, review-cap or review-stall request takes one",
         )
     decision = result.get("decision")
     if not isinstance(decision, dict):
@@ -831,7 +838,7 @@ def admit_decision(
             raise Refusal(
                 "invalid-result", "controller", "accept-risk names its finding_ids and no key"
             )
-        if reason == CAP_REASON:
+        if reason in CAP_REASONS:
             listed = {f["cap_ref"] for f in request.get("open_findings", [])}
             if not set(ids) <= listed:
                 raise Refusal(
@@ -1168,7 +1175,7 @@ def accept_risk_evidence(ws: Any, state: Any, record: dict[str, Any]) -> bytes:
     if subject is None:
         raise Refusal("invalid-result", "controller", "no current review subject exists")
     pairs: dict[str, tuple[str, str]] | None = None
-    if str(record["request_id"]).startswith(f"decide:{CAP_REASON}:"):
+    if str(record["request_id"]).startswith(tuple(f"decide:{r}:" for r in CAP_REASONS)):
         pairs = {
             cap_ref(f["report_id"], f["finding_id"]): (f["report_id"], f["finding_id"])
             for f in readiness.open_finding_pairs(ws, view)

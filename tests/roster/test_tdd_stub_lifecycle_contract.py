@@ -18,6 +18,9 @@ NEW_SPEC = ROOT / "packs/core/.apm/skills/new-spec/SKILL.md"
 PLAN_TEMPLATE = ROOT / "packs/core/.apm/skills/new-spec/assets/plan.md"
 SPEC_TEMPLATE = ROOT / "packs/core/.apm/skills/new-spec/assets/spec.md"
 WORK_LOOP = ROOT / "packs/core/.apm/skills/work-loop/SKILL.md"
+# PLAN through FIX, and DECIDE, moved out of SKILL.md into these references.
+LOOP_PROCEDURE = ROOT / "packs/core/.apm/skills/work-loop/references/loop-procedure.md"
+DECIDE = ROOT / "packs/core/.apm/skills/work-loop/references/decide.md"
 TDD_STUBS = ROOT / "packs/core/.apm/skills/work-loop/references/tdd-stubs.md"
 RFC_0028 = ROOT / "docs/rfc/0028-tdd-stub-generation-in-the-core-loop.md"
 RFC_INDEX = ROOT / "docs/rfc/README.md"
@@ -133,13 +136,13 @@ def _section(path: Path, start: str, end: str) -> str:
 def _step_8() -> str:
     """Return work-loop PLAN step 8, up to step 8a."""
 
-    return _section(WORK_LOOP, "8. **Design construction tests", "8a.")
+    return _section(LOOP_PROCEDURE, "8. **Design construction tests", "8a.")
 
 
 def _execute_modes() -> str:
     """Return EXECUTE's verification-mode list."""
 
-    return _section(WORK_LOOP, "Match discipline to verification mode:", "**Controlled full-mode amendment")
+    return _section(LOOP_PROCEDURE, "Match discipline to verification mode:", "**Controlled full-mode amendment")
 
 
 def _routing() -> str:
@@ -284,7 +287,7 @@ def test_task_start_revision_and_open_attempt_timing() -> None:
         "the controller — never an implementer attempt — writes the task's `stub` fence into its `tests:` as a task-start revision",
         "after the previous request's result is reported and before the `next` that issues the task's first request",
     )
-    loop = _section(WORK_LOOP, "**Full mode — the supervisor's loop.**", "Match discipline to verification mode:")
+    loop = _section(LOOP_PROCEDURE, "**Full mode — the supervisor's loop.**", "Match discipline to verification mode:")
     _assert_all(
         loop,
         "the controller changes the plan only while no attempt is open",
@@ -311,7 +314,7 @@ def test_design_grounding_routes_to_a_working_plan_edit() -> None:
         "grounding for an `implementation-discovered` seam or design means, and each later correction, goes into the plan's `## design (lld)`",
         "working-plan change",
     )
-    decide = _section(WORK_LOOP, "## Step 5. DECIDE", "### Cut")
+    decide = _section(DECIDE, "## Step 5. DECIDE", "### Cut")
     _assert_all(
         decide,
         "`implementation-discovered` seam or design means",

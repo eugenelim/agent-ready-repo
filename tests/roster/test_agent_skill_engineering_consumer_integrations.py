@@ -60,9 +60,10 @@ CORE_PACK = ROOT / "packs" / "core"
 ARCHITECT_PACK = ROOT / "packs" / "architect"
 ASE_PACK = ROOT / "packs" / "agent-skill-engineering"
 CORE_BODY = CORE_PACK / ".apm" / "skills" / "work-loop" / "SKILL.md"
-# The provider handshake's rules moved into this reference; the consumer
-# DECLARATION -- contract version, task kinds, absent diagnostic -- stayed on
-# CORE_BODY, so AC2/AC3/AC4 still read the body and are unchanged below.
+# The consumer DECLARATION -- contract version, task kinds, absent diagnostic --
+# lives in PLAN step 12, which moved with the loop procedure out of CORE_BODY.
+CORE_LOOP_PROCEDURE = CORE_PACK / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
+# The provider handshake's rules live in this reference.
 CORE_PROVIDER_REFERENCE = (
     CORE_PACK / ".apm" / "skills" / "work-loop" / "references" / "skill-engineering-provider.md"
 )
@@ -98,6 +99,8 @@ GUIDES_TWIN = (
 )
 CLAUDE_WORK_LOOP = ROOT / ".claude" / "skills" / "work-loop" / "SKILL.md"
 AGENTS_WORK_LOOP = ROOT / ".agents" / "skills" / "work-loop" / "SKILL.md"
+CLAUDE_LOOP_PROCEDURE = ROOT / ".claude" / "skills" / "work-loop" / "references" / "loop-procedure.md"
+AGENTS_LOOP_PROCEDURE = ROOT / ".agents" / "skills" / "work-loop" / "references" / "loop-procedure.md"
 CLAUDE_PROVIDER_REFERENCE = (
     ROOT / ".claude" / "skills" / "work-loop" / "references" / "skill-engineering-provider.md"
 )
@@ -114,11 +117,14 @@ TASK_KINDS = frozenset(
     {"skill-authoring", "skill-review", "skill-eval-ci", "agent-extension-design"}
 )
 CONSUMER_ASSIGNMENTS = (
-    (CORE_BODY, frozenset({"skill-authoring", "skill-eval-ci"})),
+    (CORE_LOOP_PROCEDURE, frozenset({"skill-authoring", "skill-eval-ci"})),
     (ARCHITECT_BODY, frozenset({"agent-extension-design", "skill-eval-ci"})),
 )
 BOUND_SURFACES = (
     CORE_BODY,
+    CORE_LOOP_PROCEDURE,
+    CLAUDE_LOOP_PROCEDURE,
+    AGENTS_LOOP_PROCEDURE,
     CORE_PROVIDER_REFERENCE,
     CLAUDE_PROVIDER_REFERENCE,
     AGENTS_PROVIDER_REFERENCE,
@@ -455,7 +461,7 @@ def test_ac1_rejects_the_fixtures_hostile_diagnostic_literal() -> None:
     assert HOSTILE_DIAGNOSTIC in _published_diagnostics(planted)  # external-comparison
 
 
-@pytest.mark.parametrize("consumer", (CORE_BODY, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
+@pytest.mark.parametrize("consumer", (CORE_LOOP_PROCEDURE, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
 def test_ac2_each_consumer_names_the_contract_version(consumer: Path) -> None:
     """T3 and T4 turn AC2 green by naming the capability contract version."""
     assert CONTRACT_VERSION in consumer.read_text(encoding="utf-8")  # external-comparison
@@ -479,7 +485,7 @@ def test_ac3_each_consumer_sends_only_its_assigned_task_kinds(
     assert present == assigned  # external-comparison; authored-statement
 
 
-@pytest.mark.parametrize("consumer", (CORE_BODY, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
+@pytest.mark.parametrize("consumer", (CORE_LOOP_PROCEDURE, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
 def test_ac4_each_consumer_names_the_absent_case_diagnostic(consumer: Path) -> None:
     """T3 and T4 turn AC4 green by recording the absent case's diagnostic."""
     cases = _provider_cases()
@@ -492,7 +498,7 @@ def test_ac4_each_consumer_names_the_absent_case_diagnostic(consumer: Path) -> N
     assert absent_diagnostic in consumer.read_text(encoding="utf-8")  # external-comparison
 
 
-@pytest.mark.parametrize("consumer", (CORE_BODY, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
+@pytest.mark.parametrize("consumer", (CORE_LOOP_PROCEDURE, ARCHITECT_BODY), ids=("work-loop", "architect-design"))
 def test_ac5_consumers_do_not_depend_on_the_provider_pack_layout(consumer: Path) -> None:
     """T1 turns AC5's base-green guard on; T3 and T4 must preserve it."""
     body = consumer.read_text(encoding="utf-8")
@@ -508,7 +514,7 @@ def test_ac5_consumers_do_not_depend_on_the_provider_pack_layout(consumer: Path)
     # Extended, not moved: work-loop's handshake rules live in a reference now,
     # and layout independence has to hold wherever they live. Repointing this
     # arm at the reference instead would take the guarantee off the body.
-    if consumer is CORE_BODY:
+    if consumer is CORE_LOOP_PROCEDURE:
         reference = CORE_PROVIDER_REFERENCE.read_text(encoding="utf-8")
         assert "agent-skill-engineering" not in reference.replace(CONTRACT_VERSION, "")  # external-comparison
         assert "ase-okf-reference" not in reference  # external-comparison
@@ -637,6 +643,7 @@ def test_ac11_work_loop_projections_are_byte_identical_to_the_source() -> None:
     """
     for source, claude, agents in (
         (CORE_BODY, CLAUDE_WORK_LOOP, AGENTS_WORK_LOOP),
+        (CORE_LOOP_PROCEDURE, CLAUDE_LOOP_PROCEDURE, AGENTS_LOOP_PROCEDURE),
         (CORE_PROVIDER_REFERENCE, CLAUDE_PROVIDER_REFERENCE, AGENTS_PROVIDER_REFERENCE),
     ):
         expected = source.read_bytes()

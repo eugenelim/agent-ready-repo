@@ -14,22 +14,35 @@ import re
 from knowledge_test_support import PACK_ROOT
 
 SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# PLAN, with the G-plan step and the integration subsection, moved out of SKILL.md.
+LOOP_PROCEDURE = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
+SKILL_BODY = (
+    SKILL,
+    LOOP_PROCEDURE,
+    PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "decide.md",
+    PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "finish-checklist.md",
+)
 REMOVED_GATES = ("spec-approved", "plan-locked")
 
 
 def _text() -> str:
-    return SKILL.read_text(encoding="utf-8")
+    """Every file of the skill body, so an absence check cannot pass by relocation."""
+    return "\n".join(path.read_text(encoding="utf-8") for path in SKILL_BODY)
+
+
+def _procedure() -> str:
+    return LOOP_PROCEDURE.read_text(encoding="utf-8")
 
 
 def _step_12() -> str:
     """The G-plan step, up to its project-knowledge subsection."""
-    text = _text()
+    text = _procedure()
     start = text.index("12. **Full mode:** the **G-plan sequence**")
     return text[start : text.index("### Project-knowledge integration", start)]
 
 
 def _integration() -> str:
-    return _text().split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
+    return _procedure().split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
 
 
 def _sub_steps(step: str) -> list[str]:

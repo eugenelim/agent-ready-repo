@@ -59,7 +59,7 @@ BACKEND_DIGESTS = {
     "workspace_status.py":
         "b576fb2bf73104e4914e007cdcfe2a944a13853a59371a62c7a39eed9961ad88",
     "workspace_status_engine.py":
-        "fd7a9aa93488b68d3b202264b3a8b5daecfc68a373530f2ad2023d4270017855",
+        "9e14d381dc4b2a139a5ad99945b92d9173aee89039f67f97ec2c44af7edecbdd",
     "workspace_mcp_server.py":
         "c2b252f55c99d54558b253e3c14aa40a5feec5bbcaad1340154e57e3d2c03199",
 }

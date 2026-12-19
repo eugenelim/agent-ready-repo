@@ -13,6 +13,14 @@ PROJECT_KNOWLEDGE_SKILL = (
 )
 WORK_LOOP_EVALS = WORK_LOOP_SKILL.parent / "evals" / "evals.json"
 CAPTURE_REFERENCE = WORK_LOOP_SKILL.parent / "references" / "capture.md"
+# PLAN, including its Project-knowledge integration block, moved out of SKILL.md.
+LOOP_PROCEDURE = WORK_LOOP_SKILL.parent / "references" / "loop-procedure.md"
+SKILL_BODY = (
+    WORK_LOOP_SKILL,
+    LOOP_PROCEDURE,
+    WORK_LOOP_SKILL.parent / "references" / "decide.md",
+    WORK_LOOP_SKILL.parent / "references" / "finish-checklist.md",
+)
 
 CORE_2_5_9_QUESTION_BYTES = (
     b"Before the PR is opened: *What would have made this work materially better \xe2\x80\x94\n"
@@ -24,6 +32,10 @@ CORE_2_5_9_QUESTION_BYTES = (
 
 def _skill_text() -> str:
     return WORK_LOOP_SKILL.read_text(encoding="utf-8")
+
+
+def _procedure_text() -> str:
+    return LOOP_PROCEDURE.read_text(encoding="utf-8")
 
 
 def closeout_question_bytes() -> bytes:
@@ -47,7 +59,7 @@ def closeout_question_bytes() -> bytes:
 
 
 def test_work_loop_integration_names_no_capture_gate() -> None:
-    text = _skill_text()
+    text = _procedure_text()
     section = text.split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
     assert "spec-approved" not in section
     assert "plan-locked" not in section
@@ -55,11 +67,13 @@ def test_work_loop_integration_names_no_capture_gate() -> None:
 
 
 def test_ac28_missing_core_creates_no_fallback_file() -> None:
-    text = _skill_text()
+    text = _procedure_text()
     assert "project-knowledge unavailable" in text
     assert "create no fallback file" in text
-    assert "patterns.jsonl" not in text
-    assert "append-knowledge.py" not in text
+    for path in SKILL_BODY:
+        body = path.read_text(encoding="utf-8")
+        assert "patterns.jsonl" not in body, path.name
+        assert "append-knowledge.py" not in body, path.name
 
 
 def test_ac30_closeout_question_is_unchanged() -> None:
@@ -77,7 +91,7 @@ def test_project_knowledge_skill_is_the_public_handoff_target() -> None:
 
 def test_integration_uses_public_enquiry_only_producer_profile() -> None:
     """The profile owns only the enquiry envelope; no capture duty is listed."""
-    text = _skill_text()
+    text = _procedure_text()
     section = text.split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
     assert "public `project-knowledge` producer profile" in section
     assert "It owns the enquiry envelope." in section
@@ -94,7 +108,7 @@ def test_work_loop_declares_its_file_boundaries() -> None:
 
 
 def test_approval_gate_authority_and_enquiry_remain_bounded() -> None:
-    text = _skill_text()
+    text = _procedure_text()
     section = text.split("### Project-knowledge integration", 1)[1].split("For durable work", 1)[0]
     assert "Project knowledge is never authority and enquiry is never automatic" in section
     # Review-time enquiry left the active work-loop in #1180, so this block must

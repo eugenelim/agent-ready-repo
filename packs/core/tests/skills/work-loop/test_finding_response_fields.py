@@ -5,6 +5,7 @@ from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
 WORK_LOOP = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+DECIDE = PACK_ROOT / ".apm/skills/work-loop/references/decide.md"
 VERDICT = PACK_ROOT / ".apm/skills/work-loop/references/review-verdict-record.md"
 REFERENCE = PACK_ROOT / ".apm/skills/work-loop/references/mutation-proof.md"
 
@@ -37,7 +38,7 @@ def _section(path: Path | str, heading: str | None = None) -> str:
     """Return exactly one Markdown section, refusing anything ambiguous."""
     if heading is None:
         heading = str(path)
-        path = WORK_LOOP
+        path = DECIDE
     assert isinstance(path, Path)
     text = path.read_text(encoding="utf-8")
     level = len(heading) - len(heading.lstrip("#"))
@@ -93,7 +94,7 @@ def _response_metadata() -> str:
 
 def _decide() -> str:
     """Return the complete DECIDE section that owns response guidance."""
-    return _section(WORK_LOOP, "## Step 5. DECIDE")
+    return _section(DECIDE, "## Step 5. DECIDE")
 
 
 def test_findings_schema_marks_response_optional() -> None:
@@ -111,7 +112,7 @@ def test_findings_schema_marks_reason_optional() -> None:
 def test_response_points_to_decide_for_its_admitted_values() -> None:
     """Keep the answer vocabulary in its one shipped home."""
     metadata = _response_metadata()
-    assert "an answer stated in [DECIDE](../SKILL.md#step-5-decide)" in metadata
+    assert "an answer stated in [DECIDE](decide.md#step-5-decide)" in metadata
 
 
 def test_unrecognised_response_is_ignored_with_a_note() -> None:
@@ -183,25 +184,25 @@ def test_decide_has_every_ladder_answer() -> None:
 
 def test_cut_answers_are_under_cut() -> None:
     """Keep cut reductions grouped under their axis."""
-    cut = _section(WORK_LOOP, "### Cut")
+    cut = _section(DECIDE, "### Cut")
     assert all(f"`{answer}`" in cut for answer in ANSWERS_BY_AXIS["### Cut"])
 
 
 def test_route_answers_are_under_route() -> None:
     """Keep ownership routes grouped under their axis."""
-    route = _section(WORK_LOOP, "### Route")
+    route = _section(DECIDE, "### Route")
     assert all(f"`{answer}`" in route for answer in ANSWERS_BY_AXIS["### Route"])
 
 
 def test_fix_answers_are_under_fix() -> None:
     """Keep repairs grouped under their axis."""
-    fix = _section(WORK_LOOP, "### Fix")
+    fix = _section(DECIDE, "### Fix")
     assert all(f"`{answer}`" in fix for answer in ANSWERS_BY_AXIS["### Fix"])
 
 
 def test_hold_answers_are_under_hold() -> None:
     """Keep recorded holds grouped under their axis."""
-    hold = _section(WORK_LOOP, "### Hold")
+    hold = _section(DECIDE, "### Hold")
     assert all(f"`{answer}`" in hold for answer in ANSWERS_BY_AXIS["### Hold"])
 
 
@@ -220,7 +221,7 @@ def test_decide_stops_after_the_first_applicable_answer() -> None:
 
 def test_drop_the_claim_removes_only_an_unobliged_assertion() -> None:
     """Distinguish a dropped assertion from a removed obligation."""
-    cut = _section(WORK_LOOP, "### Cut")
+    cut = _section(DECIDE, "### Cut")
     assert "the assertion is not obliged by anything" in cut
     assert "changes no stated outcome" in cut
     assert "It operates on an assertion, not a sentence or item," in cut
@@ -230,26 +231,26 @@ def test_drop_the_claim_removes_only_an_unobliged_assertion() -> None:
 
 def test_cut_the_item_removes_the_obligation() -> None:
     """Keep cutting an item distinct from dropping one claim within it."""
-    assert "`cut-the-item` — the obligation itself stops existing." in _section(WORK_LOOP, "### Cut")
+    assert "`cut-the-item` — the obligation itself stops existing." in _section(DECIDE, "### Cut")
 
 
 def test_demote_the_claim_relocates_an_obligation_with_a_pin() -> None:
     """Keep demotion distinct from dropping the assertion altogether."""
-    cut = " ".join(_section(WORK_LOOP, "### Cut").split())
+    cut = " ".join(_section(DECIDE, "### Cut").split())
     assert "the obligation survives but stops being contract" in cut
     assert "moving to working material with a content pin" in cut
 
 
 def test_drop_and_demote_are_distinguished_by_what_survives() -> None:
     """Keep dropping an assertion distinct from relocating an obligation."""
-    cut = " ".join(_section(WORK_LOOP, "### Cut").split())
+    cut = " ".join(_section(DECIDE, "### Cut").split())
     assert "the assertion is not obliged by anything" in cut
     assert "the obligation survives but stops being contract" in cut
 
 
 def test_narrow_the_claim_keeps_the_obligation_in_contract() -> None:
     """Keep narrowing distinct from a change of ownership or contract tier."""
-    cut = " ".join(_section(WORK_LOOP, "### Cut").split())
+    cut = " ".join(_section(DECIDE, "### Cut").split())
     assert "the obligation stays contract and in place" in cut
     assert "stated reach shrinks to what a check reaches" in cut
 

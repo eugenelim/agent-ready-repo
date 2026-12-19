@@ -335,11 +335,12 @@ def test_how_to_states_the_amendment_boundary_and_routes_to_the_ledger() -> None
 
 def test_work_loop_points_at_the_procedure_without_restating_it() -> None:
     """Step 2 keeps a resolvable pointer while other prose may guide execution."""
-    relative = "packs/core/.apm/skills/work-loop/SKILL.md"
+    # Step 2 moved out of SKILL.md; its links are relative to `references/`.
+    relative = "packs/core/.apm/skills/work-loop/references/loop-procedure.md"
     execute = _section(relative, "## Step 2. EXECUTE")
     pointer = (
         "**Execution observations:** follow the [verification-ledger procedure]"
-        "(references/delivery-contract-lifecycle.md#verification-ledger)."
+        "(delivery-contract-lifecycle.md#verification-ledger)."
     )
 
     assert pointer in execute, f"{relative}: Step 2 must carry the ledger pointer verbatim"

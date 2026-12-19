@@ -153,8 +153,15 @@ A supervised run needs four things from the repository, and each refusal names w
 
 - **Declared gates.** The approved spec's Agent Rules section carries one `gate-declaration` block listing the commands to run, each expecting exit code `0`. The supervisor runs them itself with `execute-gates` against a frozen copy of the candidate, and a task or final gate passes only on that recorded run. A worker's report alone never passes a gate. A command that exits nonzero, or a run past 1200 seconds in total, or a command that prints over 1 MiB, passes nothing. An owner can reopen a wrongly admitted task with `correct-task`.
 - **Declared record paths.** Ledger notes that live in the spec directory land with `commit-record`, which commits exact bytes for the paths the approved spec declares and never for the spec, the plan, delivery records or installed guidance. Anything else still waits for an owner's `adopt-history`.
-- **A review budget.** A run counts review rounds, repeats of one finding class, active time and retries. A protected unit stops after three rounds, or two repairs of one finding class, with an owner decision that offers only `extend-review` or `reselect-review`.
+- **A review budget.** A run counts review rounds, repeats of one finding class, active time and retries. A protected unit stops after three rounds, or two repairs of one finding class, with an owner decision that offers only `extend-review` or `reselect-review`. Any unit whose review stops converging also stops: when each of the last three rounds has at least one supported finding and the newest has at least as many as the round two before it, the run opens a `review-stall` decision, ahead of the cap when both apply. It takes the `review-cap` answers and authorities, including `accept-risk` where the cap allows it.
 - **A checkout of its own.** `start` refuses a primary checkout (pass `--allow-primary-checkout` to choose one on purpose) and a checkout another run holds, and `status` says where the run's state lives, because removing the worktree removes it.
+
+A supervised run also keeps its own call count down:
+
+- `report <spec-dir> <result.json> --next` reports a result and prints the next request in one call.
+- `execute-gates <spec-dir> --request <id> --report <result.json>` reports an `implement-task` result in the same call when its gates pass, and reports nothing when they fail.
+- A `review-batch` request asks every reviewer role due on one subject at once. Each role is still answered by its own fresh reviewer, and the run records one commit per role.
+- A reviewer re-asked after a small repair gets a `delta_base`: it reviews the change since the result it last reviewed, not the whole diff. Reviewers for protected classes still read every revision whole.
 
 An owner reference attributes a decision but is not authenticated, and a passing gate proves the commands ran, not that the tests are honest. The exact verbs, records and refusal codes are in the [supervisor reference](../../../packs/core/.apm/skills/work-loop/references/supervisor.md).
 

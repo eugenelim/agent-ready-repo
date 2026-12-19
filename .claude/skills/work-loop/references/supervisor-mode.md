@@ -18,17 +18,17 @@ create worktrees or branches for them: the supervisor computes each attempt's
 change set from the execution root itself, and any change to the spec, the plan,
 the records the spec cites, the installed skill, Git control state, or `delivery/`
 refuses the attempt. Reviewer (read) fan-out in pre-approval review and light mode is a separate, always-safe path, and
-the discipline below governs it; in a full-mode run the supervisor issues one `review-role` request at a time, so answer each in turn.
+the discipline below governs it; in a full-mode run the supervisor issues one `review-role` request at a time, or one `review-batch` request when several roles are due together; answer each role from its own fresh reviewer.
 
 ## The implementer brief
 
 <!-- Bundled-fixes carve-out — kept in sync across four sites:
-  work-loop/SKILL.md, implementer.md, adversarial-reviewer.md, and
+  work-loop/references/loop-procedure.md, implementer.md, adversarial-reviewer.md, and
   work-loop/references/supervisor-mode.md. -->
 Dispatch an `implementer` for an `implement-task` request with a brief that includes: the task
 ID, the plan-task body, the execution root, paths to the spec +
 plan, and an explicit **bundled-fixes authorization line** —
-"Bundled fixes authorized per the carve-out in `work-loop/SKILL.md`
+"Bundled fixes authorized per the carve-out in `work-loop/references/loop-procedure.md`
 (EXECUTE phase). A change may ride along when all four hold: (i) it
 fires no risk trigger on its own, so it would run in light mode
 standalone; (ii) it involves no behavior change and no unresolved

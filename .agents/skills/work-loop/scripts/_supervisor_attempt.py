@@ -1,6 +1,6 @@
 """_supervisor_attempt — the manifest, the open-attempt check, and residue.
 
-Issuing a worker request (``implement-task``, ``write-stub``, ``review-role``,
+Issuing a worker request (``implement-task``, ``write-stub``, ``review-role``, ``review-batch``,
 or ``assess-finding``) records a manifest in the supervisor store, under the
 pinned Git directory: the size and sha256 of every trusted file (the spec, the
 plan, the records the spec cites, and the installed skill directory) and of
@@ -110,7 +110,9 @@ __all__ = [
     "regenerate_request_id",
 ]
 
-WORKER_KINDS = frozenset({"implement-task", "write-stub", "review-role", "assess-finding"})
+WORKER_KINDS = frozenset(
+    {"implement-task", "write-stub", "review-role", "review-batch", "assess-finding"}
+)
 # Requests whose result the controller reports after running repository code,
 # regenerating the installed skill, or running a launcher's attempt; each is issued under a
 # manifest.

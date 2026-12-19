@@ -31,7 +31,8 @@ from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[2]
 IMPLEMENTER = PACK_ROOT / ".apm" / "agents" / "implementer.md"
-WORK_LOOP = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# PLAN, which carries the declination register, moved out of SKILL.md.
+WORK_LOOP = PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md"
 
 
 def flat(path: Path) -> str:

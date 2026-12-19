@@ -21,6 +21,8 @@ RUN_FIXTURE = "00000000-1111-4222-8333-444444444444"
 PACK_ROOT = Path(__file__).resolve().parents[2]
 AGENT = PACK_ROOT / ".apm/agents/finding-adjudicator.md"
 WORK_LOOP = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# The supervised procedure, including PLAN and REVIEW, moved out of SKILL.md.
+LOOP_PROCEDURE = PACK_ROOT / ".apm/skills/work-loop/references/loop-procedure.md"
 PRE_EXECUTE_REVIEW = (
     PACK_ROOT / ".apm/skills/work-loop/references/pre-execute-review.md"
 )
@@ -1242,10 +1244,11 @@ None.
 def test_work_loop_routes_post_gate_reports_through_adjudication() -> None:
     """Pin exact-clean fast path and non-exact adjudication before action."""
     entrypoint = WORK_LOOP.read_text(encoding="utf-8")
-    text = flat(entrypoint + FINDING_ADJUDICATION.read_text(encoding="utf-8"))
+    procedure = LOOP_PROCEDURE.read_text(encoding="utf-8")
+    text = flat(entrypoint + procedure + FINDING_ADJUDICATION.read_text(encoding="utf-8"))
 
     assert "references/finding-adjudication.md" in entrypoint
-    assert "Route only sustained findings" in flat(entrypoint)
+    assert "Route only sustained findings" in flat(procedure)
 
     for required in (
         "Finding-adjudication gateway",
@@ -1377,7 +1380,7 @@ def test_evidence_retry_is_closed_accounted_and_independently_authored() -> None
     """Pin the evidence escape hatch without granting artifact execution authority."""
     post = flat(FINDING_ADJUDICATION.read_text(encoding="utf-8"))
     pre = flat(PRE_EXECUTE_REVIEW.read_text(encoding="utf-8"))
-    entrypoint = flat(WORK_LOOP.read_text(encoding="utf-8"))
+    entrypoint = flat(LOOP_PROCEDURE.read_text(encoding="utf-8"))
 
     for required in (
         "closed **Evidence gate catalog** fixed before the raw reviewer report exists",

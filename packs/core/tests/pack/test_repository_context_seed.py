@@ -32,6 +32,7 @@ def test_seed_agents_distinguishes_minimum_from_conditional_guidance() -> None:
         "Rule lookups",
         "Documentation",
         "Development workflow",
+        "Working in a session",
         "Build and test commands",
         "Coding conventions",
         "Security considerations",

@@ -96,7 +96,13 @@ def test_work_loop_keeps_detail_in_a_linked_reference() -> None:
         "packs/core/.apm/skills/work-loop/references/delivery-contract-lifecycle.md"
     )
     assert len(skill.splitlines()) <= 1000
-    assert skill.count("references/delivery-contract-lifecycle.md") >= 3
+    # The procedure that links the lifecycle reference moved out of SKILL.md into
+    # these references, where the links are relative to `references/`.
+    procedure = "".join(
+        _read(f"packs/core/.apm/skills/work-loop/references/{name}")
+        for name in ("loop-procedure.md", "decide.md", "finish-checklist.md")
+    )
+    assert procedure.count("](delivery-contract-lifecycle.md") >= 3
     for token in (
         "Controlled full-mode contract amendment",
         "appends a new approval pair",

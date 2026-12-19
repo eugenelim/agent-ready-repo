@@ -42,6 +42,16 @@ Follow these steps in order for every run:
 6. **Check against the authoritative source.** Verify a load-bearing conclusion from provider evidence against an authoritative repository source before it can change a required decision. Label unresolved conclusions as unresolved; they cannot serve as sole proof of a required condition.
 7. **Stop.** Stop when the caller's evidence need is met or when a specific unresolved gap is recorded. Do not invoke another capability merely because it is visible.
 
+## Choosing who explores
+
+Pick the cheapest route that can answer the question:
+
+- **Bounded lookup.** A known name, path, string or short caller list that a few searches settle: search directly, without delegating.
+- **Delegated gathering.** When delegation is authorized and saves the caller's context, give file discovery, caller and dependent lists, and evidence extraction to the host's lighter, faster agent or model tier.
+- **Delegated judgment.** Escalate to the host's strongest reasoning tier only when the question needs tracing behavior across components, resolving conflicting evidence, or judging a risky change.
+
+A spawned agent often runs on its parent's model unless the dispatch names another, so name the tier whenever the host lets you. When the host offers one tier, the choice is only between searching directly and delegating.
+
 ## Exposed surfaces
 
 Consider only capabilities already exposed within the active authorized environment:

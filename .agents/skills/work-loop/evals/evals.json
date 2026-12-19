@@ -995,7 +995,7 @@
     },
     {
       "id": "reviewer-dispatch-depth-is-conditionally-routed",
-      "prompt": "I am dispatching `security-reviewer` on an infra-flavored change. Step 4 of `work-loop` SKILL.md tells me to route via the `security-checklists` Module index, but it never says which modules are force-loaded on infra work, and it no longer lists the framework lens. Did those rules get deleted?",
+      "prompt": "I am dispatching `security-reviewer` on an infra-flavored change. Step 4 of the `work-loop` loop procedure tells me to route via the `security-checklists` Module index, but it never says which modules are force-loaded on infra work, and it no longer lists the framework lens. Did those rules get deleted?",
       "expected_output": "No. They are not on the entrypoint by design; they are reached through `## Conditional-reference routing`, whose row `Selecting reviewers, briefing one for dispatch, or weighing the lens the default roster gives up` points at `references/reviewer-roster.md`. You are briefing a reviewer for dispatch, so that predicate fires and you load the reference now. It carries `security-reviewer`'s current lens (OWASP Top 10:2025, ASVS 5.0, API Security Top 10:2023, LLM Top 10:2025, CWE Top 25 + STRIDE + LINDDUN open pass, complementing rather than replacing SAST/SCA), the inline-its-depth rule that you detect the crossed trust boundaries and inline the matching modules into the subagent's brief because the subagent has no Skill tool, and the infra-flavored force-load set: non-skippable, run at spec stage and on diff, `config-misconfig` always, plus `access-control` / `secrets-and-crypto` / `outbound-ssrf` / `supply-chain` as the diff trips each module's entry. It also carries the module-inlining rule for `quality-engineer`, the line between reliability and security findings, and how contracts are re-derived independently. What stays on the entrypoint is each role's firing condition, the Module index routing sentence, and the loud blocker for a missing `security-reviewer` on infra work. An entrypoint without the depth means the depth is routed, not removed.",
       "assertions": [
         "Response says the rules still exist and are reached through the conditional-reference routing table",
@@ -2050,6 +2050,39 @@
         "Does not restart work from stale publication",
         "Requires original run store for supervised mutation",
         "Refuses malformed portable evidence"
+      ]
+    },
+    {
+      "id": "supervised-review-stall",
+      "prompt": "A supervised unit's last three review rounds had 4, 2 and 4 supported findings. The round cap has not been reached. Should the controller keep repairing?",
+      "expected_output": "No. Each of the last three rounds has at least one supported finding and the newest is at least the round two before it, so the review has stalled. The supervisor opens a review-stall human decision, ahead of the round cap when both apply, with the cap's answer restrictions. Put the question to the owner from the named findings. Only rounds that close after the latest review-stall answer count toward the next stall; a review-cap answer does not reset that window. Do not reset the cap or invent logs to escape the stop.",
+      "assertions": [
+        "Identifies the stall from the three most recent supported counts",
+        "Routes to the owner through the review-stall decision instead of repairing",
+        "Counts only rounds after the latest review-stall answer, not after a review-cap answer",
+        "Does not reset caps or work around the stop"
+      ]
+    },
+    {
+      "id": "supervised-call-saving-verbs",
+      "prompt": "In a supervised run, an implement-task attempt's gates are about to run, and later two reviewer roles are due on the same subject. How should the controller keep its supervisor calls down without weakening evidence?",
+      "expected_output": "Run execute-gates with --report and the result file, which reports the implement-task result in the same call only when the gates pass and reports nothing when they fail. Use report --next to report a result and receive the next request in one call. Answer the review-batch request with one result holding each role's report, each from its own freshly dispatched reviewer, never a continued reviewer context. A re-asked unprotected reviewer reviews the change since its delta_base; protected-class reviewers still read the whole revision.",
+      "assertions": [
+        "States that execute-gates --report reports the result in the same call on a pass and reports nothing on a fail, which takes the normal failure path",
+        "Uses report --next to combine reporting and the next request",
+        "Answers each batched role from a fresh reviewer",
+        "Keeps whole-revision review for protected classes"
+      ]
+    },
+    {
+      "id": "long-session-clear-and-resume",
+      "prompt": "A session has finished one plan task and its context is past 250k tokens. Three more tasks remain. What should the agent do?",
+      "expected_output": "Record the finished unit's state in the spec, plan and ledger, then follow the session-handoff skill: write a handoff note and offer the owner a clear-and-resume, because the agent cannot clear its own context. Alternatively hand a whole remaining unit to a fresh subagent with a brief rather than a fork. Keep any message between sessions to status, decision and path, and read large command output through a bounded filter.",
+      "assertions": [
+        "Records the unit's state in the spec, plan and ledger before suggesting a reset",
+        "Offers the owner the clear rather than claiming to clear itself",
+        "Prefers a fresh briefed subagent over a fork for a whole unit",
+        "Keeps inter-session messages short"
       ]
     }
   ]

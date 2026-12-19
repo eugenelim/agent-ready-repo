@@ -5,7 +5,7 @@
 > tears down infrastructure (the `security-checklists` Module index's IaC /
 > deploy-config entry).
 > **What this is:** the progressive-disclosure depth behind `work-loop`'s
-> infra/deploy verification mode. `SKILL.md` keeps the load-bearing one-liners
+> infra/deploy verification mode. `loop-procedure.md` keeps the load-bearing one-liners
 > (the mode entry in the PLAN verification-mode list, the EXECUTE
 > contract-grounding gate, and the reviewer-dispatch bullets that route against
 > the two depth libraries' Module indexes — the boundary→module routing
@@ -16,7 +16,7 @@
 > (V1), the readiness-aware data-plane probe (V2), and the reviewer wiring —
 > lives here. Tool-neutral throughout (Terraform / Pulumi / CDK / CloudFormation
 > / Kubernetes / hand-rolled scripts alike); any tool named is illustrative,
-> never normative. (The depth of the other modes `work-loop` PLAN step 7 defines, such as the
+> never normative. (The depth of the other modes `work-loop` `references/loop-procedure.md` PLAN step 7 defines, such as the
 > manual-QA "exercise the real artifact" doctrine, lives in
 > [`verification-modes.md`](verification-modes.md).)
 
@@ -155,7 +155,7 @@ without them lose the shortcut, not the doctrine.
 ## EXECUTE contract-grounding gate (infra flavor — universal across light and full mode)
 
 This section is the **infra-flavor detail** of the gate; the gate itself spans
-**two surfaces** (`SKILL.md` § EXECUTE contract-grounding gate). The **software**
+**two surfaces** (`loop-procedure.md` § EXECUTE contract-grounding gate). The **software**
 surface's full tiered protocol (T0 version → T1 type-checker / compiler +
 API-surface oracle → T2 curated skill → T3 versioned docs → runtime probe) lives
 in [`contract-acquisition`](../../contract-acquisition/SKILL.md)

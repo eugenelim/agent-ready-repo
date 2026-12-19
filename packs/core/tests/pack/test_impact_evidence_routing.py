@@ -19,6 +19,14 @@ PACK_ROOT = Path(__file__).resolve().parents[2]
 
 # Literal paths within the pack — satisfies lint-pack-test-boundary.py.
 _WORK_LOOP_SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# DECIDE, which holds the execution-path check, moved into decide.md; the rest of
+# the split-out procedure is checked with it.
+_WORK_LOOP_BODY = (
+    _WORK_LOOP_SKILL,
+    PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "decide.md",
+    PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "loop-procedure.md",
+    PACK_ROOT / ".apm" / "skills" / "work-loop" / "references" / "finish-checklist.md",
+)
 _BUG_FIX_SKILL = PACK_ROOT / ".apm" / "skills" / "bug-fix" / "SKILL.md"
 
 
@@ -29,7 +37,8 @@ def _flat(path: Path) -> str:
 
 def test_work_loop_has_no_grep_for_callers() -> None:
     """The DECIDE execution-path check no longer says "grep for callers"."""
-    assert "grep for callers" not in _flat(_WORK_LOOP_SKILL).lower()
+    for path in _WORK_LOOP_BODY:
+        assert "grep for callers" not in _flat(path).lower(), path.name
 
 
 def test_bug_fix_step_6_has_no_grep_for() -> None:

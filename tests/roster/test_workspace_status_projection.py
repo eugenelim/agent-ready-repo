@@ -170,11 +170,22 @@ def test_no_new_release_is_nested_under_unreleased() -> None:
 
 
 def test_t3_work_loop_step0_requires_canonical_preflight() -> None:
-    skill = (CORE_PACK / ".apm" / "skills" / "work-loop" / "SKILL.md").read_text(
-        encoding="utf-8"
+    # Step 0 moved out of SKILL.md into the procedure reference. The positive pins
+    # read Step 0 there; the bans read the whole skill body.
+    work_loop = CORE_PACK / ".apm" / "skills" / "work-loop"
+    procedure = (work_loop / "references" / "loop-procedure.md").read_text(encoding="utf-8")
+    skill = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in (
+            work_loop / "SKILL.md",
+            work_loop / "references" / "loop-procedure.md",
+            work_loop / "references" / "decide.md",
+            work_loop / "references" / "finish-checklist.md",
+        )
     )
 
-    normalized = " ".join(skill.split())
+    normalized = " ".join(procedure.split())
+    whole = " ".join(skill.split())
     # Superseded by spec-registration-stop AC-0001 and RFC-0106 D1/D3: Step 0 runs
     # dispatch.py and acts on its decision instead of reading canonical.* lists.
     assert "scripts/dispatch.py" in normalized
@@ -182,7 +193,7 @@ def test_t3_work_loop_step0_requires_canonical_preflight() -> None:
     assert "`decision.candidates`" in normalized
     assert "`--start <spec>`" in normalized
     assert "`--resume <spec>`" in normalized
-    assert "canonical.ready" not in normalized
+    assert "canonical.ready" not in whole
     assert "A registry entry never authorizes PLAN" in normalized
     assert "collect all paths in `[\"ini-NNN\".work].active`" not in skill
     assert "use it and proceed to PLAN" not in skill

@@ -519,9 +519,9 @@ def test_budget_extension_needs_owner(budget_module: ModuleType, authority: str 
         )
 
 
-@pytest.mark.parametrize("limit", ["finding-records", "failed-task-gates", "code-review-rounds"])
+@pytest.mark.parametrize("limit", ["finding-records", "failed-task-gates"])
 def test_budget_extension_preserves_other_caps(budget_module: ModuleType, limit: str) -> None:
-    """Retained caps apply only at their existing run or unprotected-unit scope."""
+    """Retained run-scope caps still refuse after a phase extension."""
     m = budget_module
     budget = m.new_review_budget("review-1")
     budget["finding_records"] = 5 if limit == "finding-records" else 0
@@ -529,15 +529,46 @@ def test_budget_extension_preserves_other_caps(budget_module: ModuleType, limit:
     budget["code_review_rounds"] = {"unit-1": 2}
     budget["phases"]["implementation"] = {"subject": "a", "open_findings": [_budget_finding()]}
     budget = m.extend_review_budget(budget, phase="implementation", authority_ref="owner")
-    refusal = m.review_budget_refusal(budget, phase="implementation", unit="unit-1")
+    refusal = m.review_budget_refusal(budget, phase="implementation")
     assert refusal["limit"] == limit
-    if limit == "code-review-rounds":
-        assert m.review_budget_refusal(budget, phase="implementation", unit="unit-2") is None
-        assert m.review_budget_refusal(budget, phase="implementation", unit="unit-1", protected=True) is None
-        assert m.review_budget_refusal(budget, phase="spec-stage") is None
-        assert m.review_budget_refusal(
-            budget, phase="implementation", unit="unit-1", has_open_findings=False,
-        ) is None
+
+
+@pytest.mark.parametrize("rounds", [0, 2, 3, 50])
+@pytest.mark.parametrize("extended", [False, True])
+def test_budget_raises_no_code_review_round_limit(
+    budget_module: ModuleType, rounds: int, extended: bool,
+) -> None:
+    """The supervisor's code_review_round_cap owns code-review rounds; the budget never refuses on them."""
+    m = budget_module
+    budget = m.new_review_budget("review-1")
+    budget["code_review_rounds"] = {"unit-1": rounds}
+    budget["phases"]["implementation"] = {"subject": "a", "open_findings": [_budget_finding()]}
+    if extended:
+        budget = m.extend_review_budget(budget, phase="implementation", authority_ref="owner")
+    assert m.review_budget_refusal(budget, phase="implementation", retained_caps=True) is None
+
+
+@pytest.mark.parametrize("limit", ["rounds", "repairs", "finding-records", "failed-task-gates"])
+def test_budget_keeps_every_other_refusal_kind(budget_module: ModuleType, limit: str) -> None:
+    """Each refusal kind other than the removed round limit still fires on its own input."""
+    m = budget_module
+    budget = m.new_review_budget("review-1")
+    budget["code_review_rounds"] = {"unit-1": 9}
+    phase = "implementation"
+    if limit == "rounds":
+        for _ in range(3):
+            budget = _budget_round(m, budget, phase=phase)
+    else:
+        budget["phases"][phase] = {"subject": "a", "open_findings": [_budget_finding()]}
+        if limit == "repairs":
+            budget["repairs"] = {"rule": 2}
+        elif limit == "finding-records":
+            budget["finding_records"] = 5
+        else:
+            budget["failed_task_gates"] = 5
+    refusal = m.review_budget_refusal(budget, phase=phase, retained_caps=True)
+    assert refusal is not None and refusal["code"] == "review-budget-exhausted"
+    assert refusal["limit"] == limit
 
 
 def test_budget_phase_limit_precedes_five_record_limit(budget_module: ModuleType) -> None:
@@ -659,28 +690,20 @@ def test_budget_cli_tracks_subject_repairs_and_rejects_corrupt_snapshot(
     assert not (path.parent / "5-record.md").exists()
 
 
-@pytest.mark.parametrize("protected", [False, True])
-def test_budget_readiness_keeps_the_two_round_cap_at_its_unit_scope(
-    budget_module: ModuleType, protected: bool,
+def test_budget_readiness_leaves_code_review_rounds_to_the_supervisor_cap(
+    budget_module: ModuleType,
 ) -> None:
-    """A new-limit extension cannot raise the unprotected unit's retained cap."""
+    """Readiness never turns a unit's code-review round count into a budget refusal."""
     budget = budget_module.new_review_budget("review-1")
     budget = budget_module.extend_review_budget(budget, phase="implementation", authority_ref="owner")
     view = {
         "review_budget": budget,
         "flow": {"round_count": 2, "protection_unknown": False,
-                 "protected_classes": ["security"] if protected else []},
+                 "protected_classes": []},
         "selection": {"key": "unit-1"},
         "review": {"open_findings": [{"finding_id": "open-concern"}]},
     }
-    action = readiness.review_budget_action(view)
-    if protected:
-        assert action is None
-    else:
-        assert action.kind == "refusal"
-        assert action.refusal.code == "review-budget-exhausted"
-        assert "open-concern" in action.refusal.detail
-        assert "code-review-rounds" in action.refusal.detail
+    assert readiness.review_budget_action(view) is None
     assert budget["code_review_rounds"] == {}
 
 

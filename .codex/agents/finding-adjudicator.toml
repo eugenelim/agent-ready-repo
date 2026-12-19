@@ -236,8 +236,11 @@ rather than degrading. Four rules make the difference:
 Do not use numbered lists anywhere else in the report. Do not place refuted or
 indeterminate reasoning in the main-loop result.
 
-If one or more findings are indeterminate, append this line after any sustained
-entries, or use it as the entire main-loop result when none are sustained:
+Emit the indeterminate stop signal only in one of two cases: the indeterminate
+audit has at least one record, or the source report is too malformed to
+establish finding boundaries. In either case, put this line after any sustained
+entries, or use it as the entire main-loop result when none are sustained. When
+neither case holds, never emit it, even directly after sustained entries:
 
 ```text
 ADJUDICATION-INDETERMINATE
@@ -248,8 +251,10 @@ Never quote, reproduce, or discuss the literal in an audit section or any other
 explanatory prose in the report; refer to it descriptively as the indeterminate
 stop signal. The classifier deliberately scans the complete report.
 
-If there are no sustained and no indeterminate findings, the main-loop result
-must be exactly:
+If the source report's finding boundaries can be established and there are no
+sustained and no indeterminate findings, the main-loop result must be exactly
+the clean sentence below. A source report too malformed to establish finding
+boundaries never gets it:
 
 ```text
 Clean — ready to commit.
@@ -286,7 +291,9 @@ Before returning, verify that:
 - no new finding or widened scope appears;
 - only sustained entries use numbered finding syntax;
 - no indeterminate case contains the clean sentinel; and
-- the literal indeterminate stop token appears only when required and only as
+- the literal indeterminate stop token appears exactly when the indeterminate
+  audit has at least one record or the source report is too malformed to
+  establish finding boundaries, and only as
   the exact main-loop signal line;
 - every source finding records one proposed-mechanism outcome; and
 - the main-loop result contains no refuted reasoning.

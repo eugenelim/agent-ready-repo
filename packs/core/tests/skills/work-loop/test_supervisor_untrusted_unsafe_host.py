@@ -52,8 +52,12 @@ def _verbs() -> list[str]:
 _JUDGED_AS_TRUSTED = {"park", "gates"}
 
 
+# Flags that combine two verbs; the parser lists the base verbs, so name the forms here.
+_COMBINED = ("report --next", "execute-gates --report")
+
+
 def _walked() -> list[str]:
-    return [verb for verb in _verbs() if verb not in _JUDGED_AS_TRUSTED]
+    return [verb for verb in _verbs() if verb not in _JUDGED_AS_TRUSTED] + list(_COMBINED)
 
 
 def _argv(repo: Path, verb: str, tmp_path: Path, trust: str = "untrusted") -> list[str]:
@@ -68,9 +72,14 @@ def _argv(repo: Path, verb: str, tmp_path: Path, trust: str = "untrusted") -> li
                 "--code-trust", trust]
     if verb == "gates":
         return ["gates"]
-    if verb == "report":
+    if verb in ("report", "report --next", "execute-gates --report"):
         result = tmp_path / "result.json"
         result.write_text("{}", encoding="utf-8")
+        if verb == "report --next":
+            return ["report", spec, str(result), "--next"]
+        if verb == "execute-gates --report":
+            return ["execute-gates", spec, "--request", "req-0123456789abcdef",
+                    "--report", str(result)]
         return ["report", spec, str(result)]
     if verb == "resolve-effect":
         return ["resolve-effect", spec, "--operation", "op", "--decision", "approve",

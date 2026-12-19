@@ -192,7 +192,7 @@ grade a finding: every condition this skill's shaping review checks blocks
 exactly as it did.
 
 The answers available to a sustained finding are stated once, in the `work-loop`
-skill's DECIDE step. They are not restated here. Some of them land differently on
+skill's DECIDE step (`references/decide.md`). They are not restated here. Some of them land differently on
 an intent, because an intent carries no criterion set and almost nothing in it
 has a check beyond the sentence existing.
 

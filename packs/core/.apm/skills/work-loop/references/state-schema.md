@@ -164,7 +164,13 @@ The closed budget has `schema_version: 1`, `kind: "review-budget.v1"`, and
 `review_run_id`. `rounds` maps `spec-stage` and `implementation` to nonnegative
 counts; `repairs` maps finding classes to counts. `active_hours` is finite and
 nonnegative; `retries`, `finding_records`, and `failed_task_gates` are
-nonnegative integers. `code_review_rounds` maps unit identities to counts.
+nonnegative integers. `code_review_rounds` maps unit identities to counts; it
+is kept for record compatibility and decides no refusal. Code-review rounds
+are bounded for every unit by the budget's phase limit (refusal once three
+rounds leave findings open), its repairs limit and its retained caps, and for
+unprotected units also by the supervisor's `code_review_round_cap`. A
+one-round owner extension lifts the phase and repairs limits; the retained
+caps refuse when a round is recorded.
 `phases` maps each phase to `subject` (text or null) and `open_findings`, whose
 entries have `fingerprint` and nullable `rule_ref`. `last_phase` is a phase or
 null. `extension` is null or `{phase, round, authority_ref}`, binding the next
