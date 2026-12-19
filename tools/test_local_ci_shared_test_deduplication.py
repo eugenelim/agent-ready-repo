@@ -1926,9 +1926,9 @@ def test_workspace_status_direct_and_pytest_share_one_case_registry() -> None:
 def test_workspace_status_runtime_skip_is_a_failure_for_both_adapters() -> None:
     """An undeclared environment skip cannot make either owner route green."""
     module = _load_module(SHARED_TESTS[3], "_shared_workspace_skip_contract")
-    old_anchor = module._WORK_LOOP_MD
+    old_anchor = module._WORK_LOOP_STEP0_MD
     old_env = os.environ.get(module._SKIP_ANCHOR_ENV)
-    module._WORK_LOOP_MD = REPO_ROOT / "missing-work-loop-contract-anchor.md"
+    module._WORK_LOOP_STEP0_MD = REPO_ROOT / "missing-work-loop-contract-anchor.md"
     os.environ[module._SKIP_ANCHOR_ENV] = "1"
     try:
         try:
@@ -1950,7 +1950,7 @@ def test_workspace_status_runtime_skip_is_a_failure_for_both_adapters() -> None:
         finally:
             module.CASES = old_cases
     finally:
-        module._WORK_LOOP_MD = old_anchor
+        module._WORK_LOOP_STEP0_MD = old_anchor
         if old_env is None:
             os.environ.pop(module._SKIP_ANCHOR_ENV, None)
         else:
