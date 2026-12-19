@@ -149,7 +149,7 @@ def test_route_mode_offers_instead_of_acting_and_asks_one_question() -> None:
 # or deletion here must be a deliberate edit to this list.
 MOVED_FILES = (
     "assets/intent-template.md",
-    "examples/feature-intent-to-brief.md",
+    "examples/feature-intent-to-delivery-contract.md",
     "references/agentbundle-layout.md",
     "references/current-state-inputs.md",
     "references/digital-experience-contract.md",
