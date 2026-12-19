@@ -7,7 +7,7 @@ and the existing verification ledger.
 
 > **Loaded when:** a pre-EXECUTE review trigger fires during PLAN — a **spec
 > amendment** or a **structural change** (adversarial), or the
-> **security-boundary** trigger (secure-design). `SKILL.md` keeps the triggers
+> **security-boundary** trigger (secure-design). `loop-procedure.md` keeps the triggers
 > and the one-line dispatch; the depth — how the reviewer measures, the plan
 > change rules, the approval path, the Profile-A opt-out, and the infra-mandatory
 > secure-design pass — lives here. Pre-EXECUTE review happens before `start`, so
@@ -186,8 +186,9 @@ Before another review dispatch, stop at three rounds in a phase with sustained
 findings still open, or at two repairs of one class. The tool refuses
 `review-budget-exhausted` with the limit and open findings; it never records
 clean because the budget ran out. The retained guards still apply: five
-findings records per review run, five failed task gates per admitted run, and
-two code-review rounds per unprotected unit. The phase limit is checked before
+findings records per review run and five failed task gates per admitted run.
+Supervised code-review rounds are bounded by the supervisor's
+`code_review_round_cap`, not by this budget. The phase limit is checked before
 the five-record limit when both bind. The old `max_review_retries` check also
 keeps its configured scope.
 

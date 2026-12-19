@@ -20,6 +20,8 @@ PACK_ROOT = Path(__file__).resolve().parents[3]
 WORK_LOOP = PACK_ROOT / ".apm" / "skills" / "work-loop"
 NEW_SPEC = PACK_ROOT / ".apm" / "skills" / "new-spec"
 SKILL = WORK_LOOP / "SKILL.md"
+# The supervised procedure (Step 0 through FIX) moved out of SKILL.md.
+LOOP_PROCEDURE = WORK_LOOP / "references" / "loop-procedure.md"
 SUPERVISOR_REFERENCE = WORK_LOOP / "references" / "supervisor.md"
 VERBS = ("start", "next", "report", "status", "resolve-effect")
 
@@ -84,9 +86,9 @@ def test_each_engine_owned_action_names_a_supervisor_verb() -> None:
     reference = SUPERVISOR_REFERENCE.read_text(encoding="utf-8")
     for verb in VERBS:
         assert f"`{verb}" in reference, verb
-    skill = SKILL.read_text(encoding="utf-8")
+    procedure = LOOP_PROCEDURE.read_text(encoding="utf-8")
     for verb in SKILL_VERB_COMMANDS:
-        assert f"work-supervisor.py' {verb}" in skill, verb
+        assert f"work-supervisor.py' {verb}" in procedure, verb
 
 
 def _without(rows: dict[str, str], text: str) -> dict[str, str]:
@@ -382,7 +384,7 @@ def test_the_refusal_table_has_one_home() -> None:
 
 
 OPEN_ATTEMPT_POINTERS = (
-    "SKILL.md", "references/tdd-stubs.md", "references/delivery-contract-lifecycle.md",
+    "references/loop-procedure.md", "references/tdd-stubs.md", "references/delivery-contract-lifecycle.md",
 )
 
 
@@ -396,3 +398,6 @@ def test_the_open_attempt_rule_has_one_owner_and_three_short_pointers() -> None:
         around = text[text.index(statements[0]) : text.index(statements[0]) + 400]
         assert "supervisor.md" in around, relative
         assert "attempt-residue" not in text, relative
+    # SKILL.md handed its pointer to the procedure reference; it still must not
+    # restate the owner's residue rule.
+    assert "attempt-residue" not in SKILL.read_text(encoding="utf-8")

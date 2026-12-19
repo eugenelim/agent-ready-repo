@@ -5194,10 +5194,10 @@ def extract_repo_backlog(workspace: dict) -> list[RepoBacklogEntry]:
 def extract_top_level_backlog(workspace: dict) -> list[ShapingEntry]:
     """Extract typed shaping entries from [backlog].open.
 
-    work-loop's shaping-item guard (SKILL.md §0 step 2) checks this list in addition
-    to per-initiative shaping queues. Only entries with an explicit shaping type
-    (shape | research | strategy | signal | design) are returned; untyped dict entries
-    and ordinary build-backlog items without a type field are excluded.
+    work-loop's shaping-item guard (references/loop-procedure.md, Step 0) checks this
+    list in addition to per-initiative shaping queues. Only entries with an explicit
+    shaping type (shape | research | strategy | signal | design) are returned; untyped
+    dict entries and ordinary build-backlog items without a type field are excluded.
     """
     backlog_section = workspace.get("backlog", {})
     if not isinstance(backlog_section, dict):

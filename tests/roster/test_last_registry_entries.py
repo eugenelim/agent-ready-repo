@@ -58,8 +58,10 @@ _STATUS_FILES = (
     "packs/core/.apm/skills/workspace-status/SKILL.md",
     "packs/core/.apm/skills/workspace-status/references/mutate.md",
 )
+# work-loop's anchor rule moved with GATES from SKILL.md into the procedure reference.
+_WORK_LOOP_ANCHOR_STALE = "deferral anchors resolving through `[backlog]."
 _ANCHOR_FILES = {
-    "packs/core/.apm/skills/work-loop/SKILL.md": "deferral anchors resolving through `[backlog].",
+    "packs/core/.apm/skills/work-loop/references/loop-procedure.md": _WORK_LOOP_ANCHOR_STALE,
     "packs/core/.apm/skills/new-spec/references/spec-and-plan-contract.md":
         "resolve through an entry in `workspace.toml [backlog].open`",
     "packs/core/.apm/agents/adversarial-reviewer.md":
@@ -139,6 +141,13 @@ def test_ac0014_anchor_rules_resolve_through_captured_files() -> None:
         text = _flat(path)
         assert stale not in text, path
         assert "docs/product/captured/" in text, path
+    # The rest of work-loop's skill body must not bring the stale rule back either.
+    for path in (
+        "packs/core/.apm/skills/work-loop/SKILL.md",
+        "packs/core/.apm/skills/work-loop/references/decide.md",
+        "packs/core/.apm/skills/work-loop/references/finish-checklist.md",
+    ):
+        assert _WORK_LOOP_ANCHOR_STALE not in _flat(path), path
 
 
 def test_ac0018_brief_lists_the_spec_and_names_it_beside_two_items() -> None:

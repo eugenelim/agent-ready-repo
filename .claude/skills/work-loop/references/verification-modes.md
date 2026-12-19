@@ -1,14 +1,14 @@
-# verification-modes — doctrine for the modes that need more than SKILL.md
+# verification-modes — doctrine for the modes that need more than the loop procedure
 
 > **Loaded when:** a plan task picks a verification mode whose doctrine runs
-> longer than `work-loop` SKILL.md can carry: **visual / manual QA** (UI
+> longer than `work-loop`'s `loop-procedure.md` can carry: **visual / manual QA** (UI
 > rendering, an end-to-end UX flow, or any artifact a user invokes directly: a
 > CLI, a library's public API, an agent or skill, a service endpoint),
-> **behavior pin**, or **measurement**. `work-loop` PLAN step 7 owns the mode
+> **behavior pin**, or **measurement**. `loop-procedure.md` PLAN step 7 owns the mode
 > list; infra/deploy has its own depth in
 > [`infra-verification.md`](infra-verification.md).
 > **What this is:** the progressive-disclosure depth behind those modes.
-> `SKILL.md` keeps the load-bearing one-liner for each; the full doctrine lives
+> `loop-procedure.md` keeps the load-bearing one-liner for each; the full doctrine lives
 > here. For visual / manual QA that means the per-surface shapes, the
 > accelerants, when to automate, and the exploratory flavor. It also holds the
 > doctrine for verify entries: saved recipes for driving a surface.

@@ -1438,6 +1438,7 @@ def new_review_budget(review_run_id: str) -> dict[str, Any]:
         "schema_version": 1, "kind": "review-budget.v1", "review_run_id": review_run_id,
         "rounds": dict.fromkeys(REVIEW_PHASES, 0), "repairs": {},
         "active_hours": 0.0, "retries": 0, "finding_records": 0,
+        # code_review_rounds is kept for record compatibility; no refusal reads it.
         "failed_task_gates": 0, "code_review_rounds": {},
         "phases": {p: {"subject": None, "open_findings": []} for p in REVIEW_PHASES},
         "extension": None, "last_phase": None,
@@ -1511,16 +1512,13 @@ def extend_review_budget(
 
 
 def review_budget_refusal(
-    budget: dict[str, Any], *, phase: str, unit: str | None = None,
-    protected: bool = False, has_open_findings: bool | None = None,
-    retained_caps: bool = True,
+    budget: dict[str, Any], *, phase: str, retained_caps: bool = True,
 ) -> dict[str, Any] | None:
     """The next dispatch's refusal, with phase limits ahead of retained caps."""
     validate_review_budget(budget)
     if phase not in REVIEW_PHASES:
         raise ArtifactError("invalid-review-budget")
     opened = budget["phases"][phase]["open_findings"]
-    code_findings_open = bool(opened) if has_open_findings is None else has_open_findings
     extension = budget["extension"]
     extended = extension is not None and (
         extension["phase"] == phase and extension["round"] == budget["rounds"][phase] + 1
@@ -1536,9 +1534,6 @@ def review_budget_refusal(
             limit = "finding-records"
         elif phase == "implementation" and budget["failed_task_gates"] >= 5:
             limit = "failed-task-gates"
-        elif (phase == "implementation" and unit is not None and not protected
-              and code_findings_open and budget["code_review_rounds"].get(unit, 0) >= 2):
-            limit = "code-review-rounds"
     if limit is None:
         return None
     all_open = {
@@ -1572,10 +1567,9 @@ def _advance_review_budget(
 def record_review_round(
     budget: dict[str, Any], *, phase: str, subject: str,
     findings: list[dict[str, Any]], active_seconds: float = 0,
-    unit: str | None = None, protected: bool = False,
 ) -> dict[str, Any]:
     """Count one accepted record; format rejection never calls this function."""
-    refusal = review_budget_refusal(budget, phase=phase, unit=unit, protected=protected)
+    refusal = review_budget_refusal(budget, phase=phase)
     if refusal is not None:
         raise ArtifactError(refusal["code"])
     if (not isinstance(subject, str) or not subject

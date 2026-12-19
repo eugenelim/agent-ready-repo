@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
-WORK_LOOP = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# DECIDE moved out of SKILL.md into its own reference.
+WORK_LOOP = PACK_ROOT / ".apm/skills/work-loop/references/decide.md"
 
 RUNGS = (
     "drop-the-claim",
@@ -30,7 +31,8 @@ CLASSIFICATION = (
 def _decide() -> str:
     """Return the one DECIDE section from the shipped work-loop skill."""
     text = WORK_LOOP.read_text(encoding="utf-8")
-    match = re.search(r"^## Step 5\. DECIDE$.*?(?=^## )", text, re.M | re.S)
+    # DECIDE is the last H2 in its reference, so it may run to end of file.
+    match = re.search(r"^## Step 5\. DECIDE$.*?(?=^## |\Z)", text, re.M | re.S)
     assert match is not None
     return match.group()
 

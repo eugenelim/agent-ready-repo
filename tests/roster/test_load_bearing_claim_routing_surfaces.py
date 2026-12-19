@@ -28,10 +28,13 @@ _SCAN_ROOTS = ("packs/core/.apm/skills", "guides")
 
 # AC-0002's consuming surfaces and the anchor each must carry.
 _ANCHOR = "load-bearing-claim-routing"
+# work-loop's pointer moved with PLAN from SKILL.md into the procedure reference.
 _POINTER_SURFACES = (
-    "packs/core/.apm/skills/work-loop/SKILL.md",
+    "packs/core/.apm/skills/work-loop/references/loop-procedure.md",
     "guides/core/reference/plan-and-execute-details.md",
 )
+# SKILL.md no longer carries the pointer, and still must carry no row.
+_NO_ROW_SURFACES = (*_POINTER_SURFACES, "packs/core/.apm/skills/work-loop/SKILL.md")
 
 # AC-0006's routing-input key set. Written here, never read from the table:
 # a domain taken from the artifact under test cannot fail.
@@ -104,7 +107,7 @@ class PointerSurfacesCarryTheAnchorAndNoRow(unittest.TestCase):
                 self.assertIn(_ANCHOR, body)
 
     def test_no_surface_carries_a_routing_table_row(self) -> None:
-        for rel in _POINTER_SURFACES:
+        for rel in _NO_ROW_SURFACES:
             with self.subTest(surface=rel):
                 rows = _routing_table((_REPO / rel).read_text(encoding="utf-8"))
                 self.assertEqual({}, rows, "a pointer carries no table row")

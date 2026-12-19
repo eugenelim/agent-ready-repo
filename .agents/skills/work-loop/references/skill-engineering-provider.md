@@ -1,7 +1,7 @@
 # Skill-engineering provider handoff
 
 Load when the task concerns a skill, a skill script or evaluation,
-agent-loop orchestration, a hook, or a plugin. `SKILL.md` Step 1 PLAN owns
+agent-loop orchestration, a hook, or a plugin. `loop-procedure.md` Step 1 PLAN owns
 the predicate and forbids any provider contact before this file is loaded;
 this file owns selection, the request, containment, refusal, and the closed
 diagnostic set.

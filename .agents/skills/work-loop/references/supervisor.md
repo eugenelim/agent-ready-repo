@@ -25,7 +25,9 @@ standard library alone (Python 3.11 or later):
 | `start <spec-dir> --intent code\|spec-plan --code-trust trusted\|untrusted --authority-ref owner[:<hex>] --review-authority-ref plan-reviewer[:<hex>] --approved-spec-digest <64 hex> --approved-plan-digest <64 hex>` | Reads the approved spec and plan, checks them against the two digests, appends the approval pair in one commit, and answers `{"status": "admitted" \| "current" \| "terminal", "run_id", "sequence"}`. A `spec-plan` intent ends terminal with no tasks. Running it again on an admitted run answers `current`. Both digest arguments are required whenever `start` records an approval pair, and are ignored when it answers `current`. |
 | `next <spec-dir>` | Derives the one current action and answers `{"request": {...}}`, `{"terminal": true}`, or `{"refusal": {...}}`. It also commits a pending controller plan edit and the supervisor's own red proofs and effect intents. |
 | `report <spec-dir> <result.json>` | Admits one result for the current request and answers `{"admitted": "<step>"}`, or refuses and commits nothing from it. |
+| `report <spec-dir> <result.json> --next` | Runs `report`; once the result is admitted, also runs `next` on fresh state in the same call and prints `{"admitted": "<step>", "next": <what `next` prints>}`. It exits as `next` would, 1 when that part refuses. A refused report prints the refusal, exits 1, and leaves the open attempt as it was. |
 | `execute-gates <spec-dir> --request <id>` | Runs the approved commands for the current `implement-task` or `run-gates` issuance and answers `{"execution": {...}}`. Inspect `execution.outcome`; exit 0 alone does not mean the gates passed. See [Observed gates](#observed-gates). |
+| `execute-gates <spec-dir> --request <id> --report <result.json>` | Validates the result first and refuses, running no gate command, unless the open request is `implement-task` and the result is an `implement-task` result naming the current run and that request. It then runs `execute-gates`. A `passed` outcome also runs `report` and prints `{"execution": {...}, "admitted": "<step>"}`; any other outcome prints only the execution, records no report, leaves the issuance open, and exits as plain `execute-gates` does; if `report` then refuses, it prints `{"execution": {...}, "refusal": {...}}` and exits 1, the issuance stays open, and a corrected `report` can follow. |
 | `correct-task <spec-dir> --task <task-id-or-Tn> --reason <text>` | Opens an owner decision for an admitted task; see [Correcting an admitted task](#correcting-an-admitted-task). |
 | `commit-record <spec-dir> --manifest <file>` | Commits the controller's exact declared record bytes plus an audit row; see [Controller record commits](#controller-record-commits). |
 | `run-concurrent <spec-dir> --request <id>` | Blocks while it runs the one `run-concurrent` request `next` issued: spawns the run's pinned launcher, checks its containment attestation before releasing the worker, reads the one access line the launcher sends at the end, ingests the attempt directory itself, and integrates the result in floor order (by exact source only when its access attestation is incomplete). A request runs once: a second invocation refuses `request-consumed` and spawns nothing. Answers `{"run_concurrent": {"outcome": "landed" \| "held" \| "conflict" \| "floor" \| "cancelled" \| "residue", ...}}`, or `"batch"` with one such entry per attempt. |
@@ -364,6 +366,7 @@ never asserts them.
 | `run-gates` | Use [Observed gates](#observed-gates), and check each acceptance criterion in `criteria` against the real artifact. | `{"gate": {"passed": ...}, "criteria": [{"criterion_ref": "AC-0001", "outcome": "pass"\|"fail"}]}` |
 | `review-role` with `candidates` | Choose which conditional reviewer roles this change reaches, from `review-rules.json`. | `{"selection": {"selected": [...], "omitted": [{"role", "reason"}], "protected_classes": [...], "authority_ref": "controller:<hex>"}}`; `protected_classes` is required, and `"review_tier": "full"` is optional |
 | `review-role` with `role` | Dispatch that reviewer for the `review_subject`, persist its return, and shape it as a typed report bound to that subject. | `{"report": {...}}`, a typed review report |
+| `review-batch` | Two or more roles are due on one review subject, listed in `roles`. Dispatch a fresh reviewer for each role, as for `review-role` with a `role`, and shape each return as that role's typed report. | `{"reports": [{"role": "...", "report": {...}}, ...]}`: exactly one entry per role in `roles` |
 | `assess-finding` | Judge whether the named finding's actual failure is real, from the repository, as a typed assessment. | `{"assessment": {...}}` |
 | `external-effect` | Perform the named effect once (a push, a publish) and record its receipt. | `{"effect": {"outcome": "completed"\|"not-executed", "receipt_ref": "..."}}` |
 | `effect-query` | Ask the effect's source whether it already happened. | `{"effect": {"outcome": "running"\|"present"\|"absent"\|"unknowable", "receipt_ref": "..."}}` |
@@ -372,8 +375,19 @@ never asserts them.
 | `human-decision` | Put the `question` to the named human. See [Human decisions](#human-decisions). | `{"decision": {...}}`, only for the reasons below |
 
 A request for a worker (`write-stub`, `implement-task`, `review-role` with a
-role, `assess-finding`) opens an **attempt**. A `run-gates` or `regenerate`
+role, `review-batch`, `assess-finding`) opens an **attempt**. A `run-gates` or `regenerate`
 request is checked the same way.
+
+A `review-batch` is one attempt and one result. The request id is
+`review-batch:<fp24>:<n>:<roles8>`: `<n>` counts the `review:` commits already recorded on the
+subject, and `<roles8>` hashes the sorted role names, so an unchanged state re-issues the same id
+and a later or partial batch gets a new one. `report` checks every role before it commits any:
+a missing role, an extra role, or one report that admission would refuse refuses the whole result
+(`invalid-result` or `review-record-refused`) and records nothing. It then commits each role in
+`roles` order as its own `review` step, `review:<role>:<fp24>:<seq>`, as that role's report
+alone would. If admission stops between commits, `next` asks for only the roles still unrecorded.
+Assess requests follow once every role is recorded. A reviewer that changes a trusted path
+refuses the whole attempt, which is how reviewers stay read-only.
 
 ### Observed gates
 
@@ -417,7 +431,9 @@ summed running time**, with at most **1 MiB combined stdout and stderr per
 command**. Timeout, output overflow, interruption, or failed cleanup yields
 no passing proof. A normal unexpected exit still allows later commands to run.
 Check `execution.outcome` (`passed` or `failed`); on failure report
-`gate.passed: false` through the existing failure path.
+`gate.passed: false` through the existing failure path. The controller inspects a gate
+execution's outcome before reporting, except through `execute-gates --report`, which
+reports only a passed outcome.
 
 Task candidates start from HEAD and add only task-owned changes. Valid approved
 `Writes` entries select exact files or `root/**` subtrees; invalid entries refuse.
@@ -529,7 +545,7 @@ counts toward the retry cap; the supervisor then reissues the task.
 
 Review closes only from the supervisor's structured review readiness, never from
 a reviewer's prose. The supervisor asks for a selection first, then one
-`review-role` request per selected role, then one `assess-finding` request per
+`review-role` request per selected role (one `review-batch` when several are due together), then one `assess-finding` request per
 finding. The review stage is satisfied when every selected role has a current
 typed report, every finding has an assessment, and every supported finding is
 fixed by a fresh report or accepted as a risk.
@@ -574,13 +590,21 @@ Turning it on is a maintainer decision, made after the prose scan is hardened.
 | `wording-only` | Plain prose in allowlisted files only, with no open finding. Ships off. | No unprotected role. |
 | `rebase` | The same change on a new base, with no open finding | One delta pass from `adversarial-reviewer`. |
 | `minor-fix` | A small repair, at most `minor_fix_max_lines` lines, to paths the anchor already changed, with a finding open | One delta pass from each unprotected role that holds an open finding. |
-| `full` | Anything else | Every selected role. |
+| `full` | Anything else | Every selected role. A delta pass for each unprotected role when the line ceiling, or a path outside the anchor set, alone kept the repair from `minor-fix`. |
 
 A role a tier excuses stands on its latest report through a supervisor-written
 `review-carry.v1` record. You never write one. A delta pass is a `review-role`
-request with `delta_base` (the anchor result) and `repair_finding_ids` (the
-role's open findings, empty for a rebase). Review that commit range, and report
-on whether those findings are fixed and on anything the range adds.
+request (a `review-role`, or the entry for that role in a `review-batch`) with
+`delta_base` and `repair_finding_ids` (the role's open findings, empty for a
+rebase). On `rebase`, `delta_base` is the anchor result. On `minor-fix`, and on
+`full` when the line ceiling or a path outside the anchor set alone failed,
+`delta_base` is the result commit that role's latest admitted report reviewed: the
+result the supervisor issued that request against, which it records on the
+report's own commit. Review that commit range, and report on whether those
+findings are fixed and on anything the range adds. A role the supervisor cannot
+tie to such a commit that is still an ancestor of the current result, and every
+role under any other `full` reason, gets the whole change with no `delta_base`.
+A result you write never sets `delta_base`.
 
 Every selection answer declares `protected_classes`: any of `security-boundary`,
 `data-durability`, `migration`, `public-interface`, and
@@ -604,6 +628,26 @@ supported finding open, the supervisor issues a `review-cap` human decision
 instead of `review-not-eligible`, listing each open finding in `open_findings`
 by `cap_ref`, `role`, and `evidence_sequence`. A protected unit never reaches
 this unit cap; the cumulative phase and repair budget still applies. See [Human decisions](#human-decisions) for the answers.
+
+A review that stops converging opens a `review-stall` human decision before the
+cap does. A round's count is the number of supported findings in that round's
+reports. The review is stalled when each of the three most recent rounds has a
+count of at least 1 and the newest round's count is at least the count of the
+round two before it. It is the comparison the session route reads from the
+verification ledger ([review stall](session-loop.md#review-stall)). Only
+rounds that close after the latest `review-stall` answer count; a `review-cap`
+answer does not reset them. The check runs immediately before the cap check and
+applies to protected units too, so a unit that would raise both opens the stall.
+The stall decision lists `open_findings` by `cap_ref` only, takes the cap's
+answers under the same authorities and refusals (including the refusal of
+`accept-risk` on an exhausted budget), and its `extend-review` answer raises the
+round cap by one round as the cap's does. A finding that cannot be tied to its
+report leaves the supervisor on `review-not-eligible`.
+
+Each cap bounds one route. `code_review_round_cap` bounds supervised code
+review. `max_review_retries` bounds pre-approval, light-mode and spec-stage
+review recorded through `review-artifact.py record`. The cumulative budget below
+carries no code-review round limit of its own.
 
 #### Cumulative review budget
 
@@ -737,6 +781,7 @@ human's authority reference; never invent one.
 | --- | --- | --- |
 | `review-not-eligible` | `owner` for `reselect-review`, a `risk-owner` for `accept-risk` | Report `{"decision": {"decision": "reselect-review", "authority_ref": "owner:<hex>", "selection_key": "<from the request>"}}`, or `{"decision": {"decision": "accept-risk", "authority_ref": "risk-owner:<hex>", "finding_ids": [...]}}`. |
 | `review-cap` | `owner` for `extend-review` and `reselect-review`; `risk-owner` for `accept-risk` only without budget exhaustion | A request carrying `budget_reason: "review-budget-exhausted"` refuses `accept-risk`. Replaces `review-not-eligible` at the round cap. Report `{"decision": {"decision": "accept-risk", "authority_ref": "risk-owner:<hex>", "finding_ids": ["cap-finding:<hex>", ...]}}` naming `cap_ref` values from the request's `open_findings`, and only those, or `{"decision": {"decision": "extend-review", "authority_ref": "owner:<hex>"}}` to allow exactly one more round, or `{"decision": {"decision": "reselect-review", "authority_ref": "owner:<hex>", "selection_key": "<from the request>"}}`. Any other answer leaves the findings open and the same request outstanding. |
+| `review-stall` | Same as `review-cap` | Same answers, authorities and refusals as `review-cap`, over the request's `open_findings` `cap_ref` values. Opens before `review-cap` when both would fire. `extend-review` raises the round cap by one round; a `review-stall` answer starts a fresh three-round stall window. |
 | `task-correction` | `owner` | See [Correcting an admitted task](#correcting-an-admitted-task); confirmation must bind the request's target commit. |
 | `replan-confirmation` | `owner` | See [Recovering from a stub that is not red](#recovering-from-a-stub-that-is-not-red). |
 | `history-adoption` | `owner` | `HEAD` or the product ref holds a commit the run never recorded: a rebase, an amend, a reset past a step, a commit of yours, or a commit on the run's last recorded value. That last case may be a step the supervisor was committing when it was cut off after its refs moved, or a commit made outside the supervisor; the supervisor cannot tell which and says so. The request names the `HEAD` commit (`head_commit`), how many product paths it would change (`changed_path_count`, with at most 20 in `changed_paths`), and whether it would change a file in the spec directory (`spec_dir_changed`). Nothing is committed until the owner answers. The question always gives the restore exit: put the product ref (when the run has one) and `HEAD` back on the recorded value with the command it prints, after which the run carries on and a step the supervisor was committing is rebuilt. It offers `adopt-history` (`{"decision": {"decision": "adopt-history", "authority_ref": "owner:<hex>", "commit": "<head_commit>"}}`) only when that answer would be admitted, never when the history changes `delivery/`, which most steps the supervisor committed do. A `regenerate` step changes only installed-skill files, so a cut-off one is offered adoption too; adopting it records a `reanchor` on `HEAD` that holds the install, after which the run carries on and no second `regenerate` step is made. With an attempt open the answer is `attempt-residue`, and the same restore ends it. Adopting records one `reanchor` step: with `HEAD` past the recorded value, the product ref moves to it; with `HEAD` still on the recorded value, `HEAD` stays and the product ref's unrecorded step is replaced by the `reanchor` on `HEAD`, dropping that step's changes. If it changes the product or the spec directory, gates and reviews run again. |

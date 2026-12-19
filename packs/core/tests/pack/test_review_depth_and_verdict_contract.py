@@ -11,6 +11,12 @@ QUALITY = APM_ROOT / "agents" / "quality-engineer.md"
 OPERATIONAL_SAFETY = APM_ROOT / "skills" / "operational-safety"
 WORK_LOOP = APM_ROOT / "skills" / "work-loop" / "SKILL.md"
 WORK_LOOP_REFS = APM_ROOT / "skills" / "work-loop" / "references"
+# The supervised procedure, DECIDE, and the finish checklist moved out of
+# SKILL.md into these references; SKILL.md routes to each.
+LOOP_PROCEDURE_REF = WORK_LOOP_REFS / "loop-procedure.md"
+DECIDE_REF = WORK_LOOP_REFS / "decide.md"
+FINISH_CHECKLIST_REF = WORK_LOOP_REFS / "finish-checklist.md"
+SKILL_BODY = (WORK_LOOP, LOOP_PROCEDURE_REF, DECIDE_REF, FINISH_CHECKLIST_REF)
 ADJUDICATION_REF = WORK_LOOP_REFS / "finding-adjudication.md"
 VERDICT_REF = WORK_LOOP_REFS / "review-verdict-record.md"
 # The review request, recording, and refusal sequence is disclosed progressively
@@ -54,7 +60,7 @@ LEGACY_REVIEW_MODES = """You handle three code-facing modes — sometimes one, o
     or new top-level directory. The trigger is the plan's task shape,
     not a spec edit.
 
-  The work-loop skill's PLAN step enumerates the four trigger conditions
+  The work-loop skill's PLAN step (`references/loop-procedure.md`) enumerates the four trigger conditions
   and the standard to measure against — the spec's Agent Rules section,
   headed `Boundaries` in specs authored before this rename, if present;
   otherwise a documented fallback chain. That section is the
@@ -431,20 +437,22 @@ def test_work_loop_routes_to_the_contracts_it_no_longer_inlines() -> None:
         # Routed from Step 4/5 prose and from the conditional-reference table.
         assert skill.count(target) >= 2, target
 
-    # Mandatory gateway obligation stays inline.
-    assert "finding-adjudicator" in skill
-    assert "loud stop" in skill
+    # Mandatory gateway obligation stays inline in the REVIEW step it governs.
+    procedure = _flat(LOOP_PROCEDURE_REF)
+    assert "finding-adjudicator" in procedure
+    assert "loud stop" in procedure
 
-    # The verdict obligation and its four states stay inline.
-    assert "exactly one fenced `json review-verdict.v1` block" in skill
+    # The verdict obligation and its four states stay inline in DECIDE.
+    decide = _flat(DECIDE_REF)
+    assert "exactly one fenced `json review-verdict.v1` block" in decide
     for state in ("BLOCKED", "CHANGES_REQUIRED",
                   "READY_WITH_RESIDUAL_RISK", "READY"):
-        assert state in skill
-    assert "human merge decision" in skill
+        assert state in decide
+    assert "human merge decision" in decide
 
 
 def test_work_loop_adjudication_gateway_is_mandatory_and_per_report() -> None:
-    text = _flat_all(WORK_LOOP, ADJUDICATION_REF)
+    text = _flat_all(*SKILL_BODY, ADJUDICATION_REF)
 
     assert "finding-adjudicator" in text
     assert "loud stop" in text
@@ -461,7 +469,7 @@ def test_work_loop_adjudication_gateway_is_mandatory_and_per_report() -> None:
 
 
 def test_work_loop_emits_closed_categorical_verdict_without_score_authority() -> None:
-    text = _flat_all(WORK_LOOP, VERDICT_REF, ADJUDICATION_REF, SUPERVISOR_REF)
+    text = _flat_all(*SKILL_BODY, VERDICT_REF, ADJUDICATION_REF, SUPERVISOR_REF)
 
     assert "```json review-verdict.v1" in text
     for state in (

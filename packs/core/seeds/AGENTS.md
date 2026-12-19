@@ -99,6 +99,14 @@ If it has none, [`docs/README.md`](docs/README.md) is an optional starting point
 to adopt with maintainer approval, not an authority that outranks existing
 guidance.
 
+## Working in a session
+
+- Wait on a job with one blocking command that returns when it finishes: a process exit, a file appearing, a log pattern, or a final check result. Do not check on it turn by turn.
+- Read a large log or output through a filter, such as errors, the last lines, or counts. Keep what enters the context short.
+- Do not re-read a file you already have unless it changed.
+- A message that only informs needs no reply.
+- In a long session, after a compaction or a clear, resume from the handoff note or ledger instead of re-reading specs and reports.
+
 ## Build and test commands
 
 ```bash

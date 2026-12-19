@@ -138,7 +138,7 @@ exit never passes. See work-loop/references/supervisor.md, Observed gates.
 ## Testing Strategy
 
 Name the verification mode(s) this spec uses. The
-`work-loop` skill's PLAN step 7 defines the modes; common ones:
+`work-loop` skill's `references/loop-procedure.md` PLAN step 7 defines the modes; common ones:
 
 - **TDD** — for logic with a compressible invariant.
 - **Goal-based check** — a one-liner verifies the outcome (a build

@@ -17,6 +17,8 @@ SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop"
 TEMPLATE = SKILL / "assets" / "pull-request-template.md"
 REFERENCE = SKILL / "references" / "pr-authoring.md"
 SKILL_MD = SKILL / "SKILL.md"
+# The Finish checklist, including its pull-request item, moved out of SKILL.md.
+FINISH_CHECKLIST = SKILL / "references" / "finish-checklist.md"
 SUPERVISOR = SKILL / "references" / "supervisor-mode.md"
 
 EXPECTED_HEADINGS = [
@@ -280,7 +282,7 @@ def _decision_rows() -> list[dict[str, str]]:
     authentication succeeds`. Fields end that: a row is `when | offer | message
     | record`, and every value is compared against an allowed set.
     """
-    body = _read(SKILL_MD).split("<!-- pr-capability-decision:start -->", 1)[1]
+    body = _read(FINISH_CHECKLIST).split("<!-- pr-capability-decision:start -->", 1)[1]
     body = body.split("<!-- pr-capability-decision:end -->", 1)[0]
     rows = []
     for raw in body.splitlines():
@@ -392,7 +394,7 @@ def test_the_finish_item_names_no_forbidden_command_where_it_decides():
     name `gh auth status`, because explaining why a status is read is not
     reading one.
     """
-    item = _finish_item(_read(SKILL_MD))
+    item = _finish_item(_read(FINISH_CHECKLIST))
     decision = item.split("<!-- pr-capability-decision:start -->", 1)[1]
     decision = decision.split("<!-- pr-capability-decision:end -->", 1)[0]
     lowered = _flat(decision).lower()
@@ -410,7 +412,7 @@ def test_the_repositorys_own_template_is_authoritative():
     a body in a shape their repository does not use — and would contradict the
     install step that deliberately kept theirs.
     """
-    item = _flat(_finish_item(_read(SKILL_MD))).lower()
+    item = _flat(_finish_item(_read(FINISH_CHECKLIST))).lower()
     assert "this repository's own pull-request template" in item
     assert "fall back" in item
 

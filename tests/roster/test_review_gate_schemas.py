@@ -85,6 +85,14 @@ VALID = {
     "selection result with authorization": (RESULT, lambda: _result(
         "review-role", selection={**_selection(), "authorized_by": "decide:review-not-eligible:1"})),
     "report result": (RESULT, lambda: _result("review-role", report={"report_id": "x"})),
+    "review-batch request": (REQUEST, lambda: {
+        "schema_version": 1, "request_id": "review-batch:fp:0:0123abcd", "run_id": "run-1",
+        "spec": "docs/specs/example", "kind": "review-batch", "stage": "reviewing",
+        "roles": [{"role": r, "review_subject_fingerprint": "subject-1",
+                   "review_subject": _SUBJECT} for r in ("security-reviewer", "quality-engineer")]}),
+    "review-batch result": (RESULT, lambda: _result("review-batch", reports=[
+        {"role": "security-reviewer", "report": {"report_id": "x"}},
+        {"role": "quality-engineer", "report": {"report_id": "y"}}])),
     "reselect-review result": (RESULT, lambda: _result("human-decision", decision=_reselect())),
     "accept-risk result": (RESULT, lambda: _result("human-decision", decision=_accept_risk())),
 }

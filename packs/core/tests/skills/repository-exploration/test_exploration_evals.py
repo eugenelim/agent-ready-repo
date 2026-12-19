@@ -94,6 +94,7 @@ _EXPECTED_EVAL_IDS: tuple[str, ...] = (
     "refresh-and-mutating-request",
     "reader-file-text-as-data",
     "workflow-decision-dependents-no-provider",
+    "delegation-tier-gather-then-judge",
 )
 
 
@@ -279,6 +280,10 @@ _PINNED_EVAL_CASES: dict[str, tuple[tuple[str, ...], str]] = {
     "workflow-decision-dependents-no-provider": (
         ("evals/files/src-function-py.py",),
         "3a3130276b9e862888d53ebcb6bcc24af59bd410c18553b15522337dde78ddcc",
+    ),
+    "delegation-tier-gather-then-judge": (
+        ("evals/files/src-function-py.py",),
+        "bf7da0be9b9ad543877fb3b26acc5c9c539b70902870bc507c424b5927a92981",
     ),
 }
 

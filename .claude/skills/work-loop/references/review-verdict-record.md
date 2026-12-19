@@ -5,7 +5,7 @@ explicitly supervised runs and existing runs using this protocol. New session
 work uses [Session loop](session-loop.md), with the same required review depth
 and the existing verification ledger.
 
-Load when emitting or validating a review verdict record. `SKILL.md` states the
+Load when emitting or validating a review verdict record. [DECIDE](decide.md) states the
 obligation to emit one; this file owns the shape, the state precedence, and what
 counts as residual risk.
 
@@ -96,7 +96,7 @@ Each is closed on the same terms as the top level.
 
 `response` and `reason` are optional metadata recorded as a pair. For a
 sustained finding, `response` uses the token paired with an answer stated in
-[DECIDE](../SKILL.md#step-5-decide). `reason` records a non-empty ground for that
+[DECIDE](decide.md#step-5-decide). `reason` records a non-empty ground for that
 answer. Any unrecognised `response`, a `response` without a non-empty `reason`,
 and a `reason` without a `response` are each ignored with a note naming what was
 wrong, leaving the entry and the record valid.

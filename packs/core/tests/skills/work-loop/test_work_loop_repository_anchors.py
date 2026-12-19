@@ -3,7 +3,8 @@
 from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
-SKILL = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# PLAN, which carries the repository-anchor rules, moved out of SKILL.md.
+SKILL = PACK_ROOT / ".apm/skills/work-loop/references/loop-procedure.md"
 
 
 def test_work_loop_uses_bounded_repository_anchor_fallback() -> None:

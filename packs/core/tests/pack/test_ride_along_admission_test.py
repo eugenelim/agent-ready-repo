@@ -45,6 +45,9 @@ from pathlib import Path
 PACK_ROOT = Path(__file__).resolve().parents[2]
 APM_ROOT = PACK_ROOT / ".apm"
 SKILL = APM_ROOT / "skills" / "work-loop" / "SKILL.md"
+LOOP_PROCEDURE = APM_ROOT / "skills" / "work-loop" / "references" / "loop-procedure.md"
+DECIDE = APM_ROOT / "skills" / "work-loop" / "references" / "decide.md"
+FINISH_CHECKLIST = APM_ROOT / "skills" / "work-loop" / "references" / "finish-checklist.md"
 IMPLEMENTER = APM_ROOT / "agents" / "implementer.md"
 ADVERSARIAL = APM_ROOT / "agents" / "adversarial-reviewer.md"
 SUPERVISOR_MODE = APM_ROOT / "skills" / "work-loop" / "references" / "supervisor-mode.md"
@@ -66,7 +69,10 @@ CAPTURE_REFERENCE = APM_ROOT / "skills" / "work-loop" / "references" / "capture.
 _RETIRED = "".join(("capt", "ure", "-learnings"))
 _RETIRED_SPACED = "".join(("Capt", "ure", " learnings"))
 
-FOUR_SITES: tuple[Path, ...] = (SKILL, IMPLEMENTER, ADVERSARIAL, SUPERVISOR_MODE)
+FOUR_SITES: tuple[Path, ...] = (LOOP_PROCEDURE, IMPLEMENTER, ADVERSARIAL, SUPERVISOR_MODE)
+# The rest of the work-loop skill body: none of it carries a shipped clause, and
+# every check that forbids text at the four sites forbids it here too.
+SKILL_NON_CARRIERS: tuple[Path, ...] = (SKILL, DECIDE, FINISH_CHECKLIST)
 THREE_MIRRORS: tuple[Path, ...] = (IMPLEMENTER, ADVERSARIAL, SUPERVISOR_MODE)
 
 # --- The seven shipped clauses, exactly as `spec.md` § The shipped clauses
@@ -178,7 +184,7 @@ CAPTURE_HEADING = "Capturing and routing a note"
 
 # § Host markers, verbatim.
 HOST_ROWS: tuple[tuple[Path, str, tuple[str, ...]], ...] = (
-    (SKILL, "**Bundled-fixes carve-out.**", ("C1", "C2")),
+    (LOOP_PROCEDURE, "**Bundled-fixes carve-out.**", ("C1", "C2")),
     (IMPLEMENTER, "- **One task:**", ("C1", "C2", "C3")),
     (ADVERSARIAL, "4. **Scope.**", ("C1", "C2", "C3")),
     (SUPERVISOR_MODE, "\"Bundled fixes authorized per the carve-out in", ("C1", "C2", "C3")),
@@ -459,7 +465,7 @@ def test_clause_anchors_occur_exactly_once_where_carried() -> None:
     )
     for label, opening, carriers in checks:
         carrier_paths = set(carriers)
-        for path in FOUR_SITES:
+        for path in FOUR_SITES + SKILL_NON_CARRIERS:
             count = _flat(path).count(opening)
             if path in carrier_paths:
                 assert count == 1, (
@@ -531,7 +537,7 @@ def test_clauses_sit_in_their_hosts() -> None:
     # AC26: a clause found in a file § The shipped clauses does not list as
     # carrying it fails, not only a mis-placed occurrence in a file that does.
     for clause, carrier_paths in carriers.items():
-        for path in FOUR_SITES:
+        for path in FOUR_SITES + SKILL_NON_CARRIERS:
             if path in carrier_paths:
                 continue
             raw = _text(path)
@@ -544,7 +550,7 @@ def test_clauses_sit_in_their_hosts() -> None:
 
 def test_sync_comments_name_four_sites() -> None:
     required_names = (
-        "work-loop/SKILL.md",
+        "work-loop/references/loop-procedure.md",
         "implementer.md",
         "adversarial-reviewer.md",
         "work-loop/references/supervisor-mode.md",
@@ -570,7 +576,7 @@ def test_retired_locality_vocabulary_is_absent() -> None:
     neither a wrapped occurrence (a line break splitting the token's words)
     nor a re-cased one can pass — a raw, case-sensitive substring check over
     un-normalised text already missed both once."""
-    for path in FOUR_SITES:
+    for path in FOUR_SITES + SKILL_NON_CARRIERS:
         normalised = _flat(path).lower()
         for token in RETIRED_VOCABULARY:
             assert token.lower() not in normalised, (
@@ -586,9 +592,9 @@ def test_decide_row_disposition_sentence() -> None:
     fenced example, or anywhere after the table was emptied -- the row would
     be present and the table would not route.
     """
-    raw = _text(SKILL)
+    raw = _text(DECIDE)
     table_start = raw.find("| Required? | Session decision | Disposition |")
-    assert table_start != -1, "SKILL.md has no DECIDE requiredness table"
+    assert table_start != -1, "decide.md has no DECIDE requiredness table"
     blank = raw.find("\n\n", table_start)
     table = raw[table_start : blank if blank != -1 else len(raw)]
 
@@ -692,6 +698,8 @@ def test_capture_heading_renamed() -> None:
         f"SKILL.md still has the retired '## {_RETIRED_SPACED}' heading"
     )
     assert f"#{_RETIRED}" not in raw, f"SKILL.md still links #{_RETIRED}"
+    for path in (LOOP_PROCEDURE, DECIDE, FINISH_CHECKLIST):
+        assert f"#{_RETIRED}" not in _text(path), f"{path.name} still links #{_RETIRED}"
 
 
 def test_in_file_anchors_resolve() -> None:
@@ -705,6 +713,13 @@ def test_in_file_anchors_resolve() -> None:
         for target in re.findall(r"\]\(#([a-z0-9\-]+)\)", raw)
         if target == "capture"
     ]
+    # The moved procedure references link the same section as `../SKILL.md#capture`.
+    for path in (LOOP_PROCEDURE, DECIDE, FINISH_CHECKLIST):
+        targets += [
+            target
+            for target in re.findall(r"\]\(\.\./SKILL\.md#([a-z0-9\-]+)\)", _text(path))
+            if target == "capture"
+        ]
     assert targets, "no in-file link targets the renamed '#capture' section yet"
     headings = re.findall(r"^#{1,6} (.+)$", raw, re.MULTILINE)
     slugs = {_slugify(heading) for heading in headings}

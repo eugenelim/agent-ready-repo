@@ -20,6 +20,8 @@ SKILLS = PACK_ROOT / ".apm" / "skills"
 CONTRACT = SKILLS / "new-spec" / "references" / "spec-and-plan-contract.md"
 TEMPLATE = SKILLS / "new-spec" / "assets" / "spec.md"
 WORK_LOOP = SKILLS / "work-loop" / "SKILL.md"
+# PLAN moved out of SKILL.md into the procedure reference.
+LOOP_PROCEDURE = SKILLS / "work-loop" / "references" / "loop-procedure.md"
 
 _HEADER_LINE = "- **Risk triggers:**"
 
@@ -78,7 +80,7 @@ def test_lint_token_set_equals_the_contract_table() -> None:
 
 
 def test_plan_step_two_records_the_decision_on_the_line() -> None:
-    text = WORK_LOOP.read_text(encoding="utf-8")
+    text = LOOP_PROCEDURE.read_text(encoding="utf-8")
     step = text[text.index("2. **Select light or full mode**"):text.index("\n3. ")]
     assert "Record the decision on the spec's `Risk triggers:` header line" in step
     assert "the line is written or rewritten only while the spec is `Draft`" in step

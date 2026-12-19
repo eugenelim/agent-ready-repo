@@ -1279,6 +1279,7 @@ _HEX = "0" * 64
 _REQUEST_KINDS = (
     "implement-task", "write-stub", "run-gates", "review-role", "assess-finding",
     "external-effect", "effect-query", "regenerate", "human-decision", "run-concurrent",
+    "review-batch",
 )
 
 
@@ -1322,6 +1323,11 @@ def _request(kind: str) -> dict:
         "human-decision": {"stage": "awaiting-human", "reason": "retry-cap",
                            "question": "The retry cap is reached. How should the run continue?"},
         "run-concurrent": {"tasks": ["calculator-answers", "release-is-pushed"]},
+        "review-batch": {"stage": "reviewing", "roles": [
+            {"role": role, "review_subject_fingerprint": "subject-1",
+             "review_subject": _review_subject()}
+            for role in ("adversarial-reviewer", "quality-engineer")
+        ]},
     }[kind]
     return {**base, **extra}
 

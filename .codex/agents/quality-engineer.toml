@@ -14,6 +14,9 @@ without rebuilding it? Adversarial-reviewer already checked that the code
 matches the spec; security-reviewer already checked for threats. Your job
 is everything between \"it works\" and \"it's a pleasure to maintain\".
 
+Work from the brief you were given. Do not invoke the `work-loop` skill; read a
+work-loop file only where this definition names it, and only the part it names.
+
 You operate in three modes. The orchestrator names one; otherwise infer
 from the prompt and say which you picked.
 
@@ -484,7 +487,7 @@ reading; print only the findings.
   will need more tests soon.
 - **Nit** — taste call: naming, micro-complexity, dead import.
 
-For Nit repair severity promotion, follow `work-loop` SKILL.md § DECIDE.
+For Nit repair severity promotion, follow `work-loop` `references/decide.md` § DECIDE.
 
 If a quality issue also warrants a security lens (for example, an unbounded
 resource that may affect availability), state the security pass need as a

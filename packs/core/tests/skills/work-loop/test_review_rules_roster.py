@@ -95,7 +95,13 @@ def test_vi6010_the_roster_lives_in_the_rules_file_alone() -> None:
     """VI-6010: `SKILL.md` holds no roster table, and the rules file holds every role."""
     skill_text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert roster_from_skill(skill_text) is None, "SKILL.md still holds a roster table"
-    assert "`review-rules.json`" in skill_text
+    # REVIEW moved out of SKILL.md; the procedure reference names the rules file
+    # now, and neither it nor the other split-out references may hold a table.
+    procedure = (SKILL / "references" / "loop-procedure.md").read_text(encoding="utf-8")
+    assert "`review-rules.json`" in procedure
+    for name in ("loop-procedure.md", "decide.md", "finish-checklist.md"):
+        text = (SKILL / "references" / name).read_text(encoding="utf-8")
+        assert roster_from_skill(text) is None, f"{name} holds a roster table"
     rules = json.loads((SKILL / "review-rules.json").read_text(encoding="utf-8"))
     assert [r["role"] for r in rules["roles"]] == [
         "adversarial-reviewer",

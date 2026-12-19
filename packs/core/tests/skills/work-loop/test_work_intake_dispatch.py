@@ -11,6 +11,15 @@ _WORK_LOOP = (
     / "work-loop"
     / "SKILL.md"
 )
+# Step 0 through FIX and the finish checklist moved out of SKILL.md.
+_LOOP_PROCEDURE = _WORK_LOOP.parent / "references" / "loop-procedure.md"
+_FINISH_CHECKLIST = _WORK_LOOP.parent / "references" / "finish-checklist.md"
+_SKILL_BODY = (
+    _WORK_LOOP,
+    _LOOP_PROCEDURE,
+    _WORK_LOOP.parent / "references" / "decide.md",
+    _FINISH_CHECKLIST,
+)
 _LIGHT_MODE_REFERENCE = "references/light-mode.md"
 _LIGHT_MODE = _WORK_LOOP.parent / "references" / "light-mode.md"
 _RESUMPTION_REFERENCE = "references/session-resumption.md"
@@ -19,7 +28,7 @@ _SECURITY_REVIEWER = _WORK_LOOP.parents[2] / "agents" / "security-reviewer.md"
 
 
 def test_missing_contract_fails_closed() -> None:
-    body = _WORK_LOOP.read_text(encoding="utf-8")
+    body = _LOOP_PROCEDURE.read_text(encoding="utf-8")
     assert "scripts/dispatch.py" in body
     assert "decision" in body
     assert "never reconstruct" in body.lower()
@@ -57,9 +66,16 @@ def test_direct_light_is_session_local_and_fail_closed() -> None:
     scoped to their own `_section` window. See `_section`.
     """
     raw = _WORK_LOOP.read_text(encoding="utf-8")
-    operative = _section(raw, "**Light mode**", "## Step 1. PLAN")
-    finish = _section(raw, "## Finish checklist", "## FIX")
-    body = _normalized(raw)
+    procedure = _LOOP_PROCEDURE.read_text(encoding="utf-8")
+    finish_raw = _FINISH_CHECKLIST.read_text(encoding="utf-8")
+    # The window once ran from SKILL.md's light-mode paragraph through Step 0.
+    # Step 0 now opens the procedure reference, so the window is the two halves.
+    operative = (
+        _section(raw, "**Light mode**", "## Capture")
+        + " "
+        + _section(procedure, "## Step 0. ORIENT", "## Step 1. PLAN")
+    )
+    finish = _normalized(finish_raw[finish_raw.index("## Finish checklist") :])
 
     # The direct-light procedure and route are disclosed progressively: SKILL.md
     # routes to the reference rather than inlining them. Assert each obligation
@@ -102,7 +118,10 @@ def test_direct_light_is_session_local_and_fail_closed() -> None:
     ):
         assert _normalized(required) in finish, required
 
-    assert "Run `new-spec` to scaffold" not in body
+    for path in _SKILL_BODY:
+        assert "Run `new-spec` to scaffold" not in _normalized(
+            path.read_text(encoding="utf-8")
+        ), path.name
 
 
 def test_direct_light_confines_locators_at_the_acting_surface() -> None:
@@ -146,8 +165,8 @@ def test_direct_light_confines_locators_at_the_acting_surface() -> None:
 def test_persisted_light_specs_remain_spec_driven() -> None:
     """Direct-light removes creation only; legacy persisted specs still resume."""
     raw = _WORK_LOOP.read_text(encoding="utf-8")
-    body = _normalized(raw)
-    assert "A supplied or workspace-resolved spec is used, never replaced or downgraded." in body
+    procedure = _normalized(_LOOP_PROCEDURE.read_text(encoding="utf-8"))
+    assert "A supplied or workspace-resolved spec is used, never replaced or downgraded." in procedure
 
     # The legacy resumption table is disclosed progressively: SKILL.md links the
     # reference rather than inlining it. Assert the obligation where it lives,

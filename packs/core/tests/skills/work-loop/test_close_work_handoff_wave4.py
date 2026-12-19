@@ -7,14 +7,27 @@ from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
 SKILL = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# The supervised procedure, DECIDE, and the finish checklist moved out of SKILL.md.
+LOOP_PROCEDURE = PACK_ROOT / ".apm/skills/work-loop/references/loop-procedure.md"
+DECIDE = PACK_ROOT / ".apm/skills/work-loop/references/decide.md"
+FINISH_CHECKLIST = PACK_ROOT / ".apm/skills/work-loop/references/finish-checklist.md"
 LIFECYCLE = PACK_ROOT / ".apm/skills/work-loop/references/delivery-contract-lifecycle.md"
 EVALS = PACK_ROOT / ".apm/skills/work-loop/evals/evals.json"
 
 
 def _text() -> str:
     return " ".join(
-        (SKILL.read_text(encoding="utf-8") + LIFECYCLE.read_text(encoding="utf-8")).split()
+        "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in (SKILL, LOOP_PROCEDURE, DECIDE, FINISH_CHECKLIST, LIFECYCLE)
+        ).split()
     )
+
+
+def _finish() -> str:
+    """The Finish checklist section, read from the reference that owns it."""
+    text = " ".join(FINISH_CHECKLIST.read_text(encoding="utf-8").split())
+    return text.split("## Finish checklist", 1)[1]
 
 
 def test_work_loop_completion_handoff_is_bounded_and_close_work_owned() -> None:
@@ -72,14 +85,12 @@ def test_spec_plan_mode_does_not_invent_completion_evidence() -> None:
     assert "has no implementation-completion handoff" in text
     assert "never invents delivery evidence for work it did not perform" in text
 
-    finish = text.split("## Finish checklist", 1)[1].split("## FIX", 1)[0]
+    finish = _finish()
     assert "Implementation completion only (code mode and direct-light)" in finish
 
 
 def test_finish_checklist_requires_handoff_without_finishing_closeout() -> None:
-    text = _text()
-
-    finish = text.split("## Finish checklist", 1)[1].split("## FIX", 1)[0]
+    finish = _finish()
     assert "completion evidence handoff" in finish
     assert "durable-output status" in finish
     assert "close-work remains separate" in finish

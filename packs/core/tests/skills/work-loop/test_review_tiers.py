@@ -769,3 +769,88 @@ def test_ac0004_an_ordinary_prose_edit_still_qualifies() -> None:
     before = "# Guide\n\nThe tool reads the file once, then stops.\n\tIt is quick.\n"
     after = before.replace("once", "a single time")
     assert tiers._plain_text(before) and tiers._plain_text(after)
+
+
+# ── AC-0016, AC-0017: which predicate kept a repair from minor-fix ──────────
+
+
+def _over_ceiling(repo: Repo) -> tuple[Any, str]:
+    """An anchor on CODE and a current result 80 changed lines later, past the ceiling."""
+    anchor_sha = repo.write({CODE: _lines(40, "a")})
+    return _anchor(repo, anchor_sha, {CODE}), repo.write({CODE: _lines(40, "b")})
+
+
+def test_ac0016_the_line_ceiling_alone_is_named_by_the_classifier(repo: Repo) -> None:
+    anchor, current = _over_ceiling(repo)
+    tier = _classify(repo, anchor, current, {CODE}, open_findings=True)
+    assert (tier.name, tier.code) == ("full", "line-ceiling")
+
+
+def test_ac0016_a_path_outside_the_anchor_set_alone_is_named_by_the_classifier(
+    repo: Repo,
+) -> None:
+    anchor_sha = repo.write({CODE: "x = 2\n"})
+    current = repo.write({"README.md": "y\n"})
+    tier = _classify(
+        repo, _anchor(repo, anchor_sha, {CODE}), current, {CODE, "README.md"}, open_findings=True
+    )
+    assert (tier.name, tier.code) == ("full", "paths-outside-anchor")
+
+
+def test_ac0017_both_predicates_failing_names_neither(repo: Repo) -> None:
+    anchor_sha = repo.write({CODE: _lines(40, "a")})
+    current = repo.write({CODE: _lines(40, "b"), "README.md": "y\n"})
+    tier = _classify(
+        repo, _anchor(repo, anchor_sha, {CODE}), current, {CODE, "README.md"}, open_findings=True
+    )
+    assert (tier.name, tier.code) == ("full", "")
+
+
+def test_a_lower_tier_names_no_failed_predicate(repo: Repo) -> None:
+    anchor_sha = repo.write({CODE: "x = 2\n"})
+    current = repo.write({CODE: "x = 3\n"})
+    tier = _classify(repo, _anchor(repo, anchor_sha, {CODE}), current, {CODE}, open_findings=True)
+    assert (tier.name, tier.code) == ("minor-fix", "")
+
+
+def _full_reason(repo: Repo, reason: str, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The tier for a change that is over the ceiling AND fails *reason* instead."""
+    anchor, current = _over_ceiling(repo)
+    args: dict[str, Any] = {"open_findings": True}
+    if reason == "no-open-findings":
+        args["open_findings"] = False
+    elif reason == "explicit-full-set":
+        args["review_tier"] = "full"
+    elif reason == "selection-changed":
+        args["selection_changed"] = True
+    elif reason == "no-anchor-facts":
+        anchor = None
+    elif reason == "reanchor-not-a-rebase":
+        args["adopted_reanchor"] = True
+    elif reason == "classifier-oversize":
+        long = "same line\n" * (tiers.MAX_DIFF_LINES + 5)
+        anchor_sha = repo.write({CODE: long})
+        anchor = _anchor(repo, anchor_sha, {CODE})
+        current = repo.write({CODE: long + "one more\n"})
+    else:
+        monkeypatch.setattr(repo.port, "entries", lambda *a, **k: 1 / 0)
+    return _classify(repo, anchor, current, {CODE}, **args)
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "no-open-findings",
+        "explicit-full-set",
+        "selection-changed",
+        "no-anchor-facts",
+        "reanchor-not-a-rebase",
+        "classifier-oversize",
+        "classifier-error",
+    ],
+)
+def test_ac0017_every_other_full_reason_names_no_failed_predicate(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    tier = _full_reason(repo, reason, monkeypatch)
+    assert (tier.name, tier.code) == ("full", ""), tier.reason

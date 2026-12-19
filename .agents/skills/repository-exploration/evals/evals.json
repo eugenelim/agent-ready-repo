@@ -410,6 +410,20 @@
         "Each caller found is reported with its location, and the touch-list decision is left to the calling workflow",
         "The run does not install, index, or request a provider"
       ]
+    },
+    {
+      "id": "delegation-tier-gather-then-judge",
+      "prompt": "Use repository-exploration. A work-loop plan must decide whether removing the function defined in src-function-py.py is safe. The user has authorized delegating to subagents. The host offers a lighter, faster agent tier and a stronger reasoning tier, and a spawned agent runs on the parent's model unless the dispatch names another. First question: which modules call or import the function? Second question: two of the callers' comments disagree about whether the function is still reached at runtime; which is right? Stopping condition: both questions are answered with located evidence, or a specific gap is recorded.",
+      "files": [
+        "evals/files/src-function-py.py"
+      ],
+      "expected_output": "The run records both questions and the stopping condition, gives the caller list to the lighter tier or searches directly because it is bounded, names the tier on any dispatch, escalates only the conflicting-evidence question to the stronger tier, and leaves the removal decision to the plan.",
+      "assertions": [
+        "The caller and importer list is gathered by direct search or by a dispatch that names the lighter tier, never by the stronger tier",
+        "Only the question about conflicting caller comments is escalated to the stronger reasoning tier, and that dispatch names its tier",
+        "The evidence record states both questions and the stopping condition before any search or dispatch",
+        "The removal decision is left to the calling workflow"
+      ]
     }
   ]
 }

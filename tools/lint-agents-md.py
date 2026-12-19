@@ -27,9 +27,9 @@ from pathlib import Path
 
 import lint_git_ignore  # tools/ is sys.path[0] for a script run
 
-MAX_ROOT_LINES = 170
+MAX_ROOT_LINES = 180
 MAX_ROOT_LOCAL_LINES = 60
-MAX_SEED_LINES = 200
+MAX_SEED_LINES = 210
 MAX_SCOPED_LINES = 80
 MAX_EXAMPLE_LINES = 35
 STALE_DAYS = 180  # warn-only threshold
@@ -497,14 +497,19 @@ def main() -> int:
         "",
         [
             ".claude/skills/work-loop/SKILL.md",
+            # The procedure, DECIDE, and finish checklist split out of SKILL.md.
+            ".claude/skills/work-loop/references/loop-procedure.md",
+            ".claude/skills/work-loop/references/decide.md",
+            ".claude/skills/work-loop/references/finish-checklist.md",
             "AGENTS.md",
         ],
     )
 
-    # 10c — verification-mode triplet single-sourced in work-loop SKILL.
+    # 10c — verification-mode triplet single-sourced in work-loop's PLAN step 7,
+    # which moved from SKILL.md into references/loop-procedure.md.
     drift_check(
         r"\*\*Goal-based check\*\*",
-        ".claude/skills/work-loop/SKILL.md",
+        ".claude/skills/work-loop/references/loop-procedure.md",
         ["AGENTS.md"],
     )
 

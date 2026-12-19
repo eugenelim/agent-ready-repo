@@ -56,7 +56,8 @@
         "effect-query",
         "regenerate",
         "human-decision",
-        "run-concurrent"
+        "run-concurrent",
+        "review-batch"
       ]
     },
     "stage": {
@@ -297,7 +298,7 @@
     "delta_base": {
       "type": "string",
       "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})(?![\\s\\S])",
-      "description": "A review-role delta pass: the anchor result commit the role reviews the change from. A request without it asks for a whole-change report."
+      "description": "A delta pass: the commit the role reviews the change from — the anchor result on the rebase tier, otherwise the result the role's latest admitted report reviewed. A request without it asks for a whole-change report."
     },
     "repair_finding_ids": {
       "type": "array",
@@ -312,7 +313,7 @@
     "round_count": {
       "type": "integer",
       "minimum": 1,
-      "description": "A review-cap decision: how many review rounds the unit has run."
+      "description": "A review-cap or review-stall decision: how many review rounds the unit has run."
     },
     "open_findings": {
       "type": "array",
@@ -343,7 +344,53 @@
           }
         }
       },
-      "description": "A review-cap decision: each open finding by its supervisor-derived reference, role, and evidence-log position."
+      "description": "A review-cap or review-stall decision: each open finding by its supervisor-derived reference, role, and evidence-log position."
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "review_subject_fingerprint",
+          "review_subject"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "review_subject_fingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "review_subject": {
+            "type": "object",
+            "description": "The current review-subject.v1 record the role's report must carry; validated by its canonical schema."
+          },
+          "delta_base": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})(?![\\s\\S])",
+            "description": "A delta pass: the commit the role reviews the change from — the anchor result on the rebase tier, otherwise the result the role's latest admitted report reviewed. A request without it asks for a whole-change report."
+          },
+          "repair_finding_ids": {
+            "type": "array",
+            "maxItems": 512,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "description": "A review-role delta pass: the role's open findings the repair answers; empty for a rebase pass."
+          }
+        }
+      },
+      "description": "A review-batch request: the roles due on one review subject, in roster order. Each is answered by its own report."
     }
   },
   "allOf": [
@@ -555,7 +602,7 @@
       "if": {
         "properties": {
           "reason": {
-            "const": "review-cap"
+            "enum": ["review-cap", "review-stall"]
           }
         },
         "required": [
@@ -574,6 +621,23 @@
             "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "review-batch"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "roles"
+        ]
       }
     }
   ]

@@ -380,7 +380,17 @@ def test_the_grant_rows_state_the_null_condition_key_sets_and_every_reason() -> 
 
 
 def test_skill_points_to_run_grant_section_without_restating_it() -> None:
-    """SKILL.md names the run-grant section in the chaining line and holds none of its rules."""
-    skill = _text(SKILL_MD)
-    assert "including its run-grant section" in skill
-    assert "checkpoint remote" not in skill and "retry_budget" not in skill
+    """The chaining line names the run-grant section; the skill body holds none of its rules.
+
+    The chaining line moved with Step 0 into `references/loop-procedure.md`.
+    """
+    procedure = _text(SKILL_DIR / "references/loop-procedure.md")
+    assert "including its run-grant section" in procedure
+    for path in (
+        SKILL_MD,
+        SKILL_DIR / "references/loop-procedure.md",
+        SKILL_DIR / "references/decide.md",
+        SKILL_DIR / "references/finish-checklist.md",
+    ):
+        body = _text(path)
+        assert "checkpoint remote" not in body and "retry_budget" not in body, path.name

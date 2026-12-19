@@ -7,13 +7,13 @@ Usage, from the repository root:
         --code-trust trusted|untrusted --authority-ref owner[:<hex>] \\
         --review-authority-ref plan-reviewer[:<hex>]
     work-supervisor.py start ... [--launcher-sha256 <hex> --launcher <path>]
-    work-supervisor.py execute-gates <spec-dir> --request <id>
+    work-supervisor.py execute-gates <spec-dir> --request <id> [--report <result.json>]
     work-supervisor.py run-concurrent <spec-dir> --request <id>
     work-supervisor.py park <spec-dir> --gate spec-approved|plan-approved \\
         --intent code|spec-plan --code-trust trusted|untrusted
     work-supervisor.py gates
     work-supervisor.py next <spec-dir>
-    work-supervisor.py report <spec-dir> <result.json>
+    work-supervisor.py report <spec-dir> <result.json> [--next]
     work-supervisor.py status <spec-dir> [--json] [--check]
     work-supervisor.py resolve-effect <spec-dir> --operation <key> \\
         --decision effect-confirmed|do-not-retry|retry-authorized \\
@@ -589,6 +589,7 @@ def _parser() -> argparse.ArgumentParser:
     execution = verbs.add_parser("execute-gates")
     execution.add_argument("spec_dir")
     execution.add_argument("--request", required=True)
+    execution.add_argument("--report", metavar="RESULT", dest="report_result")
     records = verbs.add_parser("commit-record")
     records.add_argument("spec_dir")
     records.add_argument("--manifest", required=True)
@@ -603,6 +604,7 @@ def _parser() -> argparse.ArgumentParser:
     report = verbs.add_parser("report")
     report.add_argument("spec_dir")
     report.add_argument("result")
+    report.add_argument("--next", action="store_true", dest="then_next")
     status = verbs.add_parser("status")
     status.add_argument("spec_dir")
     status.add_argument("--json", action="store_true")
@@ -708,6 +710,17 @@ def _untrusted_unsafe_host_refusal(
     except admission.Refusal as exc:
         return exc.as_dict()
     return None
+
+
+def _next_payload(workspace: Any, admission: Any, loop: Any) -> dict[str, Any]:
+    """What the ``next`` verb prints: the request, a refusal, or terminal.
+
+    A terminal run releases its checkout claim, as a separate ``next`` call does.
+    """
+    payload: dict[str, Any] = loop.next_request(workspace)
+    if payload.get("terminal"):
+        admission.release_checkout(workspace, payload["run"]["run_id"])
+    return payload
 
 
 def _emit(payload: dict[str, Any]) -> None:
@@ -844,6 +857,33 @@ def _gates(cwd: Path | None) -> int:
     return EXIT_OK
 
 
+def _refusal_payload(exc: Exception, workspace: Any) -> dict[str, Any]:
+    """Map an exception a verb raised to the one refusal object it prints."""
+    admission = _supervisor("_supervisor_admission.py")
+    commit = _supervisor("_supervisor_commit.py")
+    statelock = commit.sibling("_statelock.py")
+    if isinstance(exc, admission.Refusal):
+        return exc.as_dict()
+    if isinstance(exc, commit.SupervisorGitError):
+        if exc.unverifiable:
+            _log_unverifiable(workspace, exc.code)
+        return {"code": exc.code, "owner": "controller", "detail": str(exc)}
+    if isinstance(exc, statelock.StateLockError):
+        # Includes a lock held past its stale window and then lost mid-step.
+        return {
+            "code": "run-locked",
+            "owner": "controller",
+            "detail": f"{type(exc).__name__}: {exc}",
+        }
+    # A defect in this script, not in the records: name where it was raised.
+    frame = traceback.extract_tb(exc.__traceback__)[-1]
+    return {
+        "code": "internal-error",
+        "owner": "skill maintainer",
+        "detail": f"{type(exc).__name__}: {exc} at {Path(frame.filename).name}:{frame.lineno}",
+    }
+
+
 def _main(argv: list[str] | None, cwd: Path | None) -> int:
     spec_dir = ""
     try:
@@ -855,7 +895,11 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
         matched = _preflight(args.verb, args.spec_dir, cwd, installed)
         root = _repo_root(cwd)
         spec_rel = _spec_rel(root, args.spec_dir)
-        result_data = _read_result(args.result) if args.verb == "report" else None
+        result_path = (
+            args.result if args.verb == "report"
+            else args.report_result if args.verb == "execute-gates" else None
+        )
+        result_data = _read_result(result_path) if result_path is not None else None
     except UsageError as exc:
         _emit({"error": "usage", "detail": str(exc)})
         return EXIT_USAGE
@@ -868,7 +912,6 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
     admission = _supervisor("_supervisor_admission.py")
     loop = _supervisor("_supervisor_loop.py")
     commit = _supervisor("_supervisor_commit.py")
-    statelock = commit.sibling("_statelock.py")
     try:
         workspace = admission.Workspace(root, spec_rel)
     except admission.Refusal as exc:  # an invalid installed policy
@@ -944,14 +987,23 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
             _emit(outcome)
             return EXIT_OK
         if args.verb == "next":
-            payload = loop.next_request(workspace)
-            if payload.get("terminal"):
-                admission.release_checkout(workspace, payload["run"]["run_id"])
+            payload = _next_payload(workspace, admission, loop)
             _emit(payload)
             return EXIT_REFUSED if "refusal" in payload else EXIT_OK
         if args.verb == "report":
-            _emit(loop.report(workspace, result_data))
-            return EXIT_OK
+            outcome = loop.report(workspace, result_data)
+            if not args.then_next:
+                _emit(outcome)
+                return EXIT_OK
+            # Admitted: the report is committed, so any failure of the ``next`` part
+            # prints under ``next`` and keeps ``admitted``.
+            try:
+                workspace.attempts.check_pins("next")
+                payload = _next_payload(workspace, admission, loop)
+            except Exception as exc:  # noqa: BLE001 - the report is already committed
+                payload = {"refusal": _refusal_payload(exc, workspace)}
+            _emit({"admitted": outcome["admitted"], "next": payload})
+            return EXIT_REFUSED if "refusal" in payload else EXIT_OK
         if args.verb == "commit-record":
             _emit(loop.commit_record(workspace, args.manifest))
             return EXIT_OK
@@ -959,7 +1011,18 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
             _emit(loop.correct_task(workspace, args.task, args.reason))
             return EXIT_OK
         if args.verb == "execute-gates":
-            _emit(loop.execute_gates(workspace, args.request))
+            executed = loop.execute_gates(workspace, args.request, result_data)
+            if result_data is None or executed["execution"]["outcome"] != "passed":
+                _emit(executed)
+                return EXIT_OK
+            # Passed: report the validated result, as a separate ``report`` call would.
+            try:
+                workspace.attempts.check_pins("report")
+                admitted = loop.report(workspace, result_data)
+            except Exception as exc:  # noqa: BLE001 - the gates already ran
+                _emit({**executed, "refusal": _refusal_payload(exc, workspace)})
+                return EXIT_REFUSED
+            _emit({**executed, "admitted": admitted["admitted"]})
             return EXIT_OK
         if args.verb == "run-concurrent":
             _emit(_supervisor("_supervisor_concurrent.py").run_concurrent(workspace, args.request))
@@ -988,35 +1051,8 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
         if view["retry_count"] >= int(workspace.policy["implementation_retry_cap"]):
             return EXIT_CAP
         return EXIT_REFUSED if view.get("refusal") else EXIT_OK
-    except admission.Refusal as exc:
-        _emit({"refusal": exc.as_dict()})
-        return EXIT_REFUSED
-    except commit.SupervisorGitError as exc:
-        if exc.unverifiable:
-            _log_unverifiable(workspace, exc.code)
-        _emit({"refusal": {"code": exc.code, "owner": "controller", "detail": str(exc)}})
-        return EXIT_REFUSED
-    except statelock.StateLockError as exc:
-        # Includes a lock held past its stale window and then lost mid-step.
-        _emit({
-            "refusal": {
-                "code": "run-locked",
-                "owner": "controller",
-                "detail": f"{type(exc).__name__}: {exc}",
-            }
-        })
-        return EXIT_REFUSED
     except Exception as exc:  # noqa: BLE001 - every verb ends in one JSON object
-        # A defect in this script, not in the records: name where it was raised.
-        frame = traceback.extract_tb(exc.__traceback__)[-1]
-        _emit({
-            "refusal": {
-                "code": "internal-error",
-                "owner": "skill maintainer",
-                "detail": f"{type(exc).__name__}: {exc} at "
-                f"{Path(frame.filename).name}:{frame.lineno}",
-            }
-        })
+        _emit({"refusal": _refusal_payload(exc, workspace)})
         return EXIT_REFUSED
 
 

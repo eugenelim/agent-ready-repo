@@ -22,8 +22,11 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 __all__ = [
+    "DELTA_CODES",
     "FULL",
+    "LINE_CEILING",
     "MINOR_FIX",
+    "PATHS_OUTSIDE_ANCHOR",
     "READ_LIMIT",
     "REBASE",
     "TIERS",
@@ -43,6 +46,10 @@ MINOR_FIX = "minor-fix"
 REBASE = "rebase"
 WORDING_ONLY = "wording-only"
 TIERS = (WORDING_ONLY, REBASE, MINOR_FIX, FULL)
+# The two predicates a `full` tier can fail alone and still leave a per-role delta safe.
+LINE_CEILING = "line-ceiling"
+PATHS_OUTSIDE_ANCHOR = "paths-outside-anchor"
+DELTA_CODES = frozenset({LINE_CEILING, PATHS_OUTSIDE_ANCHOR})
 
 # The most bytes any single Git process or blob read may return.
 READ_LIMIT = 1024 * 1024
@@ -116,10 +123,16 @@ class AnchorFacts:
 
 @dataclass(frozen=True)
 class Tier:
-    """A tier and the reason it was chosen."""
+    """A tier, the reason it was chosen, and for ``full`` the one predicate that failed alone.
+
+    ``code`` is ``LINE_CEILING`` or ``PATHS_OUTSIDE_ANCHOR`` only when the minor-fix line
+    ceiling or the anchor-path set was the sole failed predicate; every other tier and
+    every other ``full`` reason leaves it empty.
+    """
 
     name: str
     reason: str
+    code: str = ""
 
 
 def glob_match(pattern: str, path: str) -> bool:
@@ -616,15 +629,20 @@ def _classify(
         and _wording_only(git, current, allowlist, texts)
     ):
         return Tier(WORDING_ONLY, "every changed line is plain prose")
-    if open_findings and set(delta) <= anchor.changed_paths:
+    if open_findings:
+        outside = not set(delta) <= anchor.changed_paths
         ceiling = int(rules["minor_fix_max_lines"])
         lines = 0
         for old, new in texts.values():
             lines += _changed_line_count(old, new, ceiling - lines)
             if lines > ceiling:
                 break
-        if lines <= ceiling:
+        over = lines > ceiling
+        if not outside and not over:
             return Tier(MINOR_FIX, f"{lines} changed lines from the anchor result")
+        if outside != over:
+            code = PATHS_OUTSIDE_ANCHOR if outside else LINE_CEILING
+            return Tier(FULL, "the change earns no lower tier", code)
     return Tier(FULL, "the change earns no lower tier")
 
 

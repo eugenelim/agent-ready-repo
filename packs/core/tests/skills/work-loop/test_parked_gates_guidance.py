@@ -12,6 +12,10 @@ from typing import Any
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
 SKILL_MD = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# PLAN, with its approval step, moved out of SKILL.md.
+LOOP_PROCEDURE_MD = PACK_ROOT / ".apm/skills/work-loop/references/loop-procedure.md"
+DECIDE_MD = PACK_ROOT / ".apm/skills/work-loop/references/decide.md"
+FINISH_CHECKLIST_MD = PACK_ROOT / ".apm/skills/work-loop/references/finish-checklist.md"
 SUPERVISOR_MD = PACK_ROOT / ".apm/skills/work-loop/references/supervisor.md"
 RESUMPTION_MD = PACK_ROOT / ".apm/skills/work-loop/references/session-resumption.md"
 STATE_SCHEMA_MD = PACK_ROOT / ".apm/skills/work-loop/references/state-schema.md"
@@ -68,7 +72,7 @@ def test_t6_supervisor_reference_describes_gates_states_and_refusals() -> None:
 
 def test_t6_skill_approval_step_carries_the_parked_gate_rules() -> None:
     """AC-0021: park, relay each digest from its own answer, no dispatch, never approved."""
-    text = _text(SKILL_MD)
+    text = _text(LOOP_PROCEDURE_MD)
     assert "Park each gate once the pre-EXECUTE reviewers are clean" in text
     assert "Show the human the `gates` entry" in text
     assert "the spec digest from the spec approver's own answer" in text
@@ -106,7 +110,7 @@ def test_t6_parked_gate_eval_case_is_present() -> None:
 def test_t6_every_start_command_line_names_both_digest_arguments() -> None:
     """Every shipped line that shows a `start <spec-dir>` command carries both digests."""
     missing = []
-    for path in (SKILL_MD, SUPERVISOR_MD, RESUMPTION_MD, STATE_SCHEMA_MD, LIFECYCLE_MD, EVALS_JSON):
+    for path in (SKILL_MD, LOOP_PROCEDURE_MD, DECIDE_MD, FINISH_CHECKLIST_MD, SUPERVISOR_MD, RESUMPTION_MD, STATE_SCHEMA_MD, LIFECYCLE_MD, EVALS_JSON):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if "start <spec-dir>" in line and not all(arg in line for arg in DIGEST_ARGS):
                 missing.append(f"{path.name}:{number}")
@@ -146,7 +150,7 @@ def test_t11_reference_states_the_approval_entry_form_once() -> None:
 
 def test_t11_other_surfaces_state_or_point_to_the_form() -> None:
     """AC-0021: SKILL.md, pre-execute-review, the template, and `gates` text point to it."""
-    assert "Parked gates section of [`references/supervisor.md`]" in _text(SKILL_MD)
+    assert "Parked gates section of [`references/supervisor.md`]" in _text(LOOP_PROCEDURE_MD)
     assert "Parked gates section of `supervisor.md`" in _text(PRE_EXECUTE_MD)
     template = _text(PLAN_TEMPLATE_MD)
     assert "`references/supervisor.md` (Parked gates) is the one statement of it" in template

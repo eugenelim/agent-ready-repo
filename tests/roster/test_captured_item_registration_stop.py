@@ -38,6 +38,11 @@ _AC11_FILES = (
     "packs/product-engineering/.apm/skills/diverge-solutions/examples/opportunity-to-options.md",
     "guides/architect/how-to/establish-reference-architecture.md",
     "guides/core/how-to/start-or-remember-work.md",
+    # Step 0, DECIDE, and the finish checklist moved out of work-loop's SKILL.md;
+    # appended so the slice below keeps naming the same six files.
+    "packs/core/.apm/skills/work-loop/references/loop-procedure.md",
+    "packs/core/.apm/skills/work-loop/references/decide.md",
+    "packs/core/.apm/skills/work-loop/references/finish-checklist.md",
 )
 _SIX_PACK_FILES = _AC11_FILES[4:10]
 _LINE_MARKERS = ("path =", "path=", "[backlog].open", "shaping_queue")

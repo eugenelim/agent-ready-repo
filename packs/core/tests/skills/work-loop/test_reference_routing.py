@@ -6,6 +6,16 @@ from pathlib import Path
 PACK_ROOT = Path(__file__).resolve().parents[3]
 WORK_LOOP_SKILL = PACK_ROOT / ".apm" / "skills" / "work-loop" / "SKILL.md"
 REFERENCES = WORK_LOOP_SKILL.parent / "references"
+# The supervised procedure (Step 0 through FIX) moved out of SKILL.md into this
+# reference; its links are relative to `references/`.
+LOOP_PROCEDURE = REFERENCES / "loop-procedure.md"
+# Every file that makes up the skill body an agent reads for the loop.
+SKILL_BODY = (
+    WORK_LOOP_SKILL,
+    LOOP_PROCEDURE,
+    REFERENCES / "decide.md",
+    REFERENCES / "finish-checklist.md",
+)
 
 # `[label](#anchor)` and `[label](references/file.md#anchor)`.
 _SAME_DOC_ANCHOR = re.compile(r"\]\(#([a-z0-9][a-z0-9-]*)\)")
@@ -14,6 +24,10 @@ _REFERENCE_ANCHOR = re.compile(r"\]\((references/[a-z0-9-]+\.md)#([a-z0-9][a-z0-
 
 def _skill_text() -> str:
     return WORK_LOOP_SKILL.read_text(encoding="utf-8")
+
+
+def _procedure_text() -> str:
+    return LOOP_PROCEDURE.read_text(encoding="utf-8")
 
 
 def _outside_fences(text: str) -> list[str]:
@@ -98,8 +112,8 @@ def test_reference_anchors_resolve_in_their_target_file() -> None:
 
 
 def test_supervisor_mode_pointer_routes_fan_out_rules() -> None:
-    skill = _skill_text()
-    assert "[Supervisor and fan-out procedure](references/supervisor-mode.md)" in skill
+    procedure = _procedure_text()
+    assert "[Supervisor and fan-out procedure](supervisor-mode.md)" in procedure
     reference = (REFERENCES / "supervisor-mode.md").read_text(encoding="utf-8")
     for statement in (
         "single message (one Agent use per target)",
@@ -138,7 +152,7 @@ def test_unattended_loops_pointer_routes_eligibility_rules() -> None:
 # Per owning step, not per file. A file-wide search stays green while one
 # step's pointer is deleted, because the other steps carry the same
 # destination.
-_SUPERVISOR_REFERENCE = "](references/supervisor.md)"
+_SUPERVISOR_REFERENCE = "](supervisor.md)"
 
 _RELOCATED_SEQUENCES = (
     # (owning step start, step end, section cue named by the pointer)
@@ -169,7 +183,7 @@ def _flatten(text: str) -> str:
 
 
 def test_every_relocated_sequence_is_reachable_from_its_owning_step() -> None:
-    raw = _skill_text()
+    raw = _procedure_text()
     for start, end, cue in _RELOCATED_SEQUENCES:
         assert start in raw, f"owning-step anchor vanished: {start!r}"
         assert end in raw, f"owning-step end anchor vanished: {end!r}"
@@ -196,7 +210,7 @@ def test_each_pointer_keeps_its_load_bearing_qualifier() -> None:
     Dropping "never from a stored verdict" lets readiness rest on a remembered
     answer, and dropping the resume qualifier restarts a run that exists.
     """
-    raw = _skill_text()
+    raw = _procedure_text()
     for start, end, qualifier in _LOAD_BEARING_QUALIFIERS:
         step = _flatten(raw[raw.index(start) : raw.index(end, raw.index(start))])
         assert qualifier in step, f"{start!r} lost its qualifier: {qualifier!r}"
@@ -222,7 +236,8 @@ def test_no_provider_envelope_survives_in_skill_md() -> None:
     non-zero when it matches nothing, so the passing case would read as a
     failure.
     """
-    assert _skill_text().count("knowledge-evidence") == 0
+    for path in SKILL_BODY:
+        assert path.read_text(encoding="utf-8").count("knowledge-evidence") == 0, path.name
 
 
 def test_the_entrypoint_guard_fails_closed_before_the_link() -> None:
@@ -232,7 +247,7 @@ def test_the_entrypoint_guard_fails_closed_before_the_link() -> None:
     contact rather than ungoverned contact, so it must be stated, and stated
     before the reader is handed the link.
     """
-    step = _flatten(_skill_text())
+    step = _flatten(_procedure_text())
     guard = (
         "Do not resolve, invoke, or read any provider before that reference is "
         "loaded"
@@ -247,7 +262,7 @@ def test_the_entrypoint_keeps_its_consumer_declaration() -> None:
     Moving them into the reference would leave that suite reading a file its
     predicate may never load.
     """
-    body = _skill_text()
+    body = _procedure_text()
     for literal in (
         "agent-skill-engineering-reference/v1",
         "skill-authoring",
@@ -255,13 +270,15 @@ def test_the_entrypoint_keeps_its_consumer_declaration() -> None:
         "knowledge provider unavailable",
     ):
         assert literal in body, literal
-    for unassigned in ("skill-review", "agent-extension-design"):
-        assert unassigned not in body, unassigned
+    for path in SKILL_BODY:
+        text = path.read_text(encoding="utf-8")
+        for unassigned in ("skill-review", "agent-extension-design"):
+            assert unassigned not in text, (path.name, unassigned)
 
 
 def test_the_predicate_names_every_task_shape_it_covers() -> None:
     """A narrowed predicate silently un-governs the shapes it drops."""
-    step = _flatten(_skill_text())
+    step = _flatten(_procedure_text())
     assert (
         "Only when the task concerns a skill, a skill script or evaluation, "
         "agent-loop orchestration, a hook, or a plugin, follow"

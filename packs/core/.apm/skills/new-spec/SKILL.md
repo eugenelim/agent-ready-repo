@@ -366,7 +366,7 @@ its caller owns approval timing and evidence storage.
      bullets for a reader landing cold: what moves, and where it lives. A
      bulleted re-telling of the Outcome leaves that reader still asking.
    - **Testing Strategy left as the template's mode list.** The
-     template shows the modes `work-loop` PLAN step 7 defines; naming
+     template shows the modes `work-loop` `references/loop-procedure.md` PLAN step 7 defines; naming
      them without pairing each user-visible outcome from `Outcome`
      with a mode and a one-sentence why isn't a strategy.
 
@@ -579,7 +579,7 @@ its caller owns approval timing and evidence storage.
      task order to imply dependency; that hides serial-by-default
      thinking and makes the plan unparseable.
    - **Verification mode unstated.** Every task must declare one of the
-     modes `work-loop` PLAN step 7 defines. Silent defaults
+     modes `work-loop` `references/loop-procedure.md` PLAN step 7 defines. Silent defaults
      produce mock-shape tests on config-shape tasks and untested
      invariants on logic-shape tasks.
    - **Tasks without spec mapping.** Each task should reference which
@@ -796,7 +796,7 @@ is clean. Abandoned or rejected authoring is also a no-op.
 ## Answering a shaping-review finding
 
 The answers available to a sustained finding are stated once, in the `work-loop`
-skill's DECIDE step. They are not restated here, and the shaping review in step 6
+skill's DECIDE step (`references/decide.md`). They are not restated here, and the shaping review in step 6
 is unchanged by them: it reads what it already read.
 
 Which parts of a spec are contract and which are working material is stated by

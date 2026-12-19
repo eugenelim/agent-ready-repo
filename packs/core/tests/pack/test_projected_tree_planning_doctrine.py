@@ -29,7 +29,8 @@ def test_compiled_corpus_rule(phrase: str) -> None:
 
 def test_plan_loads_the_rule_before_task_authoring() -> None:
     """The planner reaches the owner from PLAN, rather than from completion."""
-    text = (WORK_LOOP / "SKILL.md").read_text(encoding="utf-8")
+    # PLAN moved out of SKILL.md; its links are relative to `references/`.
+    text = (WORK_LOOP / "references" / "loop-procedure.md").read_text(encoding="utf-8")
     plan = text.split("## Step 1. PLAN\n", 1)[1].split("## Step 2.", 1)[0]
     assert "Before writing tasks over a compiled corpus" in plan
-    assert "references/delivery-contract-lifecycle.md#planning-a-compiled-corpus" in plan
+    assert "](delivery-contract-lifecycle.md#planning-a-compiled-corpus)" in plan

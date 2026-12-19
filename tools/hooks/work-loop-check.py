@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""work-loop activation hook: prints a per-prompt reminder to use the
-work-loop skill for non-trivial work.
+"""work-loop activation hook: prints a once-per-session reminder to use
+the work-loop skill for non-trivial work.
 
-Wired to the per-prompt event of each tool's hook surface — Claude Code
-`UserPromptSubmit`, the Codex equivalent in `.codex/hooks.json`, and the
-Copilot / Cursor / Gemini equivalents. Kiro IDE gets the same nudge via a
-companion `promptSubmit` hook that carries the *same* instruction as a
-prompt (the IDE drops hook-wiring and `runCommand` does not feed the
-agent), so keep the two messages semantically aligned (both must mention
-`work-loop`). See `tools/hooks/README.md` § Wiring for what lands where.
+Wired to the session-start event of each tool's hook surface — Claude Code
+`SessionStart`, which also fires after a clear, resume or compaction, and
+the Codex / Copilot / Cursor / Gemini equivalents. Kiro IDE has no
+session-start event, so it gets the same nudge via a companion
+`promptSubmit` hook that carries the *same* instruction as a prompt (the
+IDE drops hook-wiring and `runCommand` does not feed the agent); keep the
+two messages semantically aligned (both must mention `work-loop`). See
+`tools/hooks/README.md` § Wiring for what lands where.
 
 Pure-stdlib, input-free: prints a fixed reminder to stdout and exits 0.
 It deliberately does not parse the prompt or classify triviality — that

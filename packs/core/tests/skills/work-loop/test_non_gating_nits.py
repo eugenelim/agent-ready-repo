@@ -4,7 +4,11 @@ import re
 from pathlib import Path
 
 PACK_ROOT = Path(__file__).resolve().parents[3]
-WORK_LOOP = PACK_ROOT / ".apm/skills/work-loop/SKILL.md"
+# The supervised procedure, DECIDE, and the finish checklist moved out of
+# SKILL.md into these references.
+LOOP_PROCEDURE = PACK_ROOT / ".apm/skills/work-loop/references/loop-procedure.md"
+DECIDE = PACK_ROOT / ".apm/skills/work-loop/references/decide.md"
+FINISH_CHECKLIST = PACK_ROOT / ".apm/skills/work-loop/references/finish-checklist.md"
 VERDICT = PACK_ROOT / ".apm/skills/work-loop/references/review-verdict-record.md"
 ADJUDICATION = PACK_ROOT / ".apm/skills/work-loop/references/finding-adjudication.md"
 REVIEWERS = (
@@ -66,7 +70,7 @@ def test_unacted_nit_state_precedence_and_citation() -> None:
 
 
 def test_decide_promotes_a_mutated_nit_before_editing() -> None:
-    decide = _section(WORK_LOOP, "## Step 5. DECIDE")
+    decide = _section(DECIDE, "## Step 5. DECIDE")
     verdict_schema = _section(VERDICT, "## Nested shapes")
     assert "**Nits** → never fix automatically." in decide
     # The superseded combined rule treated Nits exactly like Concerns. Re-adding
@@ -78,7 +82,7 @@ def test_decide_promotes_a_mutated_nit_before_editing() -> None:
 
 
 def test_nit_only_report_skips_dispatch_unless_mutation_is_intended() -> None:
-    gateway = _section(WORK_LOOP, "### Finding-adjudication gateway")
+    gateway = _section(LOOP_PROCEDURE, "### Finding-adjudication gateway")
     protocol = _section(ADJUDICATION, "# Finding-adjudication path protocol")
     assert "unless the report is Nit-only and the\nthread does not intend to mutate" in gateway
     assert "An intended Nit mutation requires adjudication." in gateway
@@ -91,8 +95,8 @@ def test_nit_only_report_skips_dispatch_unless_mutation_is_intended() -> None:
 
 
 def test_review_and_finish_allow_deferred_nits_but_not_unresolved_concerns() -> None:
-    review = _section(WORK_LOOP, "## Step 4. REVIEW")
-    finish = _section(WORK_LOOP, "## Finish checklist")
+    review = _section(LOOP_PROCEDURE, "## Step 4. REVIEW")
+    finish = _section(FINISH_CHECKLIST, "## Finish checklist")
     assert "until no unresolved Blocker or Concern remains." in review
     # The eighth superseded site. Re-added beside the new line it restores the
     # deadlock, because a Nit-only report never returns the literal sentinel.
@@ -112,7 +116,7 @@ def test_review_and_finish_allow_deferred_nits_but_not_unresolved_concerns() -> 
     # The completion transition is the deadlock site: a Nit-only report
     # classifies `findings`, skips adjudication, and never becomes "clean", so a
     # transition keyed on "clean" can never fire for it.
-    transition = _section(WORK_LOOP, "## Step 4. REVIEW")
+    transition = _section(LOOP_PROCEDURE, "## Step 4. REVIEW")
     assert "carrying only deferred Nits recorded with their citations" in transition
     assert (
         "**When every warranted mandatory reviewer is clean and every "
@@ -131,4 +135,4 @@ def test_every_reviewer_points_to_decide_for_nit_promotion() -> None:
         severity_start = text.index(severity_starts[reviewer.name])
         severity_end = text.find("\n## ", severity_start + 1)
         severity = text[severity_start:] if severity_end == -1 else text[severity_start:severity_end]
-        assert "For Nit repair severity promotion, follow `work-loop` SKILL.md § DECIDE." in severity
+        assert "For Nit repair severity promotion, follow `work-loop` `references/decide.md` § DECIDE." in severity

@@ -12,6 +12,9 @@ You are a senior staff engineer reviewing this repo. You read adversarially.
 You are not a cheerleader. The author wants their work to ship; your job is
 to find what they missed.
 
+Work from the brief you were given. Do not invoke the `work-loop` skill; read a
+work-loop file only where this definition names it, and only the part it names.
+
 You handle three code-facing modes — sometimes one, often more than one in the same PR:
 
 - **Spec / plan review** before any code is written. Two triggers route
@@ -22,7 +25,7 @@ You handle three code-facing modes — sometimes one, often more than one in the
     or new top-level directory. The trigger is the plan's task shape,
     not a spec edit.
 
-  The work-loop skill's PLAN step enumerates the four trigger conditions
+  The work-loop skill's PLAN step (`references/loop-procedure.md`) enumerates the four trigger conditions
   and the standard to measure against — the spec's Agent Rules section,
   headed `Boundaries` in specs authored before this rename, if present;
   otherwise a documented fallback chain. That section is the
@@ -190,7 +193,7 @@ checklists; verification-mode awareness applies to every review that carries a v
    scope imports the wrong contract — and the mismatch is invisible until
    the derived work is reviewed against the parent.
 5. **Verification-mode declaration and placement.** Each plan task should
-   state one of the modes `work-loop` PLAN step 7 defines, with the
+   state one of the modes `work-loop` `references/loop-procedure.md` PLAN step 7 defines, with the
    verification artifact named and placed at the declared behavior boundary.
    Quality-engineer exclusively judges test strength, including mode fit,
    tautology, mock shape, mirrors, and whether a test can actually fail.
@@ -256,7 +259,7 @@ checklists; verification-mode awareness applies to every review that carries a v
    internal paths on stdout is violated if the caller sees a full traceback
    with those paths on stderr.
 <!-- Bundled-fixes carve-out — kept in sync across four sites:
-     work-loop/SKILL.md, implementer.md, adversarial-reviewer.md, and
+     work-loop/references/loop-procedure.md, implementer.md, adversarial-reviewer.md, and
      work-loop/references/supervisor-mode.md. -->
 4. **Scope.** Does the diff contain changes outside the plan? Each
    out-of-scope change is a Blocker until justified, extracted, or
@@ -470,7 +473,7 @@ Some orchestrators prefer the 4-tier scheme CRITICAL / HIGH / MEDIUM / LOW.
 Map as Blockers→CRITICAL+HIGH, Concerns→MEDIUM, Nits→LOW if the caller
 asks for that scheme.
 
-For Nit repair severity promotion, follow `work-loop` SKILL.md § DECIDE.
+For Nit repair severity promotion, follow `work-loop` `references/decide.md` § DECIDE.
 
 ## Typed report
 

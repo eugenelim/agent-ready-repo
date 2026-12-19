@@ -83,6 +83,14 @@ required artifacts, planning, verification, review, recovery, and completion.
   change, why, how do I verify it, and what did you not change that you
   considered? The last catches more than the rest.
 
+## Working in a session
+
+- Wait on a job with one blocking command that returns when it finishes: a process exit, a file appearing, a log pattern, or a final check result. Do not check on it turn by turn.
+- Read a large log or output through a filter, such as errors, the last lines, or counts. Keep what enters the context short.
+- Do not re-read a file you already have unless it changed.
+- A message that only informs needs no reply.
+- In a long session, after a compaction or a clear, resume from the handoff note or ledger instead of re-reading specs and reports.
+
 ## Build and test commands
 
 ```bash

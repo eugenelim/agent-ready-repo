@@ -49,6 +49,18 @@ checks when applicable; [verification modes](verification-modes.md) owns their
 selection. Exercise the real built surface when the change ships one. Missing, failed or truncated output is unverified,
 never a pass. Do not add a test that merely repeats the implementation.
 
+Save turns; each one re-sends the whole context. Run lint, typecheck and test
+as one chained command, such as `lint && typecheck && test`, and judge it by its
+exit status, not by filtered output. Run independent read-only probes, such as
+reads, searches and status checks, together in one parallel turn. Use absolute
+paths and inline environment, such as `VAR=value command`, instead of separate
+`cd` or `export` turns.
+
+Bound output before it enters your context; it is re-sent on every later turn.
+Send a command that may print a lot, such as a file dump, search, diff or log,
+to a file, or bound it with line ranges, match limits or summary flags. Check
+the exit status first, then read only the lines you need.
+
 Record observations in the existing
 [verification ledger](delivery-contract-lifecycle.md#verification-ledger).
 Do not create per-command evidence bundles, separate review budgets,
@@ -70,8 +82,20 @@ finding's disposition and supporting evidence in the ledger. Out-of-scope
 improvements do not expand the task; unresolved correctness or security issues
 required by the accepted outcome prevent completion.
 
-If reviews repeat without progress, stop to resolve the design or missing
-fact. Ask the owner when a choice is irreducible. Keep any existing policy
+### Review stall
+
+A round is one dispatch of every selected reviewer on one
+subject. Its count is the number of findings in that round's reports whose
+assessment is supported: every finding you accept as valid, whether you accept
+it directly or an adjudication sustains it. A finding refuted by adjudication
+does not count. When a round closes, record its count as one line in
+the verification ledger, such as `Review round 3 (subject abc1234): 2 supported`.
+Read the stall rule from those lines, never from memory: when each of the three
+most recent rounds has a count of at least 1 and the newest round's count is at
+least the count of the round two before it, the review is stalled. Stop
+repairing and resolve the design or missing fact instead. Ask the owner when a
+choice is irreducible. Count only rounds that close after the owner's latest
+answer to a stall. Keep any existing policy
 limits; do not reset a cap, open an accounting-maintenance task or invent new
 logs to escape a stopped run. An unavailable required reviewer or check leaves
 the work incomplete, with the missing step named.
@@ -91,6 +115,17 @@ not authorize implementation. Hand the evidence to
 `close-work` when durable closeout is required; preserve its separate authority
 for deletion and external writes. Report what changed, proof and remaining work.
 Do not require publication as a prerequisite for the review that permits it.
+
+## Long sessions
+
+Every turn re-sends what is resident, so keep it small:
+
+- For pausing at a finished unit past about 200k tokens, offering the owner a
+  clear-and-resume, and keeping messages between long-lived sessions short,
+  follow the `session-handoff` skill. Record the unit's state in the spec, plan
+  and ledger before the handoff note.
+- To hand a whole unit to a subagent, dispatch a fresh-context subagent with a
+  brief, not a fork of this conversation: a fork starts with your whole context.
 
 ## Commits, signing and recovery
 

@@ -47,7 +47,8 @@
         "external-effect",
         "effect-query",
         "regenerate",
-        "human-decision"
+        "human-decision",
+        "review-batch"
       ]
     },
     "gate": {
@@ -365,6 +366,31 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
       "description": "sha256 of the exact access line bytes the supervisor received."
+    },
+    "reports": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "report"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "report": {
+            "type": "object",
+            "description": "A review-report.v1 record; validated by its own canonical schema."
+          }
+        }
+      },
+      "description": "A review-batch result: one review-role report for each role the request names."
     }
   },
   "allOf": [
@@ -521,6 +547,23 @@
       "then": {
         "required": [
           "decision"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "review-batch"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "reports"
         ]
       }
     }

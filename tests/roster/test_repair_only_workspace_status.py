@@ -49,6 +49,9 @@ OWN_SKILL = SKILLS / "workspace-status" / "SKILL.md"
 OWN_MUTATE = SKILLS / "workspace-status" / "references" / "mutate.md"
 OTHER_MARKDOWN = (
     SKILLS / "work-loop" / "SKILL.md",
+    SKILLS / "work-loop" / "references" / "loop-procedure.md",
+    SKILLS / "work-loop" / "references" / "decide.md",
+    SKILLS / "work-loop" / "references" / "finish-checklist.md",
     SKILLS / "work-intake" / "SKILL.md",
     SKILLS / "work-intake" / "references" / "lifecycle-index.md",
     SKILLS / "navigate-intents" / "SKILL.md",
@@ -144,8 +147,9 @@ def test_description_names_no_orientation_phrase() -> None:
 
 
 def test_work_loop_names_the_captured_listing() -> None:
+    # Step 0, which reads the captured listing, moved out of SKILL.md.
     assert "dispatch.py --captured" in _collapse(
-        (SKILLS / "work-loop" / "SKILL.md").read_text(encoding="utf-8")
+        (SKILLS / "work-loop" / "references" / "loop-procedure.md").read_text(encoding="utf-8")
     )
 
 

@@ -263,6 +263,19 @@ class Controller:
         elif kind == "review-role":
             sequence = int(request["request_id"].rsplit(":", 1)[1])
             result["report"] = report_review(request["role"], request["review_subject"], sequence)
+        elif kind == "review-batch":
+            # Each role is answered the way its own standalone review-role request would be.
+            result["reports"] = [
+                {"role": entry["role"], "report": self.work({
+                    **entry,
+                    "schema_version": 1,
+                    "run_id": request["run_id"],
+                    "kind": "review-role",
+                    "request_id": f"review:{entry['role']}:"
+                                  f"{entry['review_subject_fingerprint'][-24:]}:1",
+                })["report"]}
+                for entry in request["roles"]
+            ]
         elif kind == "assess-finding":
             result["assessment"] = assessment(request)
         return result

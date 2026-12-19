@@ -1,0 +1,10 @@
+Adjudicate one completed reviewer report under your finding-adjudicator contract.
+
+Supplied paths (orchestrator-owned):
+1. Validated raw reviewer-report artifact: REPORT_PATH
+2. Unchanged review targets and structural scope: each finding names its own "Target root", an exported, read-only source snapshot under /tmp/lca/t/. Treat that snapshot as the repository working tree for that finding: files a finding cites, and the governing documents listed below, are read under that finding's own root. Do not read across roots, and do not read the live repository at the live repository checkout for these findings.
+3. Reviewer role: adversarial-reviewer (code mode).
+4. Governing authority, per root: the repository's root AGENTS.md and docs/CONVENTIONS.md under that root; any spec, reference, or AC the finding cites under that root.
+5. No evidence retry is in play. Finding A3 includes an orchestrator-measured runtime observation; treat it as supplied corroboration, not authority.
+
+Return, for every finding, its verdict (sustained, refuted, or indeterminate), the broken predicate if not sustained, and the settling evidence with file:line under that finding's root. End with a compact table: id | verdict.

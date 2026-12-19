@@ -33,6 +33,7 @@ def test_root_agents_uses_conventional_repository_guidance_headings() -> None:
         "Rule lookups",
         "Documentation",
         "Development workflow",
+        "Working in a session",
         "Build and test commands",
         "Coding conventions",
         "Security considerations",

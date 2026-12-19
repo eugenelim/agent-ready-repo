@@ -6,6 +6,8 @@ import tomllib
 from pathlib import Path
 
 _WORK_LOOP = Path(__file__).resolve().parents[3] / ".apm" / "skills" / "work-loop" / "SKILL.md"
+# Step 0 through FIX live in this reference, split out of SKILL.md.
+_LOOP_PROCEDURE = _WORK_LOOP.parent / "references" / "loop-procedure.md"
 
 
 def _section(text: str, start: str, end: str) -> str:
@@ -50,7 +52,7 @@ def test_t2_description_names_established_cause_and_bug_fix() -> None:
 
 
 def test_t2_plan_routes_unestablished_defects_through_bug_fix() -> None:
-    raw = _WORK_LOOP.read_text(encoding="utf-8")
+    raw = _LOOP_PROCEDURE.read_text(encoding="utf-8")
     plan = _flat(_section(raw, "## Step 1. PLAN", "## Step 2. EXECUTE"))
     step = _flat(_section(plan, "1b. ", "2. **Select light or full mode"))
     assert "`bug-fix` diagnosis first" in step
@@ -89,7 +91,7 @@ def _step7(raw: str) -> str:
 
 
 def test_t3_step7_lists_behavior_pin_and_measurement() -> None:
-    raw = _WORK_LOOP.read_text(encoding="utf-8")
+    raw = _LOOP_PROCEDURE.read_text(encoding="utf-8")
     step = _flat(_step7(raw))
     assert "**Behavior pin** — a behavior-preserving restructure" in step
     assert "type check and lint are not a pin" in step
@@ -104,12 +106,13 @@ def test_t3_step7_lists_behavior_pin_and_measurement() -> None:
     assert "**Measurement** — baseline on the base commit" in execute
     assert "same command, data, and environment" in execute
 
-    row = next(line for line in raw.splitlines() if line.startswith("| Task picks Visual"))
+    skill = _WORK_LOOP.read_text(encoding="utf-8")
+    row = next(line for line in skill.splitlines() if line.startswith("| Task picks Visual"))
     assert "Behavior pin" in row and "Measurement" in row
 
 
 def test_t3_no_stub_regions_point_at_step7() -> None:
-    raw = _WORK_LOOP.read_text(encoding="utf-8")
+    raw = _LOOP_PROCEDURE.read_text(encoding="utf-8")
     stubs = (_WL_REFS / "tdd-stubs.md").read_text(encoding="utf-8")
     step8 = _flat(_section(raw, "8. **Design construction tests", "8a. **Anchor-test sweep"))
     opening = _flat(_section(stubs, "# TDD red test", "## Procedure at EXECUTE"))
@@ -227,8 +230,9 @@ def test_t4_targeted_reproduction_is_not_a_gate_run() -> None:
 
 
 def test_t4_fix_runs_command_before_and_after() -> None:
-    raw = _WORK_LOOP.read_text(encoding="utf-8")
-    sec = _flat(_section(raw, "## FIX", "## Capture"))
+    # FIX is the last section of the procedure reference, so it runs to end of file.
+    raw = _LOOP_PROCEDURE.read_text(encoding="utf-8")
+    sec = _flat(_section(raw + "\n## END", "## FIX", "\n## END"))
     assert "carrying a command" in sec
     assert "before the fix and record it failing" in sec
     assert "after the fix and record it passing" in sec
@@ -272,5 +276,5 @@ def test_t5_pack_versions_match() -> None:
 
 
 def test_t2_step_1b_renders_as_its_own_block() -> None:
-    text = _WORK_LOOP.read_text(encoding="utf-8")
+    text = _LOOP_PROCEDURE.read_text(encoding="utf-8")
     assert "\n\n1b. **Route an undiagnosed defect" in text
