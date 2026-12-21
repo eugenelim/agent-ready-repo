@@ -25,9 +25,11 @@ def main():
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--in", dest="input", required=True)
     parser.add_argument("--listed-values-file")
+    parser.add_argument("--profile", help="read the tracked keep_session_prefix from this profile")
     args = parser.parse_args()
     try:
         listed = e.load_listed_values(args.listed_values_file) if args.listed_values_file else ()
+        keep, digest = e.prefix_and_digest(args.profile)
         root = Path(args.input)
         if root.is_symlink():
             raise ValueError()
@@ -47,15 +49,20 @@ def main():
         found = [
             (str(path.relative_to(root)) if root.is_dir() else args.input, n, kind)
             for path in files
-            for n, kind in e.scan_text(e.read_bytes(path).decode("utf-8"), listed)
+            for n, kind in e.scan_text(e.read_bytes(path).decode("utf-8"), listed, keep)
         ]
         report = e.Report(
             errors=["redaction findings"] if found else [],
             info={
+                **(
+                    {"kept_session_prefix": keep, "profile_sha256": digest}
+                    if keep is not None
+                    else {}
+                ),
                 "hits": [
                     dict(line=n, kind=k, **({"file": f} if root.is_dir() else {}))
                     for f, n, k in found
-                ]
+                ],
             },
         )
         if not args.json:

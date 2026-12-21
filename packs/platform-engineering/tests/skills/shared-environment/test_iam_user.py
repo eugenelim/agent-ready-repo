@@ -221,6 +221,78 @@ class CloudTrailFlagTests(unittest.TestCase):
             other["info"]["findings"], [{"event_id": "ev-0", "event_name": "CreateRole"}]
         )  # an ordinary unexplained event has no reason
 
+    def extend_journal(self, *rows) -> None:
+        """Append rows to the started lane journal, rechaining each.
+
+        The tool re-verifies the whole journal.
+        """
+        data = self.journal.read_bytes()
+        last = e.load_json_line(data.split(b"\n")[-2] + b"\n")
+        prev, seq = e.sha256_hex(data.split(b"\n")[-2] + b"\n"), last["seq"]
+        for row in rows:
+            seq += 1
+            raw = (
+                e.canonical(
+                    dict(row, format=1, seq=seq, prev=prev, utc=f"2030-01-01T00:00:{seq:02d}Z")
+                )
+                + b"\n"
+            )
+            data += raw
+            prev = e.sha256_hex(raw)
+        self.journal.chmod(0o600)
+        self.journal.write_bytes(data)
+
+    def test_a_journal_that_cites_a_createuser_event_still_leaves_it_a_finding(self) -> None:
+        self.start()
+        self.book("w1", 1, init=True)
+        tl.LaneTests.bind(self, "owner", "session-a", "bind-owner", "--epoch", "1")
+        self.extend_journal(
+            {
+                "epoch": 1,
+                "kind": "epoch",
+                "action": "takeover",
+                "actor": "owner",
+                "decision_row": 2,
+                "token_sha256": "a" * 64,
+                "in_doubt": [],
+            },
+            {
+                "epoch": 1,
+                "kind": "before",
+                "action": "x",
+                "actor": "owner",
+                "op": "create",
+                "ids": ["i-0aaaaaaaaaaaaaaa1"],
+                "decision_row": 1,
+                "spend": 0,
+            },
+            {
+                "epoch": 1,
+                "kind": "after",
+                "action": "x",
+                "actor": "owner",
+                "ref": 3,
+                "result": "ok",
+                "event_ids": ["ev-0"],
+            },
+        )
+        for name, reason in (("CreateUser", "lane-forbidden"), ("CreateRole", None)):
+            out = self.run_tool(
+                "unexplained_events",
+                "--journal",
+                self.journal,
+                "--profile",
+                self.profile,
+                "--events",
+                self.events(name),
+                code=1 if reason else 0,
+            )
+            self.assertEqual(
+                [f.get("reason") for f in out["info"]["findings"]],
+                [reason] if reason else [],
+                name,
+            )
+
     def test_the_event_source_field_may_be_capitalised(self) -> None:
         self.start()
         self.book("w1", 1, init=True)

@@ -214,6 +214,7 @@ SOURCE_IDS = [
     "test_iam_user.py::JournalRefusalTests::test_every_user_credential_and_permission_verb_is_refused_for_create_and_modify",
     "test_iam_user.py::JournalRefusalTests::test_non_iam_names_that_resemble_a_verb_are_not_refused",
     "test_iam_user.py::JournalRefusalTests::test_roles_other_ops_and_non_lane_journals_are_not_refused",
+    "test_iam_user.py::CloudTrailFlagTests::test_a_journal_that_cites_a_createuser_event_still_leaves_it_a_finding",
     "test_iam_user.py::CloudTrailFlagTests::test_createuser_in_a_lane_is_always_a_finding",
     "test_iam_user.py::CloudTrailFlagTests::test_every_user_verb_is_flagged_by_iam_or_unsourced_events_only",
     "test_iam_user.py::CloudTrailFlagTests::test_the_event_source_field_may_be_capitalised",
@@ -471,7 +472,7 @@ def collected_ids() -> set[str]:
 
 class HarvestParityTests(unittest.TestCase):
     def test_every_source_test_is_still_collected(self) -> None:
-        self.assertEqual(len(SOURCE_IDS), 422)
+        self.assertEqual(len(SOURCE_IDS), 423)
         here = collected_ids()
         missing = [SUCCESSORS.get(i, i) for i in SOURCE_IDS if SUCCESSORS.get(i, i) not in here]
         self.assertEqual(missing, [])

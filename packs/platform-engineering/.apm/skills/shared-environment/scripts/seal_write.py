@@ -25,6 +25,7 @@ def main() -> int:
     p.add_argument("--expectations-sha256")
     p.add_argument("--allow-unscanned", action="store_true")
     p.add_argument("--listed-values-file")
+    p.add_argument("--profile", help="read the tracked keep_session_prefix from this profile")
     p.add_argument("files", nargs="+")
     args = p.parse_args()
     try:
@@ -37,6 +38,7 @@ def main() -> int:
             listed,
             args.capture_plan_sha256,
             args.expectations_sha256,
+            *e.prefix_and_digest(args.profile),
         )
     except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
         report = w.refused()

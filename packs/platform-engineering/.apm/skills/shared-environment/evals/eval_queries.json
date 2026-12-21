@@ -50,6 +50,11 @@
     "should_trigger": true
   },
   {
+    "query": "Our shared lab session names all carry the ci- prefix and redaction keeps blanking them in the sealed evidence; set the shared environment up so those session names stay readable.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
     "query": "Write Terraform for a VPC with two private subnets and a NAT gateway.",
     "skill": "shared-environment",
     "should_trigger": false
