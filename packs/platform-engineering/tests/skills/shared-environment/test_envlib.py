@@ -750,7 +750,3 @@ class Contract(unittest.TestCase):
     def test_redact_leaves_no_hits(self):
         text = "fixture@example.invalid 52.94.10.20 AKIA" + "A" * 16
         self.assertFalse(e.scan_text(e.redact_text(text)[0]))
-
-
-if __name__ == "__main__":
-    unittest.main()

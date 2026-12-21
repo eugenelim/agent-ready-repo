@@ -50,10 +50,6 @@ class StructureTests(unittest.TestCase):
             self.assertNotRegex(text, r"open\([^)]*['\"][wax]['\"]")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SmokeTests(unittest.TestCase):
     def test_every_cli_prints_help(self) -> None:
         import subprocess

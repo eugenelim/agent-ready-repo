@@ -70,7 +70,3 @@ class PortableContentTests(unittest.TestCase):
         for path in files(TESTS):
             found = set(TWELVE_DIGITS.findall(path.read_text(encoding="utf-8")))
             self.assertLessEqual(found, TEST_ACCOUNT_IDS, path.name)
-
-
-if __name__ == "__main__":
-    unittest.main()

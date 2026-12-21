@@ -1613,10 +1613,6 @@ class ToolsTests(unittest.TestCase):
             self.invoke(name, review=True, code=2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ScanCliTests(unittest.TestCase):
     def test_redaction_scan_cli_reports_location_not_text(self) -> None:
         import subprocess

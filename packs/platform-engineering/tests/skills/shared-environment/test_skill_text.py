@@ -124,7 +124,3 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn(
             "inventory.json", (SKILL / "references" / "aws.md").read_text(encoding="utf-8")
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

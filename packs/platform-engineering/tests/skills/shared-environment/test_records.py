@@ -943,7 +943,3 @@ class RecordsTests(unittest.TestCase):
                 lambda argv, env, timeout: (0, b"--if-none-match --checksum-sha256", b"", True)
             )
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

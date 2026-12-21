@@ -982,5 +982,3 @@ class ScanGapTests(unittest.TestCase):
 
 
 del CaptureTests  # imported only as a base class; do not run its tests twice
-if __name__ == "__main__":
-    unittest.main()

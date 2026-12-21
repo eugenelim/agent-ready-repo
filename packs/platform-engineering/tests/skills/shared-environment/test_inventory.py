@@ -726,7 +726,3 @@ class AppendGateTests(unittest.TestCase):
             )
         )
         self.before(code=1)  # an unfilled value refuses instead of switching the gate off
-
-
-if __name__ == "__main__":
-    unittest.main()

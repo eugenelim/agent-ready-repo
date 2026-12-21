@@ -428,7 +428,3 @@ class CaptureTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
         self.assertIn(aws.INSTALL_HINT.encode(), result.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()

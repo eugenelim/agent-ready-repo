@@ -296,7 +296,3 @@ class PolicyTemplateTests(unittest.TestCase):
         deny = next(x for x in doc["Statement"] if x["Sid"] == "NoIamUsers")
         self.assertEqual((deny["Effect"], deny["Resource"]), ("Deny", "*"))
         self.assertEqual(sorted(deny["Action"]), sorted("iam:" + v for v in e.IAM_USER_VERBS))
-
-
-if __name__ == "__main__":
-    unittest.main()
