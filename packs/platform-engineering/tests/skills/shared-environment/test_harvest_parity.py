@@ -334,6 +334,7 @@ SOURCE_IDS = [
     "test_owner_tools.py::ToolsTests::test_start_archive_unchanged_and_without_archive",
     "test_owner_tools.py::ToolsTests::test_tag_shapes_and_identity_escaping",
     "test_owner_tools.py::ToolsTests::test_unscanned_seal_is_marked",
+    "test_owner_tools.py::ScanCliTests::test_a_seals_own_subject_key_is_not_a_person_name",
     "test_owner_tools.py::ScanCliTests::test_redaction_scan_cli_reports_location_not_text",
     "test_owner_tools.py::SealVerifyCliTests::test_seal_verify_cli_pass_and_fail",
     "test_owner_tools.py::DecisionsArchiveTests::test_decisions_header_pins_archive_hash",
@@ -472,7 +473,7 @@ def collected_ids() -> set[str]:
 
 class HarvestParityTests(unittest.TestCase):
     def test_every_source_test_is_still_collected(self) -> None:
-        self.assertEqual(len(SOURCE_IDS), 423)
+        self.assertEqual(len(SOURCE_IDS), 424)
         here = collected_ids()
         missing = [SUCCESSORS.get(i, i) for i in SOURCE_IDS if SUCCESSORS.get(i, i) not in here]
         self.assertEqual(missing, [])

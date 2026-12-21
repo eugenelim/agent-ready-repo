@@ -12,6 +12,7 @@
 - **Refused on purpose.** CloudTrail Lake `start-query`, CloudWatch Logs Insights `start-query` and `logs filter-log-events` stay refused, and no profile can allow them. Lake and Logs Insights are billed per data scanned, so a read-only observer query would spend money; `filter-log-events` returns log content. The evidence source is `cloudtrail lookup-events`; evidence only Lake or Logs could give is recorded as not repeatable.
 - **A withheld run.** If a run stops as `unredactable-output` because a tag, description or other value in the account holds a private-key header, narrow that step's filters to leave the resource out and capture again. The tag write is in CloudTrail.
 - **Redaction values.** Put the operator public IP (IPv4 or IPv6) in a values file passed with `--listed-values-file` (the tools do not read `redact_value` lines). Never pass it as an argument.
+- **File names are not scanned.** `redaction_scan.py` reads file contents; it does not look at the names of sealed files or the `SHA256SUMS` lines. Never put a person's name in a sealed file's name. The one skip: a seal's own `SEAL.json` `subject` key, when it is a tool-made name (`journal`, `decisions`, or plain characters with a record extension such as `.jsonl`, `.json`, `.md`, `.txt`) that exists beside it.
 - **Never read-only by name.** `sts get-session-token`, `get-federation-token`, `ecr get-login-password`, `secretsmanager get-secret-value`, `s3api get-object`, `logs get-log-events` and similar mint credentials or return content. Treat them as gated.
 
 ## API gotchas

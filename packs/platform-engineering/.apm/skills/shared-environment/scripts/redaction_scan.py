@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -14,6 +15,41 @@ import envlib as e
 
 def _raise(error):
     raise error
+
+
+# A tool-made file name: the lane journal and decisions files, or plain characters with a record
+# extension (no space, no slash, no dot-file). Anything else, for example `pat.smith`, is still a
+# name field. Sealed file names are not name-scanned.
+SUBJECT_FILE = re.compile(
+    r"journal|decisions|[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\.(?:jsonl|json|md|txt|log|csv|yaml|yml|tsv)"
+)
+
+
+def _scan_text(path, listed, keep=None):
+    """Scan one file.
+
+    In a seal's own SEAL.json the `subject` value is the sealed file's name, not a person: it is
+    skipped only when it is a tool-made file name (see SUBJECT_FILE) and names a file beside it.
+    """
+    text = e.read_bytes(path).decode("utf-8")
+    if path.name == "SEAL.json":
+        try:
+            subject = json.loads(text).get("subject")
+        except (ValueError, AttributeError):
+            subject = None
+        if (
+            isinstance(subject, str)
+            and SUBJECT_FILE.fullmatch(subject)
+            and subject != "SEAL.json"
+            and (path.parent / subject).is_file()
+        ):
+            text = re.sub(
+                r'"subject"(\s*:\s*"' + re.escape(json.dumps(subject)[1:-1]) + '")',
+                r'"subject_file"\1',
+                text,
+                count=1,
+            )
+    return e.scan_text(text, listed, keep)
 
 
 def main():
@@ -49,7 +85,7 @@ def main():
         found = [
             (str(path.relative_to(root)) if root.is_dir() else args.input, n, kind)
             for path in files
-            for n, kind in e.scan_text(e.read_bytes(path).decode("utf-8"), listed, keep)
+            for n, kind in _scan_text(path, listed, keep)
         ]
         report = e.Report(
             errors=["redaction findings"] if found else [],
