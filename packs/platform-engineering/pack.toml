@@ -1,6 +1,6 @@
 [pack]
 name = "platform-engineering"
-version = "1.2.1"
+version = "1.2.2"
 description = "Container image pipelines, Terraform authoring, release preparation, protected GitHub Actions execution and journalled work in shared cloud environments, with reviewed plans and human production decisions."
 readme = "README.md"
 display_name = "Platform Engineering"

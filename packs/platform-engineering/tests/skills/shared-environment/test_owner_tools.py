@@ -1643,6 +1643,86 @@ class ScanCliTests(unittest.TestCase):
             )
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
+    def test_a_seals_own_subject_key_is_not_a_person_name(self) -> None:
+        import subprocess
+        import sys
+        import tempfile
+
+        def scan(path):
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(SCRIPT_FILES["redaction_scan"]),
+                    "--in",
+                    str(path),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "journal.jsonl"
+            src.write_text('{"a":1}\n')
+            dest = Path(tmp) / "seal"
+            sealed = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(SCRIPT_FILES["seal_write"]),
+                    "--dest",
+                    str(dest),
+                    "--subject",
+                    str(src),
+                    str(src),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(sealed.returncode, 0, sealed.stdout + sealed.stderr)
+            self.assertIn('"subject"', (dest / "SEAL.json").read_text())
+            self.assertEqual(
+                scan(dest).returncode, 0, scan(dest).stdout
+            )  # the seal's own subject key
+            other = Path(tmp) / "other"
+            other.mkdir()
+
+            def seal(subject):
+                (other / "SEAL.json").write_text(json.dumps({"subject": subject}) + "\n")
+
+            seal("evidence.txt")  # names no file beside it: still a name field
+            self.assertEqual(scan(other).returncode, 1)
+            (other / "evidence.txt").write_text("x\n")  # a real file beside it: skipped
+            self.assertEqual(scan(other).returncode, 0, scan(other).stdout)
+            # any other file keeps the rule, even naming a real file
+            (other / "notes.json").write_text('{"subject": "evidence.txt"}\n')
+            self.assertEqual(scan(other).returncode, 1)
+            (other / "notes.json").unlink()
+            for plain in ("journal", "decisions"):  # the lane journal and decisions seals
+                (other / plain).write_text("x\n")
+                seal(plain)
+                self.assertEqual(scan(other).returncode, 0, (plain, scan(other).stdout))
+            # not a plain file name, or the seal itself
+            for odd in (
+                "alice-smith",
+                "Pat Example.txt",
+                "SEAL.json",
+                "sub/evidence.txt",
+                ".hidden.txt",
+                "pat.smith",
+            ):
+                (other / "alice-smith").write_text("x\n")
+                (other / "Pat Example.txt").write_text("x\n")
+                (other / "sub").mkdir(exist_ok=True)
+                (other / "sub" / "evidence.txt").write_text("x\n")
+                (other / ".hidden.txt").write_text("x\n")
+                (other / "pat.smith").write_text("x\n")
+                seal(odd)
+                self.assertEqual(scan(other).returncode, 1, odd)
+
 
 class SealVerifyCliTests(unittest.TestCase):
     def test_seal_verify_cli_pass_and_fail(self) -> None:
