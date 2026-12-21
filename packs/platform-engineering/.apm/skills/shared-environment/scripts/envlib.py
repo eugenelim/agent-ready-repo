@@ -1,0 +1,1274 @@
+"""Read-only format-1 validation. No mutation belongs in this module."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import ipaddress
+import json
+import math
+import os
+import re
+import stat
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MAX_LINE = 1 << 20
+HEX = re.compile(r"[0-9a-f]{64}")
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{2,255}")
+
+
+def canonical(obj):
+    return json.dumps(
+        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def sha256_hex(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def utc_now():
+    # timezone.utc, not dt.UTC: dt.UTC needs Python 3.11 and these tools run on 3.9.
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: UP017
+
+
+def valid_time(s):
+    try:
+        return (
+            isinstance(s, str)
+            and dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") == s
+        )
+    except (ValueError, OverflowError):
+        return False
+
+
+def load_json_line(raw):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError()
+            result[key] = value
+        return result
+
+    def constant(value):
+        raise ValueError()
+
+    try:
+        if not isinstance(raw, bytes) or len(raw) > MAX_LINE:
+            raise ValueError()
+        obj = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        if not isinstance(obj, dict):
+            raise ValueError()
+        return obj
+    except (ValueError, UnicodeError, RecursionError, TypeError, OverflowError):
+        raise ValueError("invalid input") from None
+
+
+ENV_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+DEFAULT_LANE_FILES = (
+    ("journal_path", "journal"),
+    ("decisions_path", "decisions"),
+    ("seals_dir", "seals"),
+    ("evidence_dir", "evidence"),
+)
+
+
+def default_lane_dir(environment, lane):
+    """`~/.agentbundle/shared-environment/<environment>/<lane>/`, or None when either name is not a
+    plain id."""
+    if not (
+        isinstance(environment, str)
+        and isinstance(lane, str)
+        and ENV_ID.fullmatch(environment)
+        and LANE_ID.fullmatch(lane)
+    ):
+        return None
+    return Path.home() / ".agentbundle" / "shared-environment" / environment / lane
+
+
+def ensure_private_dir(path):
+    """Create each missing folder from `~/.agentbundle` down as 0700; refuse a link, a non-folder,
+    a foreign owner or any group or other access."""
+    # resolve() would follow a link; the lstat walk below must see it and refuse it.
+    home, target = Path.home(), Path(os.path.abspath(path))  # noqa: PTH100
+    if not target.is_relative_to(home / ".agentbundle"):
+        raise ValueError("invalid input")
+    current = home
+    for depth, part in enumerate(target.relative_to(home).parts):
+        current /= part
+        try:
+            st = current.lstat()
+        except FileNotFoundError:
+            Path(current).mkdir(mode=0o700)
+            st = current.lstat()
+        # `~/.agentbundle` itself may belong to other tools but must not be writable by group or
+        # other; every folder below it must be ours and private.
+        if (
+            not stat.S_ISDIR(st.st_mode)
+            or st.st_uid != os.getuid()
+            or (st.st_mode & (0o077 if depth >= 1 else 0o022))
+        ):
+            raise ValueError("invalid input")
+
+
+def safe_path(p, root=None):
+    # resolve() would follow a link that the is_symlink check below must see.
+    lex = Path(os.path.abspath(p))  # noqa: PTH100
+    if root is None:
+        if lex.is_symlink():
+            raise ValueError("invalid input")
+        return lex.resolve()
+    # resolve() would follow links in the containment base that the walk below must see.
+    base = Path(os.path.abspath(root))  # noqa: PTH100
+    if not lex.is_relative_to(base):
+        raise ValueError("invalid input")
+    current = base
+    for part in lex.relative_to(base).parts:
+        current /= part
+        if current.is_symlink():
+            raise ValueError("invalid input")
+    resolved = lex.resolve()
+    if not resolved.is_relative_to(base.resolve()):
+        raise ValueError("invalid input")
+    return resolved
+
+
+def read_bytes(path):
+    fd = os.open(
+        os.fspath(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    )  # NONBLOCK: a FIFO must not hang the open
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("invalid input")
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 20)
+            if not chunk:
+                return b"".join(chunks)
+            chunks.append(chunk)
+    finally:
+        os.close(fd)
+
+
+@dataclass
+class Report:
+    errors: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+    info: dict = field(default_factory=dict)
+
+    @property
+    def ok(self):
+        return not self.errors
+
+    def to_json(self):
+        return canonical({
+            "ok": self.ok,
+            "errors": self.errors,
+            "warnings": self.warnings,
+            "info": self.info,
+        }).decode()
+
+
+def _lines(data):
+    parts = data.split(b"\n")
+    return [p + b"\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def _archive_time(s):
+    try:
+        value = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return value.utcoffset() == dt.timedelta(0)
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return False
+
+
+def _digest(s):
+    return isinstance(s, str) and HEX.fullmatch(s) is not None
+
+
+def _text(s):
+    return isinstance(s, str) and bool(s.strip())
+
+
+def _money(s):
+    return type(s) in (int, float) and s >= 0 and (type(s) is int or math.isfinite(s))
+
+
+LANE_ID = re.compile(r"[a-z][a-z0-9-]{1,15}")
+
+
+def verify_journal_bytes(
+    data,
+    *,
+    environment=None,
+    decision_rows=None,
+    bindings: dict | None = None,
+    never_touch=(),
+    archive=False,
+    lane=None,
+):
+    r = Report(
+        info={
+            "head_seq": 0,
+            "head_hash": "0" * 64,
+            "epoch": 0,
+            "token_sha256": None,
+            "in_doubt": [],
+            "holds": [],
+            "spend_total": 0,
+            "spend_by_window": {},
+            "environment": None,
+            "lane": None,
+            "archive_sha256": None,
+            "lines": 0,
+            "owner_attested": {"epoch_lines": []},
+        }
+    )
+    opened, holds, tokens, deletable = {}, set(), set(), set()
+    gated = set()
+    if archive:
+        r.info.update(legacy_intents=0, archive_sha256=sha256_hex(data))
+    if not data:
+        r.errors.append("empty journal")
+    for number, raw in enumerate(_lines(data), 1):
+
+        def err(message, number=number):
+            r.errors.append(f"line {number}: {message}")
+
+        try:
+            row = load_json_line(raw)
+        except ValueError:
+            err("invalid input")
+            r.info.update(head_hash=sha256_hex(raw), head_seq=number, lines=number)
+            continue
+        if type(row.get("seq")) is not int or row["seq"] != number:
+            err("sequence gap or repeat")
+        if row.get("prev") != r.info["head_hash"]:
+            err("chain break")
+        if not (_archive_time(row.get("utc")) if archive else valid_time(row.get("utc"))):
+            err("invalid utc")
+        if archive:
+            r.info["legacy_intents"] += row.get("phase") == "intent"
+        else:
+            if not raw.endswith(b"\n"):
+                err("missing final newline")
+            if type(row.get("format")) is not int or row["format"] != 1:
+                err("invalid format")
+            kind, epoch = row.get("kind"), row.get("epoch")
+            if number == 1:
+                if (
+                    kind != "note"
+                    or type(epoch) is not int
+                    or epoch != 0
+                    or not _text(row.get("environment"))
+                    or not (
+                        row.get("archive_sha256") == "none" or _digest(row.get("archive_sha256"))
+                    )
+                ):
+                    err("invalid initial note")
+                if environment is not None and row.get("environment") != environment:
+                    err("environment mismatch")
+                if "lane" in row and not (
+                    isinstance(row["lane"], str) and LANE_ID.fullmatch(row["lane"])
+                ):
+                    err("invalid lane")
+                if lane is not None and row.get("lane") != lane:
+                    err("lane mismatch")
+                r.info.update(
+                    environment=row.get("environment"),
+                    lane=row.get("lane"),
+                    archive_sha256=row.get("archive_sha256"),
+                )
+            required = {
+                "note": (),
+                "before": ("op", "ids", "decision_row", "spend"),
+                "after": ("ref", "result"),
+                "resolve": ("ref", "decision_row", "result"),
+                "hold": ("scope",),
+                "release": ("scope", "decision_row"),
+                "epoch": ("decision_row", "token_sha256"),
+                "adopt": ("ids", "decision_row", "note"),
+            }
+            if not isinstance(kind, str) or kind not in required:
+                err("invalid kind")
+                kind = ""
+            for key in required.get(kind, ()):
+                if key not in row:
+                    err("missing " + key)
+            for key in ("action", "actor"):
+                if not _text(row.get(key)):
+                    err("invalid " + key)
+            if row.get("actor") not in ("owner", "reviewer", "observer"):
+                err("invalid actor")
+            elif kind != "hold" and row["actor"] != "owner":
+                err("owner-only kind")
+            if type(epoch) is not int or epoch < 0:
+                err("invalid epoch")
+            elif kind == "epoch":
+                r.info["owner_attested"]["epoch_lines"].append(number)
+                if decision_rows is not None and (
+                    type(row.get("decision_row")) is not int
+                    or (bindings or {}).get(row["decision_row"])
+                    != {"role": "owner", "epoch": epoch}
+                ):
+                    err("epoch requires matching owner binding")
+                if epoch != r.info["epoch"] + 1 or type(row.get("decision_row")) is not int:
+                    err("epoch must increment by one with decision_row")
+                else:
+                    r.info["epoch"] = epoch
+                if not _digest(row.get("token_sha256")):
+                    err("invalid token_sha256")
+                else:
+                    r.info["token_sha256"] = row["token_sha256"]
+                if row.get("in_doubt") != sorted(opened):
+                    err("invalid takeover in_doubt")
+            elif (kind == "hold" and epoch > r.info["epoch"]) or (
+                kind != "hold" and epoch != r.info["epoch"]
+            ):
+                err("stale or invalid epoch")
+            if "decision_row" in row:
+                decision = row["decision_row"]
+                if type(decision) is not int or decision < 1:
+                    err("invalid decision_row")
+                elif decision_rows is not None:
+                    if decision not in decision_rows:
+                        err("unknown decision_row")
+                    elif not valid_time(row.get("utc")) or decision_rows[decision] > row["utc"]:
+                        err("future decision_row")
+                    elif kind != "epoch" and decision in (bindings or {}):
+                        err("role-binding row authorises only an epoch")
+            ids = row.get("ids", [])
+            ids_ok = isinstance(ids, list) and all(
+                isinstance(x, str) and ID.fullmatch(x) and not x.startswith("tag:") for x in ids
+            )
+            if not ids_ok:
+                err("invalid ids")
+            else:
+                if any(
+                    x in never_touch or any(t in never_touch for t in re.split(r"[:/]", x))
+                    for x in ids
+                ):
+                    err("never_touch id")
+                if (
+                    kind == "before"
+                    and row.get("op") in ("create", "modify")
+                    and r.info.get("lane") is not None
+                    and (
+                        any(IAM_USER_ARN.match(x) for x in ids)
+                        or (isinstance(row.get("action"), str) and iam_user_action(row["action"]))
+                    )
+                ):
+                    err("a lane touches no IAM user: use a role")
+                if (
+                    kind == "before"
+                    and row.get("op") == "delete"
+                    and any(x not in deletable for x in ids)
+                ):
+                    err("unjournalled delete id")
+                # In a lane journal a lane changes only what it created (closed by an ok after) or
+                # adopted.
+                if (
+                    kind == "before"
+                    and row.get("op") == "modify"
+                    and r.info.get("lane") is not None
+                    and any(x not in deletable for x in ids)
+                ):
+                    err("modify of an id this lane did not create or adopt")
+            if kind == "adopt":
+                if holds:
+                    err("active hold blocks adopt")
+                if not ids or not _text(row.get("note")):
+                    err("invalid adopt")
+                if ids_ok:
+                    deletable.update(ids)
+            if kind == "before":
+                if opened:
+                    err("in-doubt before blocks new before")
+                if holds:
+                    err("active hold blocks before")
+                if row.get("op") not in ("create", "modify", "delete") or not ids:
+                    err("invalid before")
+                token = row.get("client_token")
+                if "client_token" in row:
+                    if not _text(token) or token in tokens:
+                        err("invalid or duplicate client_token")
+                    if isinstance(token, str):
+                        tokens.add(token)
+                spend = row.get("spend")
+                if not _money(spend):
+                    err("invalid spend")
+                else:
+                    try:
+                        total = r.info["spend_total"] + spend
+                        if not _money(total):
+                            raise ValueError()
+                        r.info["spend_total"] = total
+                    except (OverflowError, ValueError):
+                        err("invalid spend total")
+                    window = row.get("window")
+                    if window is not None and not _text(window):
+                        err("invalid window")
+                    elif window is not None:
+                        windows = r.info["spend_by_window"]
+                        try:
+                            total = windows.get(window, 0) + spend
+                            if not _money(total):
+                                raise ValueError()
+                            windows[window] = total
+                        except (OverflowError, ValueError):
+                            err("invalid window spend total")
+                opened[number] = row
+            elif kind in ("after", "resolve"):
+                ref = row.get("ref")
+                if type(ref) is not int or ref not in opened:
+                    err("ref must point to an open before")
+                else:
+                    if (
+                        kind == "after"
+                        and row.get("result") == "ok"
+                        and opened[ref].get("op") == "create"
+                    ):
+                        deletable.update(opened[ref]["ids"])
+                    if (
+                        kind == "after"
+                        and row.get("result") == "ok"
+                        and not (row.get("event_ids") or row.get("request_ids"))
+                    ):
+                        err("missing provider event or request ids")
+                    del opened[ref]
+                if row.get("result") not in ("ok", "error", "unknown"):
+                    err("invalid result")
+            for key in ("event_ids", "request_ids"):
+                if key in row and (
+                    not isinstance(row[key], list) or not all(_text(x) for x in row[key])
+                ):
+                    err("invalid " + key)
+            if kind in ("hold", "release"):
+                scope = row.get("scope")
+                if not _text(scope):
+                    err("invalid scope")
+                elif kind == "hold":
+                    if "needs_verdict" in row and type(row["needs_verdict"]) is not bool:
+                        err("invalid needs_verdict")
+                    elif row.get("needs_verdict") is True:
+                        gated.add(scope)
+                    holds.add(scope)
+                elif scope not in holds:
+                    err("release requires open hold")
+                else:
+                    if scope in gated and not (
+                        _digest(row.get("verdict_sha256"))
+                        or (
+                            valid_time(row.get("after_utc"))
+                            and valid_time(row.get("utc"))
+                            and row["after_utc"] <= row["utc"]
+                        )
+                    ):
+                        err("verdict-gated release needs verdict_sha256 or a passed after_utc")
+                    gated.discard(scope)
+                    holds.remove(scope)
+        r.info.update(head_seq=number, head_hash=sha256_hex(raw), lines=number)
+    r.info.update(in_doubt=sorted(opened), holds=sorted(holds))
+    return r
+
+
+def verify_journal(path, **kwargs):
+    try:
+        return verify_journal_bytes(read_bytes(path), **kwargs)
+    except (OSError, ValueError, TypeError, RecursionError):
+        return Report(errors=["invalid input"])
+
+
+BOOKING_KEYS = (
+    "window",
+    "currency",
+    "cap",
+    "starts_utc",
+    "ends_utc",
+    "estimate",
+    "estimate_items",
+    "unpriced",
+    "price_source",
+    "price_as_of",
+    "cap_below_estimate",
+)
+
+
+def _check_booking(row):
+    """A booking row stands alone: the cap the user settled on, the estimate shown, and its
+    arithmetic."""
+
+    def number(x):
+        return type(x) in (int, float) and math.isfinite(x) and x >= 0
+
+    if not (
+        _text(row.get("window"))
+        and _text(row.get("currency"))
+        and number(row.get("cap"))
+        and row["cap"] > 0
+        and number(row.get("estimate"))
+        and valid_time(row.get("starts_utc"))
+        and valid_time(row.get("ends_utc"))
+        and row["starts_utc"] < row["ends_utc"]
+        and valid_time(row.get("price_as_of"))
+        and row.get("price_source") in ("pricing-api", "repo-table", "user-supplied")
+        and isinstance(row.get("unpriced"), list)
+        and all(_text(x) for x in row["unpriced"])
+        and isinstance(row.get("estimate_items"), list)
+        and len(row["estimate_items"]) <= 500
+        and type(row.get("cap_below_estimate")) is bool
+        and row["cap_below_estimate"] == (row["cap"] < row["estimate"])
+    ):
+        raise ValueError()
+    total = 0
+    for item in row["estimate_items"]:
+        if not (
+            isinstance(item, dict)
+            and _text(item.get("item"))
+            and all(number(item.get(k)) for k in ("qty", "hours", "unit_price", "subtotal"))
+            and ("unit" not in item or (_text(item["unit"]) and len(item["unit"]) <= 40))
+        ):
+            raise ValueError()
+        if abs(item["qty"] * item["hours"] * item["unit_price"] - item["subtotal"]) > 0.005:
+            raise ValueError()
+        total += item["subtotal"]
+    if abs(total - row["estimate"]) > 0.005:
+        raise ValueError()
+
+
+def verify_decisions_bytes(data, lane=None):
+    r = Report(
+        info={
+            "rows": {},
+            "bindings": {},
+            "bookings": {},
+            "role_binding_rows": [],
+            "head_hash": "0" * 64,
+            "environment": None,
+            "lane": None,
+            "archive_sha256": None,
+        }
+    )
+    if not data:
+        r.errors.append("empty decisions")
+    owner_bindings, sub_bindings, plain_others, current_owner = set(), set(), {}, None
+    for n, raw in enumerate(_lines(data)):
+        try:
+            row = load_json_line(raw)
+            if row.get("scope") == "role-binding" and n > 0:
+                role = row.get("role")
+                if (
+                    role not in ("owner", "observer", "reviewer")
+                    or not _text(row.get("binding"))
+                    or len(row["binding"]) > 200
+                ):
+                    raise ValueError()
+                if role == "owner":
+                    if (
+                        type(row.get("epoch")) is not int
+                        or row["epoch"] < 1
+                        or "#" in row["binding"]
+                    ):
+                        raise ValueError()
+                    if row["binding"] in plain_others:
+                        raise ValueError()  # one session holds one role
+                    owner_bindings.add(row["binding"])
+                    current_owner = row["binding"]
+                elif "epoch" in row:
+                    raise ValueError()
+                if role != "owner":
+                    # A subagent the owner session starts: '<owner binding>#<role>-<n>', each label
+                    # used once.
+                    if row["binding"] in sub_bindings:
+                        raise ValueError()
+                    if "#" in row["binding"]:
+                        owner, _, label = row["binding"].rpartition("#")
+                        if owner != current_owner or not re.fullmatch(
+                            role + r"-[1-9][0-9]{0,8}", label
+                        ):
+                            raise ValueError()
+                        sub_bindings.add(row["binding"])
+                    else:
+                        if (
+                            row["binding"] in owner_bindings
+                            or plain_others.get(row["binding"], role) != role
+                        ):
+                            raise ValueError()  # one session holds one role
+                        plain_others[row["binding"]] = role
+                r.info["bindings"][n] = {"role": role, "epoch": row.get("epoch")}
+                r.info["role_binding_rows"].append(n)
+            elif any(key in row for key in ("role", "binding", "epoch")):
+                raise ValueError()
+            if (
+                not raw.endswith(b"\n")
+                or type(row.get("format")) is not int
+                or row["format"] != 1
+                or type(row.get("row")) is not int
+                or row["row"] != n
+                or not valid_time(row.get("utc"))
+            ):
+                raise ValueError()
+            if n == 0:
+                if not _text(row.get("environment")) or not (
+                    row.get("archive_sha256") == "none" or _digest(row.get("archive_sha256"))
+                ):
+                    raise ValueError()
+                if "lane" in row and not (
+                    isinstance(row["lane"], str) and LANE_ID.fullmatch(row["lane"])
+                ):
+                    raise ValueError()
+                if lane is not None and row.get("lane") != lane:
+                    raise ValueError()
+                r.info.update(
+                    environment=row["environment"],
+                    lane=row.get("lane"),
+                    archive_sha256=row["archive_sha256"],
+                )
+            else:
+                if not all(
+                    isinstance(row.get(k), str) and len(row[k].encode("utf-8")) < 8192
+                    for k in ("question_id", "question", "answer", "scope")
+                ):
+                    raise ValueError()
+                if row["scope"] == "booking":
+                    _check_booking(row)
+                    r.info["bookings"][n] = row
+                r.info["rows"][n] = row["utc"]
+        except (ValueError, TypeError, UnicodeError, OverflowError):
+            r.errors.append(f"line {n + 1}: invalid input")
+        r.info["head_hash"] = sha256_hex(raw)
+    return r
+
+
+def verify_decisions(path, lane=None):
+    try:
+        return verify_decisions_bytes(read_bytes(path), lane=lane)
+    except (OSError, ValueError):
+        return Report(errors=["invalid input"])
+
+
+def decisions_context(path, lane=None):
+    # an empty path must stay empty: Path("") would become '.', which exists.
+    if not os.path.lexists(os.path.expanduser(str(path))):  # noqa: PTH111
+        return {}, {}  # no record yet: any cited decision row then fails to resolve
+    report = verify_decisions(path, lane=lane)
+    if not report.ok:
+        raise ValueError("invalid decisions")
+    return report.info["rows"], report.info["bindings"]
+
+
+def verify_seal(directory, live=None):
+    r = Report()
+    try:
+        root = safe_path(directory)
+        if not root.is_dir():
+            raise ValueError()
+        files = {}
+
+        def fail(error):
+            raise error
+
+        for parent, dirs, names in os.walk(root, followlinks=False, onerror=fail):
+            if not dirs and not names:
+                raise ValueError()
+            if Path(parent).stat().st_mode & 0o777 != 0o500:
+                r.warnings.append("unexpected directory mode")
+            for name in dirs + names:
+                p = Path(parent) / name
+                st = p.lstat()
+                if stat.S_ISDIR(st.st_mode):
+                    continue
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                    raise ValueError()
+                if st.st_mode & 0o777 != 0o400:
+                    r.warnings.append("unexpected file mode")
+                files[p.relative_to(root).as_posix()] = p
+        sums = read_bytes(files["SHA256SUMS"])
+        r.info["seal_sha256"] = sha256_hex(sums)
+        expected = {}
+        for line in sums.decode("utf-8").split("\n"):
+            if not line:
+                continue
+            m = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
+            if not m:
+                raise ValueError()
+            digest, name = m.groups()
+            if (
+                name in expected
+                or name == "SHA256SUMS"
+                or Path(name).is_absolute()
+                or ".." in Path(name).parts
+            ):
+                raise ValueError()
+            safe_path(root / name, root)
+            expected[name] = digest
+        if set(expected) != set(files) - {"SHA256SUMS"}:
+            raise ValueError()
+        contents = {name: read_bytes(files[name]) for name in expected}
+        if any(sha256_hex(contents[n]) != digest for n, digest in expected.items()):
+            raise ValueError()
+        meta = load_json_line(contents["SEAL.json"])
+        if meta.get("unscanned") is True:
+            r.warnings.append("seal was written without the redaction scan")
+        for key in ("capture_plan_sha256", "expectations_sha256"):
+            if key in meta:
+                if not _digest(meta[key]):
+                    raise ValueError()
+                r.info[key] = meta[key]
+        if (
+            type(meta.get("format")) is not int
+            or meta["format"] != 1
+            or not valid_time(meta.get("created_utc"))
+            or type(meta.get("files")) is not int
+            or meta["files"] != len(files) - 2
+        ):
+            raise ValueError()
+        subject = meta.get("subject")
+        r.info["subject"] = subject
+        if (
+            type(meta.get("subject_bytes")) is not int
+            or meta["subject_bytes"] < 0
+            or not _digest(meta.get("subject_sha256"))
+            or not _digest(meta.get("subject_head_sha256"))
+        ):
+            raise ValueError()
+        if subject is not None:
+            if not isinstance(subject, str) or subject not in contents or subject == "SEAL.json":
+                raise ValueError()
+            sealed = contents[subject]
+            if (
+                not sealed
+                or not sealed.endswith(b"\n")
+                or len(sealed) != meta["subject_bytes"]
+                or sha256_hex(sealed) != meta["subject_sha256"]
+                or sha256_hex(_lines(sealed)[-1]) != meta["subject_head_sha256"]
+            ):
+                raise ValueError()
+            first = load_json_line(_lines(sealed)[0])
+            if "row" in first and (
+                len(_lines(sealed)) < 2 or not verify_decisions_bytes(sealed).ok
+            ):
+                raise ValueError()
+            if live is not None and (
+                meta["subject_bytes"] > len(live) or live[: meta["subject_bytes"]] != sealed
+            ):
+                raise ValueError()
+        elif live is not None:
+            raise ValueError()
+    except (OSError, ValueError, KeyError, TypeError, UnicodeError, RecursionError):
+        r.errors.append("invalid seal")
+    return r
+
+
+IAM_USER_ARN = re.compile(r"arn:[^:]*:iam::[0-9]*:user/")
+# Every IAM action that creates a user, or creates or widens a user's credentials or permissions.
+IAM_USER_VERBS = (
+    "CreateUser",
+    "CreateAccessKey",
+    "CreateLoginProfile",
+    "UpdateLoginProfile",
+    "CreateServiceSpecificCredential",
+    "ResetServiceSpecificCredential",
+    "UploadSSHPublicKey",
+    "UploadSigningCertificate",
+    "AttachUserPolicy",
+    "PutUserPolicy",
+    "AddUserToGroup",
+    "UpdateAccessKey",
+    "AttachGroupPolicy",
+    "PutGroupPolicy",
+    "PutUserPermissionsBoundary",
+    "DeleteUserPermissionsBoundary",
+    "CreateVirtualMFADevice",
+    "EnableMFADevice",
+    "CreateGroup",
+    "UpdateSSHPublicKey",
+    "UpdateSigningCertificate",
+    "UpdateServiceSpecificCredential",
+)
+# Verb names other services also use: in action text they count only with an `iam` word or when
+# they are the whole action.
+IAM_AMBIGUOUS_VERBS = ("CreateUser", "CreateGroup")
+
+
+def _kebab(text):
+    text = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-", text).lower()
+    return re.sub(r"[_:]+", "-", text)
+
+
+_IAM_USER_VERB_RES = [
+    (
+        v in IAM_AMBIGUOUS_VERBS,
+        re.compile(
+            r"(?<![a-z0-9])"
+            + re.escape(_kebab(v)).replace("\\-", "[- ]")
+            + r"(?![a-z0-9])(?!-[a-z0-9])"
+        ),
+    )
+    for v in IAM_USER_VERBS
+]
+
+
+def iam_user_action(text):
+    """True when an action string names one of IAM_USER_VERBS (any case style); `create-user-pool`
+    and the like do not match."""
+    k = _kebab(text)
+    iam = re.search(r"(?<![a-z0-9])iam(?![a-z0-9])", k) is not None
+    return any(
+        (iam or rx.fullmatch(k.strip())) and rx.search(k) if ambiguous else rx.search(k)
+        for ambiguous, rx in _IAM_USER_VERB_RES
+    )
+
+
+REQUIRED = [
+    "environment",
+    "provider",
+    "region",
+    "credential_ref",
+    "expected_identity",
+    "cap",
+    "currency",
+    "cap_window",
+    "journal_path",
+    "decisions_path",
+    "seals_dir",
+    "evidence_dir",
+    "observer_identity",
+    "never_touch",
+]
+
+
+def parse_profile(path):
+    def read(p):
+        values = {}
+        for line in read_bytes(p).decode("utf-8").split("\n"):
+            m = re.fullmatch(r"\s*- ([a-z_]+):\s*(.*?)\s*", line)
+            if m:
+                key, value = m.groups()
+                if key in ("never_touch", "deadline", "redact_value", "lane"):
+                    values.setdefault(key, []).append(value)
+                else:
+                    values[key] = value
+        return values
+
+    p = safe_path(path)
+    values = read(p)
+    values.pop("redact_value", None)
+    for key in ("never_touch", "deadline", "redact_value"):
+        values.setdefault(key, [])
+    lanes, lane_bad = {}, False
+    for entry in values.pop("lane", []):
+        lane_id, sep, ceiling = (x.strip() for x in entry.partition("|"))
+        try:
+            ceiling = float(ceiling)
+        except ValueError:
+            ceiling = None
+        if not (
+            sep
+            and LANE_ID.fullmatch(lane_id)
+            and lane_id not in lanes
+            and _money(ceiling)
+            and ceiling > 0
+        ):
+            lane_bad = True
+        else:
+            lanes[lane_id] = ceiling
+    # One lane id plus '-' must not start another id, or the Name prefix cannot tell them apart.
+    if any(b.startswith(a + "-") for a in lanes for b in lanes):
+        lane_bad = True
+    values["lanes"] = lanes
+    own_lane = None
+    if values.get("local_profile") not in (None, "", "<local>"):
+        local = Path(values["local_profile"]).expanduser()
+        if not local.is_absolute():
+            local = p.parent / local
+        local = safe_path(local, Path.home())
+        if not local.exists():
+            values["local_profile_missing"] = True
+        elif not local.is_file():
+            raise ValueError("invalid input")
+        else:
+            ignored = []
+            local_values = read(local)
+            own = local_values.pop("lane", [])
+            if len(own) == 1:
+                own_lane = own[0]
+            elif own:
+                lane_bad = True
+            if not _text(local_values.get("environment")) or local_values[
+                "environment"
+            ] != values.get("environment"):
+                values["local_profile_mismatch"] = True
+                local_values = {}
+                own_lane = None
+            for key, value in local_values.items():
+                if key in ("never_touch", "deadline"):
+                    values[key] = list(
+                        dict.fromkeys([x for x in values[key] + value if x != "<local>"])
+                    )
+                elif key == "redact_value" or values.get(key) == "<local>":
+                    values[key] = value
+                elif key == "cap":
+                    try:
+                        a, b = float(values[key]), float(value)
+                        if _money(a) and _money(b) and b <= a:
+                            values[key] = value
+                        else:
+                            ignored.append(key)
+                    except (ValueError, KeyError):
+                        ignored.append(key)
+                else:
+                    ignored.append(key)
+            values["ignored_local_keys"] = ignored
+    if lanes and own_lane in lanes:
+        # A lane profile may leave these paths unset or `<local>`: they default to one private
+        # folder per environment and lane.
+        folder = default_lane_dir(values.get("environment"), own_lane)
+        if folder is not None:
+            values["default_folder"] = str(folder)
+            for key, name in DEFAULT_LANE_FILES:
+                if values.get(key) in (None, "", "<local>"):
+                    values[key] = str(folder / name)
+    for key in ("journal_path", "decisions_path", "seals_dir", "evidence_dir"):
+        if key in values:
+            # The profile value stays a str; Path("") would become '.'.
+            values[key] = os.path.expanduser(values[key])  # noqa: PTH111
+    missing = [k for k in REQUIRED if not values.get(k) or values[k] == "<local>"]
+    values["lane"] = own_lane
+    ceiling = None
+    if lanes or lane_bad:
+        # Lane mode: the session's lane (from the local profile) must be one the tracked profile
+        # defines.
+        if lane_bad or own_lane not in lanes:
+            missing.append("lane")
+        else:
+            ceiling = lanes[own_lane]
+        try:
+            budget = float(values.get("budget", ""))
+        except ValueError:
+            budget = None
+        if values.get("budget") is not None and not (
+            _money(budget)
+            and values.get("budget_period") == "month"
+            and sum(lanes.values()) <= budget
+        ):
+            missing.append("budget")
+        if values.get("isolation", "convention") not in ("convention", "abac"):
+            missing.append("isolation")
+        elif values.get("isolation") is None:
+            values["isolation"] = "convention"
+    if own_lane is not None and not lanes:
+        missing.append("lane")
+    if not any(x and x != "<local>" for x in values["never_touch"]):
+        missing.append("never_touch")
+    try:
+        cap = float(values.get("cap", ""))
+        if not _money(cap):
+            raise ValueError()
+        if ceiling is not None and cap > ceiling:
+            raise ValueError()  # a local cap may lower the lane ceiling, never raise it
+        values["cap"] = cap
+    except (ValueError, TypeError, OverflowError):
+        if ceiling is not None and values.get("cap") in (None, "", "<local>"):
+            values["cap"] = ceiling
+            missing = [m for m in missing if m != "cap"]
+        else:
+            missing.append("cap")
+    if values.get("cap_window") not in ("all-time", "booking") or (
+        values.get("lanes") and values.get("cap_window") != "booking"
+    ):
+        missing.append("cap_window")
+    values["missing_required"] = list(dict.fromkeys(missing))
+    return values
+
+
+def load_listed_values(path):
+    result = []
+    try:
+        for line in read_bytes(path).decode("utf-8").split("\n"):
+            value = line.strip()
+            if value and not value.startswith("#"):
+                result.append(str(ipaddress.ip_address(value)))
+        return result
+    except (ValueError, UnicodeError):
+        raise ValueError("invalid input") from None
+
+
+EMAIL = re.compile(
+    r"[A-Za-z0-9.!#$%&\x27*+/=?^_\x60{|}~-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}"
+)
+KEY = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
+PRINCIPAL = re.compile(r"(?:AROA|AIDA|AIPA|ANPA)[A-Z0-9]{17}")
+SECRET = re.compile(
+    r'(?:SecretAccessKey|aws_secret_access_key|secret_access_key)["\x27\s]{0,16}[:=]'
+    r'["\x27\s]{0,16}([A-Za-z0-9+/=%]{8,})',
+    re.I,
+)
+TOKEN = re.compile(
+    r'(?:X-Amz-Security-Token["\x27\s]{0,16}[:=]["\x27 \t]{0,16}|(?:session_?token|'
+    r'security_?token)["\x27\s]{0,16}[:=]["\x27 \t]{0,16})([A-Za-z0-9+/=%\s\\]{100,})|'
+    r"(IQoJ[A-Za-z0-9+/=%]{100,})",
+    re.I,
+)
+SHORT_TOKEN = re.compile(
+    r'(?:X-Amz-Security-Token|session_?token|security_?token)["\x27\s]{0,16}[:=]["\x27 \t]{0,16}'
+    r"([A-Za-z0-9+/=%]{16,})",
+    re.I,
+)
+# A private-key header takes its whole block. With no END line within 16 KiB, everything to the end
+# of the text goes: key material must never survive behind a removed header. The unbounded branch
+# also consumes any further headers, so a hostile response with repeated headers costs one pass.
+PRIVATE_KEY = re.compile(
+    r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END "
+    r"[A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----|[\s\S]*)"
+)
+# Person and session names. The group is the name; already redacted text stays.
+SESSION_ARN = re.compile(
+    r'arn:aws[a-z-]{0,12}:sts::[0-9]{12}:assumed-role/[^/\s"\x27\\]{1,128}/'
+    r"([A-Za-z0-9+=,.@_-]{1,256})"
+)
+USER_ARN = re.compile(
+    r"arn:aws[a-z-]{0,12}:(?:iam|sts)::[0-9]{12}:(?:user|federated-user)/(?:"
+    r"[A-Za-z0-9+=,.@_-]{1,128}/){0,8}([A-Za-z0-9+=,.@_-]{1,128})(?![A-Za-z0-9+=,.@_/-])"
+)
+PRINCIPAL_TEXT = re.compile(r"(?:AROA|AIDA|AIPA|ANPA)[A-Z0-9]{17}:([A-Za-z0-9+=,.@_-]{1,256})")
+NAME_FIELD = re.compile(
+    r'"(user_?name|role_?session_?name|session_?name|display_?name|subject|'
+    r'subject_?from_?web_?identity_?token)"\s*:\s*"([^"\\]{1,256})"',
+    re.I,
+)
+PRINCIPAL_FIELD = re.compile(r'"principalId"\s*:\s*"[^"\\]{0,256}:([^":\\]{1,256})"', re.I)
+USER_RESOURCE = re.compile(
+    r'"ResourceType"\s*:\s*"AWS::(?:IAM::User|STS::FederatedUser)'
+    r'"\s*,\s*"ResourceName"\s*:\s*"([^"\\]{1,256})"'
+    r'|"ResourceName"\s*:\s*"([^"\\]{1,256})"\s*,\s*"ResourceType"\s*:\s*"AWS::(?:IAM::User|'
+    r'STS::FederatedUser)"',
+    re.I,
+)
+NAME_PAIR = re.compile(
+    r'\b(role_?session_?name|session_?name|user_?name)\s*=\s*([^\s&;,"\x27]{1,256})', re.I
+)
+# CloudTrail and CloudFormation type names (AWS::IAM::AccessKey): `::` followed by hex letters is
+# not an address there.
+AWS_TYPE = re.compile(r"AWS::[A-Za-z0-9]+::[A-Za-z0-9]+(?:::[A-Za-z0-9]+)*")
+# The front of an ARN (arn:aws:iam::aws:, arn:aws:s3:::, arn:aws:sns:us-east-1::): its empty region
+# or account leaves a `::` that is not an address. Only this prefix is exempt, never the resource
+# part.
+ARN_PREFIX = re.compile(r"\barn:aws[a-z-]{0,12}:[a-z0-9-]{1,40}:[a-z0-9-]{0,30}:[a-z0-9-]{0,30}:")
+IPV4 = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
+IPV6 = re.compile(r"[0-9A-Fa-f:.]+")
+DNS = re.compile(r"ec2-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})\.[A-Za-z0-9.-]{1,253}")
+
+
+def _normalise(text):
+    if "\\" not in text:
+        return text, None
+    chars, positions = [], []
+    i = 0
+    # start of a run of lone backslashes (an outer level of escaping) not yet attached to a
+    # character
+    skipped = None
+
+    def put(char, start, end):
+        nonlocal skipped
+        chars.append(char)
+        positions.append((
+            start if skipped is None else skipped,
+            end,
+        ))  # a replacement takes the escapes in front of it too
+        skipped = None
+
+    while i < len(text):
+        if text[i : i + 2] == "\\u" and re.fullmatch("[0-9a-fA-F]{4}", text[i + 2 : i + 6]):
+            put(chr(int(text[i + 2 : i + 6], 16)), i, i + 6)
+            i += 6
+        elif text[i] == "\\" and text[i + 1 : i + 2] in ("n", "t", "r", "b", "f"):
+            # A JSON whitespace escape stands for a whitespace character, so it bounds the next
+            # token.
+            put({"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f"}[text[i + 1]], i, i + 2)
+            i += 2
+        elif text[i] == "\\":
+            skipped = i if skipped is None else skipped
+            i += 1
+        else:
+            put(text[i], i, i + 1)
+            i += 1
+    return "".join(chars), positions
+
+
+def _issuer_role(norm, m, value):
+    """A `userName` inside a `sessionIssuer` object is the issuer's role name, which the record
+    keeps."""
+    window = norm[max(0, m.start() - 600) : m.start()]
+    at = window.rfind("sessionIssuer")
+    return (
+        at != -1
+        and re.search(r":role/(?:[A-Za-z0-9+=,.@_-]+/)*" + re.escape(value) + '"', window[at:])
+        is not None
+    )
+
+
+def _matches(text, listed, _raw=False):
+    if len(text) > 64 * (1 << 20) or len(text.encode("utf-8")) > 64 * (1 << 20):
+        raise ValueError("invalid input")
+    try:
+        addresses = {ipaddress.ip_address(x) for x in listed}
+    except ValueError:
+        raise ValueError("invalid input") from None
+    norm, mapping = (text, None) if _raw else _normalise(text)
+    hits = _matches(text, listed, True) if mapping is not None else []
+
+    def add(a, b, kind, replacement):
+        if (
+            _raw
+            and 0 < a < len(text)
+            and text[a - 1] == "\\"
+            and (text[a] in "ntrbf" or re.fullmatch("u[0-9a-fA-F]{4}", text[a : a + 5]))
+        ):
+            # the raw pass would glue a JSON whitespace escape letter onto the match; the
+            # normalised pass reads it properly
+            return
+        if a < b:
+            hits.append((
+                mapping[a][0] if mapping is not None else a,
+                mapping[b - 1][1] if mapping is not None else b,
+                kind,
+                replacement,
+            ))
+
+    for pattern, kind, replacement in (
+        (EMAIL, "email", "email"),
+        (KEY, "aws-key-id", "key-id"),
+        (PRINCIPAL, "principal-id", "principal"),
+        (SECRET, "secret-key", "secret"),
+        (TOKEN, "security-token", "token"),
+        (SHORT_TOKEN, "security-token", "token"),
+        (PRIVATE_KEY, "private-key", "private-key"),
+    ):
+        if pattern == EMAIL and "@" not in norm:
+            continue
+        for m in pattern.finditer(norm):
+            group = m.lastindex if pattern in (SECRET, TOKEN, SHORT_TOKEN) else 0
+            if pattern == TOKEN and len(re.sub(r"[\s\\]", "", m[group])) < 100:
+                continue
+            add(*m.span(group), kind, replacement)
+    for pattern, kind, group in (
+        (SESSION_ARN, "session-name", 1),
+        (USER_ARN, "user-name", 1),
+        (PRINCIPAL_TEXT, "session-name", 1),
+        (NAME_FIELD, "user-name", 2),
+        (NAME_PAIR, "user-name", 2),
+        (PRINCIPAL_FIELD, "user-name", 1),
+        (USER_RESOURCE, "user-name", 0),
+    ):
+        for m in pattern.finditer(norm):
+            g = group or m.lastindex  # USER_RESOURCE has the name in either of two groups
+            value = m[g]
+            if value.startswith("<redacted-") or (
+                pattern is NAME_FIELD
+                and m[1].lower().replace("_", "") == "username"
+                and _issuer_role(norm, m, value)
+            ):
+                continue
+            add(*m.span(g), kind, "name")
+
+    def classify(value):
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError:
+            return None
+        if address in addresses:
+            return "listed-ip"
+        if address.is_global:
+            return "public-ipv6" if address.version == 6 else "public-ip"
+        return None
+
+    for m in IPV4.finditer(norm):
+        kind = classify(m[0].strip("."))
+        if kind:
+            add(m.start(), m.end(), kind, "ip")
+    type_spans = (
+        [m.span() for p in (AWS_TYPE, ARN_PREFIX) for m in p.finditer(norm)]
+        if "::" in norm
+        else []
+    )
+    for m in IPV6.finditer(norm):
+        run = m[0]
+        if any(a < m.end() and m.start() < b for a, b in type_spans):
+            continue
+        # `AWS::EC2::Instance` is an identifier: a double colon glued to a word on both sides. Skip
+        # it. With a word glued on one side only the shorter-start search below still finds the
+        # address, so `label::2600:1f18::1` and `2600:1f18::Zone` are flagged (an address is never
+        # missed to spare an identifier).
+        glued_start = run.startswith("::") and m.start() > 0 and norm[m.start() - 1].isalnum()
+        glued_end = run.endswith("::") and m.end() < len(norm) and norm[m.end()].isalnum()
+        if glued_start and glued_end:
+            continue
+        if run.count(":") < 2:
+            continue
+        # Neighbouring hex text or colons can glue onto an address; try shorter starts and ends.
+        starts = range(min(len(run), 48)) if len(run) <= 200 else range(1)
+        found = None
+        for s in starts:
+            for cut in range(3):
+                value = run[s : len(run) - cut].strip(".")
+                if value.count(":") >= 2 and classify(value):
+                    found = (s, len(run) - cut, classify(value))
+                    break
+            if found:
+                break
+        if found:
+            add(m.start() + found[0], m.start() + found[1], found[2], "ip")
+    for address in addresses:
+        needle = str(address)
+        at = norm.find(needle)
+        while at != -1:
+            end = at + len(needle)
+            if not any(
+                h[0] <= (mapping[at][0] if mapping else at)
+                and (mapping[end - 1][1] if mapping else end) <= h[1]
+                for h in hits
+            ):
+                add(at, end, "listed-ip", "ip")
+            at = norm.find(needle, end)
+    for m in DNS.finditer(norm):
+        try:
+            if ipaddress.ip_address(".".join(m.groups())).is_global:
+                add(*m.span(), "ec2-dns", "host")
+        except ValueError:
+            pass
+    return hits
+
+
+def scan_text(text, listed=()):
+    hits = _matches(text, listed)
+    # Count newlines once rather than once per finding.
+    starts = sorted({a for a, _, _, _ in hits})
+    lines, pos, line = {}, 0, 1
+    for start in starts:
+        line += text.count("\n", pos, start)
+        lines[start] = line
+        pos = start
+    return sorted({(lines[a], kind) for a, _, kind, _ in hits})
+
+
+def redact_text(text, listed=()):
+    count = 0
+    for _ in range(3):
+        hits = sorted(_matches(text, listed), key=lambda h: (h[0], -h[1]))
+        if not hits:
+            return text, count
+        parts, end = [], 0
+        for a, b, _, replacement in hits:
+            if a < end:
+                continue
+            parts.extend((text[end:a], "<redacted-" + replacement + ">"))
+            end = b
+            count += 1
+        parts.append(text[end:])
+        text = "".join(parts)
+    if scan_text(text, listed):
+        raise ValueError("invalid input")
+    return text, count

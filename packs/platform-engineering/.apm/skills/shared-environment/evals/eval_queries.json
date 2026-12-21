@@ -1,0 +1,107 @@
+[
+  {
+    "query": "Book a lab run for tomorrow afternoon in the sandbox account and tell me what it will cost.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Tear down the instances and volumes I created in yesterday's lab run.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "My previous session crashed while it owned the lab. Take over as owner and check nothing was left half done.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Capture a read-only snapshot of what currently exists in the shared lab account.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Review the change the lab owner just made, using the sealed evidence, and tell me if it's clean.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Is anything left running in my lane of the shared AWS account that isn't in the journal?",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Put a hold on the lab. Nobody should create anything until I've looked at the bill.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Create a security group in the lab for my test run, I approve it.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Take over the reviewer role for the shared lab environment.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Find orphaned snapshots and volumes in the sandbox account that nobody owns.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "Write Terraform for a VPC with two private subnets and a NAT gateway.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Check whether our Terraform-managed infrastructure has drifted from state.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Deploy this release candidate to an ephemeral environment, run e2e and iterate.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Define an SLO for the checkout API.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Review this pull request for correctness bugs.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Harden our worker container image and prove the removed packages are gone.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Collect the build, test and provenance evidence into a release candidate.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Explain how AWS IAM roles differ from IAM users.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a local docker-compose dev environment for this app.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "Review this architecture design doc for the payments service.",
+    "skill": "shared-environment",
+    "should_trigger": false
+  },
+  {
+    "query": "What log level does our staging environment config set?",
+    "skill": "shared-environment",
+    "should_trigger": false
+  }
+]

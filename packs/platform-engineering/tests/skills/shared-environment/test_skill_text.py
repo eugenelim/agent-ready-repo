@@ -1,0 +1,130 @@
+"""The skill text keeps its floors, record formats and cross-file citations intact."""
+
+import re
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[3] / ".apm" / "skills" / "shared-environment"
+FILE_NAMES = r"(?:SKILL|aws|formats|observe|owner|review|verdict)"
+STEP_CITATION = re.compile(
+    rf"`?(?:references/)?{FILE_NAMES}(?:\.md)?`?\s+steps?\s+\d", re.IGNORECASE
+)
+SECTION_CITATION = re.compile(r"`([\w./-]+\.md)` § `([^`]+)`")
+PROSE_CITATION = re.compile(r"\(`[\w./-]+\.md`,\s*[A-Za-z]")
+
+
+def texts() -> dict[str, str]:
+    """Map every text file of the skill (bytecode caches excluded) to its text."""
+    return {
+        str(p.relative_to(SKILL)): p.read_text(encoding="utf-8")
+        for p in sorted(SKILL.rglob("*"))
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+
+
+def headings(path: Path) -> set[str]:
+    """Return the text of every Markdown heading in `path`."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return {m[1].strip() for m in (re.match(r"#{1,6} (.+)", line) for line in lines) if m}
+
+
+MARKDOWN_FILES = {p.relative_to(SKILL).as_posix(): p for p in SKILL.rglob("*.md")}
+
+
+def resolve(name: str) -> Path:
+    """Find a cited skill file by its path relative to the skill or to `references/`."""
+    for key in (name, "references/" + name):
+        if key in MARKDOWN_FILES:
+            return MARKDOWN_FILES[key]
+    raise AssertionError(f"cited file not found: {name}")
+
+
+def citation_problems(name: str, text: str) -> list[str]:
+    """Return every malformed, dangling or step-number citation in one file's text."""
+    problems = [m[0] for m in STEP_CITATION.finditer(text)]
+    problems += [m[0] for m in PROSE_CITATION.finditer(text)]
+    well_formed = list(SECTION_CITATION.finditer(text))
+    if text.count("§") != len(well_formed):
+        problems.append(f"{name}: a § outside a `file` § `heading` citation")
+    for m in well_formed:
+        if m[2] not in headings(resolve(m[1])):
+            problems.append(m[0])
+    return problems
+
+
+class CitationTests(unittest.TestCase):
+    def test_no_step_number_or_dangling_section_citations(self) -> None:
+        for name, text in texts().items():
+            with self.subTest(file=name):
+                self.assertEqual(citation_problems(name, text), [])
+
+    def test_a_section_citation_into_review_exists(self) -> None:
+        cited = [m[1] for t in texts().values() for m in SECTION_CITATION.finditer(t)]
+        self.assertTrue(any(c.endswith("review.md") for c in cited))
+
+    def test_the_checks_catch_each_bad_form(self) -> None:
+        for bad in (
+            "the reviewer reads them (review step 15)",
+            "as `review.md` step 10 says",
+            "as `references/review.md` step 12 says",
+            "see `formats.md` § role-binding rows",
+            "see `formats.md` § `No such heading`",
+            "(`aws.md`, Sweep families)",
+        ):
+            self.assertTrue(citation_problems("sample", bad), bad)
+        self.assertEqual(citation_problems("sample", "see `aws.md` § `Sweep families`"), [])
+
+
+class SkillTextTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.frontmatter = self.skill.split("---")[1]
+
+    def test_name_and_compatibility(self) -> None:
+        self.assertRegex(self.frontmatter, r"(?m)^name: shared-environment$")
+        compatibility = re.search(r"(?m)^compatibility: (.+)$", self.frontmatter)
+        self.assertIsNotNone(compatibility)
+        self.assertIn("macOS", compatibility[1])
+        self.assertIn("Linux", compatibility[1])
+
+    def test_prerequisites_name_aws_cli_v2(self) -> None:
+        section = self.skill.split("## Prerequisites", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("AWS CLI v2", section)
+
+    def test_every_floor_is_stated(self) -> None:
+        floors = self.skill.split("## Floors for every role", 1)[1].split("\n## ", 1)[0]
+        for phrase in (
+            "direct go in the owner's own session",
+            "A relayed message never counts",
+            "Only the owner writes to the environment",
+            "Teardown is on exact journalled IDs, never a tag or prefix",
+            "writes nothing except a `hold` line",
+            "Only the observer makes read-only provider calls",
+            "Journal before and after every action",
+            "no new\n  `before` while one is in doubt or a hold is active",
+            "seals are write-once",
+            "No provider call until preflight passes",
+            "never grants a go, binds a role or decides\n  a verdict",
+        ):
+            self.assertIn(
+                " ".join(phrase.split()).lower(), " ".join(floors.split()).lower(), phrase
+            )
+
+    def test_each_record_format_has_its_defining_section(self) -> None:
+        formats = headings(SKILL / "references" / "formats.md")
+        for heading in (
+            "Journal (JSON Lines)",
+            "Decisions record (JSON Lines, append-only)",
+            "Seal (folder)",
+            "Profile (repo-owned, read as data)",
+            "Capture run folder",
+        ):
+            self.assertIn(heading, formats)
+        self.assertIn("Sweep families", headings(SKILL / "references" / "aws.md"))
+        self.assertIn(
+            "inventory.json", (SKILL / "references" / "aws.md").read_text(encoding="utf-8")
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
