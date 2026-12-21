@@ -60,8 +60,15 @@ def write_seal(
     listed: tuple = (),
     capture_plan_sha256=None,
     expectations_sha256=None,
+    keep_prefix=None,
+    profile_sha256=None,
 ) -> e.Report:
     try:
+        keep_prefix = e.check_keep_prefix(keep_prefix)
+        if allow_unscanned:
+            keep_prefix = None  # no scan runs, so no name is kept under the prefix
+        elif keep_prefix is not None and not e._digest(profile_sha256):
+            raise ValueError()  # a kept prefix is recorded with the profile it came from
         root = e.safe_path(dest)
         contents = {}
         paths = [e.safe_path(p) for p in files]
@@ -77,7 +84,7 @@ def write_seal(
             ):
                 raise ValueError()
             data = e.read_bytes(path)
-            if not allow_unscanned and e.scan_text(data.decode("utf-8"), listed):
+            if not allow_unscanned and e.scan_text(data.decode("utf-8"), listed, keep_prefix):
                 raise ValueError()
             contents[name] = data
         data = contents[subject_path.name] if subject_path else b""
@@ -96,6 +103,9 @@ def write_seal(
         }
         if allow_unscanned:
             meta["unscanned"] = True
+        if keep_prefix is not None:
+            meta["kept_session_prefix"] = keep_prefix
+            meta["profile_sha256"] = profile_sha256
         for key, value in (
             ("capture_plan_sha256", capture_plan_sha256),
             ("expectations_sha256", expectations_sha256),
@@ -120,7 +130,7 @@ def write_seal(
         return refused()
 
 
-def redact_file(src: str, listed: tuple = ()) -> e.Report:
+def redact_file(src: str, listed: tuple = (), keep_prefix: str | None = None) -> e.Report:
     temp = None
     published = False
     target = None
@@ -135,11 +145,11 @@ def redact_file(src: str, listed: tuple = ()) -> e.Report:
         if len(data) > 64 * (1 << 20):
             raise ValueError()
         target = Path(str(path) + "-ipredacted")
-        text, count = e.redact_text(data.decode("utf-8"), listed)
+        text, count = e.redact_text(data.decode("utf-8"), listed, keep_prefix)
         candidate = path.parent / (".redact-" + secrets.token_hex(16))
         _exclusive(candidate, text.encode("utf-8"))
         temp = candidate
-        if e.scan_text(e.read_bytes(temp).decode("utf-8"), listed):
+        if e.scan_text(e.read_bytes(temp).decode("utf-8"), listed, keep_prefix):
             raise ValueError()
         os.link(temp, target, follow_symlinks=False)
         published = True
@@ -340,8 +350,13 @@ def _uncovered_spend(data: bytes, bookings: list) -> bool:
 
 
 def _rotation_blocked(data: bytes, decisions_path: str | None, environment: str) -> str | None:
-    """A lane chain may not rotate while a booking window of the current UTC month has spend or an
-    unexpired cap."""
+    """Why a rotation must wait, or None when it may go ahead.
+
+    A lane chain may not rotate while a booking window of the current UTC month has an unexpired
+    cap, or a window of this or a later UTC month has spend, nor without decisions that verify in
+    full. The reason is the refusal text; the `rotate after` instant is the start of the next UTC
+    month.
+    """
     try:
         lane = json.loads(data.split(b"\n", 1)[0]).get("lane")
     except ValueError:

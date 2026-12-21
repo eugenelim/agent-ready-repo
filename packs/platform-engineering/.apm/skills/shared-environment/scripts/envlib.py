@@ -717,6 +717,13 @@ def verify_seal(directory, live=None):
                 if not _digest(meta[key]):
                     raise ValueError()
                 r.info[key] = meta[key]
+        if "kept_session_prefix" in meta or "profile_sha256" in meta:
+            # Names under this prefix were kept, as the profile with this digest allowed.
+            check_keep_prefix(meta.get("kept_session_prefix"))
+            if meta.get("kept_session_prefix") is None or not _digest(meta.get("profile_sha256")):
+                raise ValueError()
+            r.info["kept_session_prefix"] = meta["kept_session_prefix"]
+            r.info["profile_sha256"] = meta["profile_sha256"]
         if (
             type(meta.get("format")) is not int
             or meta["format"] != 1
@@ -847,7 +854,13 @@ def parse_profile(path):
             m = re.fullmatch(r"\s*- ([a-z_]+):\s*(.*?)\s*", line)
             if m:
                 key, value = m.groups()
-                if key in ("never_touch", "deadline", "redact_value", "lane"):
+                if key in (
+                    "never_touch",
+                    "deadline",
+                    "redact_value",
+                    "lane",
+                    "keep_session_prefix",
+                ):
                     values.setdefault(key, []).append(value)
                 else:
                     values[key] = value
@@ -856,6 +869,11 @@ def parse_profile(path):
     p = safe_path(path)
     values = read(p)
     values.pop("redact_value", None)
+    # The kept session prefix relaxes redaction, so it comes from one valid tracked line only.
+    kept = values.pop("keep_session_prefix", [])
+    values["keep_session_prefix"] = (
+        kept[0] if len(kept) == 1 and KEEP_PREFIX.fullmatch(kept[0]) else None
+    )
     for key in ("never_touch", "deadline", "redact_value"):
         values.setdefault(key, [])
     lanes, lane_bad = {}, False
@@ -904,7 +922,9 @@ def parse_profile(path):
                 local_values = {}
                 own_lane = None
             for key, value in local_values.items():
-                if key in ("never_touch", "deadline"):
+                if key == "keep_session_prefix":
+                    ignored.append(key)
+                elif key in ("never_touch", "deadline"):
                     values[key] = list(
                         dict.fromkeys([x for x in values[key] + value if x != "<local>"])
                     )
@@ -980,8 +1000,46 @@ def parse_profile(path):
         values.get("lanes") and values.get("cap_window") != "booking"
     ):
         missing.append("cap_window")
+    if kept and values["keep_session_prefix"] is None:
+        missing.append("keep_session_prefix")
     values["missing_required"] = list(dict.fromkeys(missing))
     return values
+
+
+KEEP_PREFIX = re.compile(r"[a-z][a-z0-9]{1,15}-")
+# Session-name keys of NAME_FIELD and NAME_PAIR, with separators removed and lower-cased.
+SESSION_KEYS = ("rolesessionname", "sessionname")
+
+
+def check_keep_prefix(value):
+    """Return a valid kept session prefix or None; raise ValueError for anything else."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not KEEP_PREFIX.fullmatch(value):
+        raise ValueError("invalid input")
+    return value
+
+
+def prefix_and_digest(profile_path):
+    """(kept prefix, profile SHA-256) for a seal, or (None, None) when no prefix is kept."""
+    keep = kept_prefix(profile_path)
+    if keep is None:
+        return None, None
+    return keep, sha256_hex(read_bytes(safe_path(profile_path)))
+
+
+def kept_prefix(profile_path):
+    """The kept session prefix from a profile, or None.
+
+    Raises ValueError when the profile's `keep_session_prefix` is invalid; other missing keys
+    do not matter to the tools that only redact or scan.
+    """
+    if profile_path is None:
+        return None
+    values = parse_profile(profile_path)
+    if "keep_session_prefix" in values["missing_required"]:
+        raise ValueError("invalid input")
+    return values["keep_session_prefix"]
 
 
 def load_listed_values(path):
@@ -1110,7 +1168,40 @@ def _issuer_role(norm, m, value):
     )
 
 
-def _matches(text, listed, _raw=False):
+def _kept_session(pattern, m, g, keep_prefix, mapping, text):
+    """True when a matched name is a session name the tracked profile keeps.
+
+    Only session-name positions qualify, and the whole name must be the prefix plus letters,
+    digits and hyphens (never a backslash). In the normalised pass the raw text under the name
+    must equal it too, so an escaped name is redacted.
+    """
+    value = m[g]
+    if keep_prefix is None or not re.fullmatch(
+        re.escape(keep_prefix) + r"[A-Za-z0-9-]{1,47}", value
+    ):
+        return False
+    if pattern in (NAME_FIELD, NAME_PAIR):
+        if m[1].lower().replace("_", "") not in SESSION_KEYS:
+            return False
+    elif pattern is PRINCIPAL_FIELD:
+        # `AROA...:name` is a role session; `account:name` is a federated user and is not kept.
+        # A later redaction pass sees the role principal already replaced.
+        if not re.match(r'"principalId"\s*:\s*"(?:AROA[A-Z0-9]{17}|<redacted-principal>):', m[0]):
+            return False
+    elif pattern is PRINCIPAL_TEXT:
+        if not m[0].startswith("AROA"):  # only a role principal carries a session name
+            return False
+    elif pattern is not SESSION_ARN:
+        return False
+    if mapping is not None:
+        a, b = m.span(g)
+        if text[mapping[a][0] : mapping[b - 1][1]] != value:
+            return False
+    return True
+
+
+def _matches(text, listed, _raw=False, keep_prefix=None):
+    keep_prefix = check_keep_prefix(keep_prefix)
     if len(text) > 64 * (1 << 20) or len(text.encode("utf-8")) > 64 * (1 << 20):
         raise ValueError("invalid input")
     try:
@@ -1118,7 +1209,7 @@ def _matches(text, listed, _raw=False):
     except ValueError:
         raise ValueError("invalid input") from None
     norm, mapping = (text, None) if _raw else _normalise(text)
-    hits = _matches(text, listed, True) if mapping is not None else []
+    hits = _matches(text, listed, True, keep_prefix) if mapping is not None else []
 
     def add(a, b, kind, replacement):
         if (
@@ -1166,10 +1257,14 @@ def _matches(text, listed, _raw=False):
         for m in pattern.finditer(norm):
             g = group or m.lastindex  # USER_RESOURCE has the name in either of two groups
             value = m[g]
-            if value.startswith("<redacted-") or (
-                pattern is NAME_FIELD
-                and m[1].lower().replace("_", "") == "username"
-                and _issuer_role(norm, m, value)
+            if (
+                value.startswith("<redacted-")
+                or (
+                    pattern is NAME_FIELD
+                    and m[1].lower().replace("_", "") == "username"
+                    and _issuer_role(norm, m, value)
+                )
+                or _kept_session(pattern, m, g, keep_prefix, mapping, text)
             ):
                 continue
             add(*m.span(g), kind, "name")
@@ -1242,8 +1337,8 @@ def _matches(text, listed, _raw=False):
     return hits
 
 
-def scan_text(text, listed=()):
-    hits = _matches(text, listed)
+def scan_text(text, listed=(), keep_prefix=None):
+    hits = _matches(text, listed, keep_prefix=keep_prefix)
     # Count newlines once rather than once per finding.
     starts = sorted({a for a, _, _, _ in hits})
     lines, pos, line = {}, 0, 1
@@ -1254,10 +1349,11 @@ def scan_text(text, listed=()):
     return sorted({(lines[a], kind) for a, _, kind, _ in hits})
 
 
-def redact_text(text, listed=()):
+def redact_text(text, listed=(), keep_prefix=None):
+    keep_prefix = check_keep_prefix(keep_prefix)
     count = 0
     for _ in range(3):
-        hits = sorted(_matches(text, listed), key=lambda h: (h[0], -h[1]))
+        hits = sorted(_matches(text, listed, keep_prefix=keep_prefix), key=lambda h: (h[0], -h[1]))
         if not hits:
             return text, count
         parts, end = [], 0
@@ -1269,6 +1365,6 @@ def redact_text(text, listed=()):
             count += 1
         parts.append(text[end:])
         text = "".join(parts)
-    if scan_text(text, listed):
+    if scan_text(text, listed, keep_prefix):
         raise ValueError("invalid input")
     return text, count

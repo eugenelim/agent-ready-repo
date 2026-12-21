@@ -546,10 +546,29 @@ class LaneTests(unittest.TestCase):
             if moved is not None:
                 self.decisions.write_bytes(moved)
 
+    @staticmethod
+    def stable_month_now():
+        """The current UTC time, after waiting out the last two minutes of a month.
+
+        The tools read their own clock, so a test that builds a month from this value must not
+        straddle the boundary.
+        """
+        import datetime as dt
+        import time
+
+        now = dt.datetime.now(dt.timezone.utc)  # noqa: UP017 (dt.UTC needs Python 3.11; the tools run on 3.9)
+        nxt = (
+            now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=32)
+        ).replace(day=1)
+        if (nxt - now).total_seconds() < 120:
+            time.sleep((nxt - now).total_seconds() + 2)
+            now = dt.datetime.now(dt.timezone.utc)  # noqa: UP017 (dt.UTC needs Python 3.11; the tools run on 3.9)
+        return now
+
     def test_rotation_refuses_while_the_current_month_has_a_booking(self) -> None:
         import datetime as dt
 
-        now = dt.datetime.now(dt.timezone.utc)  # noqa: UP017 (dt.UTC needs Python 3.11; the tools run on 3.9)
+        now = self.stable_month_now()
         self.start()
         self.book("w1", 4, init=True, starts=f"{now.year:04d}-{now.month:02d}-01T00:00:00Z")
         out = self.rotate("--archive-decisions", self.decisions, code=1)
@@ -565,9 +584,8 @@ class LaneTests(unittest.TestCase):
         )  # only a past-month window: nothing to protect
 
     def test_rotation_refuses_a_decisions_record_that_does_not_match_the_journal(self) -> None:
-        import datetime as dt
 
-        now = dt.datetime.now(dt.timezone.utc)  # noqa: UP017 (dt.UTC needs Python 3.11; the tools run on 3.9)
+        now = self.stable_month_now()
         self.start()
         self.book("w1", 4, init=True, starts=f"{now.year:04d}-{now.month:02d}-01T00:00:00Z")
         other = self.root / "other-decisions"
@@ -640,7 +658,7 @@ class LaneTests(unittest.TestCase):
     def test_rotation_refuses_spend_on_a_later_months_window(self) -> None:
         import datetime as dt
 
-        now = dt.datetime.now(dt.timezone.utc)  # noqa: UP017 (dt.UTC needs Python 3.11; the tools run on 3.9)
+        now = self.stable_month_now()
         nxt = (now.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
         self.start()
         self.book("w1", 4, init=True, starts=f"{nxt.year:04d}-{nxt.month:02d}-01T00:00:00Z")
@@ -1432,6 +1450,28 @@ class LaneTests(unittest.TestCase):
         self.assertTrue(
             capture_verify.verify_capture(self.root / "run-plain", frozen).ok
         )  # without --lane nothing is required
+        self.assertFalse(
+            capture_verify.verify_capture(self.root / "run-ok", frozen).ok
+        )  # a lane capture verified without --lane
+        self.assertTrue(
+            module("capture").seal_capture(self.root / "run-ok", self.root / "sealed-ok").ok
+        )  # the observer can still seal its lane capture
+        self.run_tool(
+            "capture_verify", "--run-dir", self.root / "run-ok", "--plan", frozen, code=1
+        )  # the command line never skips the lane check
+        self.run_tool(
+            "capture_verify",
+            "--run-dir",
+            self.root / "run-ok",
+            "--plan",
+            frozen,
+            "--lane",
+            "alpha",
+            "--decisions",
+            self.decisions,
+            "--journal",
+            self.journal,
+        )
         self.assertFalse(ok("run-plain"))  # a lane capture with no binding row
         self.assertFalse(ok("run-ok", lane="beta"))  # another lane
         self.assertFalse(ok("run-ok", decisions=None))  # a lane needs its record and journal

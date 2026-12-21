@@ -128,7 +128,9 @@ class InMemoryRedactionTests(CaptureTests):
                 self.assertNotIn(KEYID.encode(), path.read_bytes(), path)
 
     def test_seal_refuses_dirty_output_without_the_waiver(self):
-        with patch.object(c.e, "redact_text", side_effect=lambda text, listed=(): (text, 0)):
+        with patch.object(
+            c.e, "redact_text", side_effect=lambda text, listed=(), keep_prefix=None: (text, 0)
+        ):
             _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
         self.assertTrue(result.ok)
         self.assertFalse(c.seal_capture(run, self.root / "seal-a").ok)

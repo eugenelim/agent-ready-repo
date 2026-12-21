@@ -249,8 +249,10 @@ def run_capture(
             or obj["environment"] != profile.get("environment")
             or profile.get("local_profile_mismatch")
             or profile.get("local_profile_missing")
+            or "keep_session_prefix" in profile.get("missing_required", ())
         ):
             raise ValueError()
+        keep_prefix = e.check_keep_prefix(profile.get("keep_session_prefix"))
         root = e.safe_path(run_dir)
         Path(root).mkdir(mode=0o700)
     except (OSError, ValueError, TypeError, KeyError):
@@ -346,7 +348,7 @@ def run_capture(
                         # a read-only response never holds a key; cutting it would seal damaged
                         # JSON
                         raise ValueError("invalid input")
-                    clean, redactions = e.redact_text(text)
+                    clean, redactions = e.redact_text(text, keep_prefix=keep_prefix)
                     stdout = clean.encode("utf-8")
                     ids = request_ids(stderr)
                     stderr = b""  # dropped: nothing derived from it but the IDs, not even a hash
@@ -389,12 +391,13 @@ def run_capture(
     return r
 
 
-def seal_capture(run_dir, dest, allow_unscanned=False):
+def seal_capture(run_dir, dest, allow_unscanned=False, profile=None):
     import envwrite
 
+    keep_prefix, profile_sha256 = e.prefix_and_digest(profile)
     root = e.safe_path(run_dir)
     plan, raw = load_plan(root / "plan.json")
-    checked = capture_verify.verify_capture(root, root / "plan.json")
+    checked = capture_verify.verify_capture(root, root / "plan.json", sealing=True)
     if not checked.ok or checked.info["end"]["status"] != "valid":
         return Report(errors=["invalid input"])
     files = [root / "chain.jsonl", root / "plan.json", *sorted((root / "out").iterdir())]
@@ -405,6 +408,8 @@ def seal_capture(run_dir, dest, allow_unscanned=False):
         allow_unscanned=allow_unscanned,
         capture_plan_sha256=checked.info["begin"]["plan_sha256"],
         expectations_sha256=plan.get("expectations_sha256"),
+        keep_prefix=keep_prefix,
+        profile_sha256=profile_sha256,
     )
 
 
@@ -435,6 +440,9 @@ def main():
         if name == "seal":
             sub.add_argument("--dest", required=True)
             sub.add_argument("--allow-unscanned", action="store_true")
+            sub.add_argument(
+                "--profile", help="read the tracked keep_session_prefix from this profile"
+            )
     args = p.parse_args()
     try:
         if args.command in ("check", "run") and shutil.which("aws") is None:
@@ -466,7 +474,7 @@ def main():
                 ),
             )
         else:
-            r = seal_capture(args.run_dir, args.dest, args.allow_unscanned)
+            r = seal_capture(args.run_dir, args.dest, args.allow_unscanned, args.profile)
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         r = Report(errors=["invalid input"])
     print(r.to_json())

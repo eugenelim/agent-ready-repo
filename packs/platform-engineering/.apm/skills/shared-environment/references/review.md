@@ -42,7 +42,7 @@ Isolation mode (printed by preflight as `isolation`; read it from the profile if
 A plan that uses `cloudtrail lookup-events` to show that something did not happen must repeat it after a settling delay and again after the window (`aws.md` § `API gotchas`). One early lookup is not evidence of absence: label the claim `[owner]` and do not give CLEAN on it.
 
 ### Redaction
-`redaction_scan.py` on every shared file.
+`redaction_scan.py --profile P` on every shared file, with the tracked profile. A seal that carries `kept_session_prefix` must name the tracked profile's prefix, and its `profile_sha256` must match a tracked revision of that profile.
 
 ### Observer seal after the change
 An observer seal taken after the change exists. Each citation contains the claim it supports.

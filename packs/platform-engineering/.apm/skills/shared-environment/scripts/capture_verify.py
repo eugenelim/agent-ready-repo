@@ -50,7 +50,12 @@ def check_lane_binding(begin, lane, decisions, journal):
         raise ValueError()
 
 
-def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None):
+def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, sealing=False):
+    """Verify a capture chain.
+
+    `sealing` (the observer sealing its own run) checks the chain only: a lane capture's binding
+    is the reviewer's check.
+    """
     r = e.Report()
     try:
         root = e.safe_path(run_dir)
@@ -156,6 +161,9 @@ def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None):
             plan is not None
             and e.sha256_hex(e.read_bytes(e.safe_path(plan))) != rows[0]["plan_sha256"]
         ):
+            raise ValueError()
+        if lane is None and rows[0].get("lane") is not None and not sealing:
+            # A lane capture is verified with its lane, record and journal, never without.
             raise ValueError()
         if lane is not None:
             if decisions is None or journal is None:

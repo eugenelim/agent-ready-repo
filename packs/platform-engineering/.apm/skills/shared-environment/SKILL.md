@@ -80,7 +80,9 @@ Then read **only** that role's file: `references/owner.md`,
 
 ## Floors for every role
 
-A profile may add limits. It never weakens these.
+A profile may add limits. It never weakens these, with one exception: a tracked
+`keep_session_prefix` keeps session names that start with that fixed,
+non-personal prefix (`references/formats.md` § `Kept session prefix`).
 
 - **Direct go.** Gates need the user's direct go in the owner's own session,
   through the question tool: any create or delete, spend or booking, IAM change,
@@ -128,4 +130,4 @@ The local record folder for a lane defaults to
 
 - `journal_verify.py` and `decisions_check.py` exit 0 on the current records.
 - Every seal you cite passes `seal_verify.py`.
-- Every shared evidence folder passes `redaction_scan.py`.
+- Every shared evidence folder passes `redaction_scan.py --profile P`.
