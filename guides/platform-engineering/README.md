@@ -16,6 +16,8 @@ These guides help you author reviewed infrastructure and validate releases befor
 
 - [Change infrastructure](how-to/change-infrastructure.md) — Turn a plain-language request into reviewed Terraform or OpenTofu, and keep your environment in sync.
 
+- [Operate a shared environment](how-to/operate-a-shared-environment.md) — Run owner, observer and reviewer work in a shared AWS lab or sandbox account, with a journal, recorded decisions and sealed evidence.
+
 ## Infrastructure reference and explanation
 
 - [Authoring gate](reference/authoring-gate.md) — Commands, record fields, stop codes and limits for governance and review.

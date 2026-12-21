@@ -1618,6 +1618,11 @@ SUITE_DISPOSITION: dict[str, tuple[str, ...]] = {
             "build-check.yml / gate-catalogue-tests / dispatch catalogue-test "
             "shard"
         ),
+    'packs/platform-engineering/tests/skills/shared-environment/':
+        PR_GATED(
+            "build-check.yml / gate-catalogue-tests / dispatch catalogue-test "
+            "shard"
+        ),
     'packs/architect/tests/pack/':
         PR_GATED(
             "build-check.yml / gate-catalogue-tests / dispatch catalogue-test "

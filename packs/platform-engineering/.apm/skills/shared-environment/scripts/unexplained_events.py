@@ -1,0 +1,212 @@
+"""Report unexplained state-changing or sensitive CloudTrail events."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import envlib as e
+
+SENSITIVE = {
+    "GetSessionToken",
+    "GetFederationToken",
+    "GetAuthorizationToken",
+    "GetSecretValue",
+    "GetPasswordData",
+    "GetObject",
+    "GetCredentialsForIdentity",
+    "GetId",
+    "GetLogEvents",
+    "Decrypt",
+    "GetFunction",
+    "FilterLogEvents",
+    "GetParameter",
+    "GetParameters",
+    "GetParametersByPath",
+    "GetConsoleOutput",
+    "GetQueryResults",
+    "GetSnapshotBlock",
+    "GetBucketPolicy",
+    "BatchGetSecretValue",
+    "GenerateDataKey",
+    "GenerateDataKeyWithoutPlaintext",
+    "GetParameterHistory",
+}
+
+
+def principal_strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in principal_strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in principal_strings(v)]
+    return []
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.error = lambda message: p.exit(2, json.dumps("invalid usage") + "\n")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--events", required=True)
+    p.add_argument("--journal", required=True)
+    p.add_argument("--observer-tag")
+    p.add_argument("--profile")
+    args = p.parse_args()
+    try:
+        profile = e.parse_profile(args.profile) if args.profile else {}
+        if "lane" in profile.get("missing_required", ()):
+            raise ValueError()  # a lane profile with no valid lane checks nothing about the lane
+        data = e.read_bytes(e.safe_path(args.journal))
+        rows = bindings = None
+        if profile.get("decisions_path"):
+            path = Path(profile["decisions_path"])
+            if not path.is_absolute():
+                path = e.safe_path(args.profile).parent / path
+            rows, bindings = e.decisions_context(path, lane=profile.get("lane"))
+        checked = e.verify_journal(
+            args.journal,
+            environment=profile.get("environment"),
+            lane=profile.get("lane"),
+            never_touch=profile.get("never_touch", ()),
+            decision_rows=rows,
+            bindings=bindings,
+        )
+        if (
+            not checked.ok
+            or not e.verify_journal_bytes(
+                data,
+                environment=profile.get("environment"),
+                lane=profile.get("lane"),
+                never_touch=profile.get("never_touch", ()),
+                decision_rows=rows,
+                bindings=bindings,
+            ).ok
+        ):
+            raise ValueError()
+        known = set()
+        for raw in data.split(b"\n")[:-1]:
+            row = e.load_json_line(raw)
+            if row["kind"] in ("after", "resolve"):
+                known.update(row.get("event_ids", []))
+                known.update(row.get("request_ids", []))
+        raw = e.read_bytes(e.safe_path(args.events))
+        events = e.load_json_line(b'{"data":' + raw + b"}")["data"]
+        if isinstance(events, dict):
+            events = events.get("Records", events.get("Events"))
+        if not isinstance(events, list):
+            raise ValueError()
+        findings, observers = [], 0
+        for row in events:
+            if not isinstance(row, dict):
+                raise ValueError()
+            inner = (
+                e.load_json_line(row["CloudTrailEvent"].encode("utf-8"))
+                if "CloudTrailEvent" in row
+                else {}
+            )
+            identity = row.get("eventID", row.get("EventId", inner.get("eventID")))
+            name = row.get("eventName", row.get("EventName", inner.get("eventName")))
+            request = row.get("requestID", inner.get("requestID"))
+            if (
+                not isinstance(identity, str)
+                or not isinstance(name, str)
+                or request is not None
+                and not isinstance(request, str)
+            ):
+                raise ValueError()
+            principals = [
+                row.get("userIdentity"),
+                inner.get("userIdentity"),
+                row.get("Username"),
+                row.get("principal"),
+                row.get("userName"),
+                row.get("arn"),
+            ]
+            observer = bool(args.observer_tag) and any(
+                ":assumed-role/" + args.observer_tag + "/" in s
+                for s in principal_strings(principals)
+            )
+            absent = object()
+            flag = next(
+                (
+                    obj[key]
+                    for obj, key in ((row, "readOnly"), (row, "ReadOnly"), (inner, "readOnly"))
+                    if key in obj
+                ),
+                absent,
+            )
+            if flag is absent:
+                readonly = name.startswith(("Get", "List", "Describe", "Head"))
+            else:
+                if type(flag) is not bool and flag not in ("true", "false"):
+                    raise ValueError()
+                readonly = flag is True or flag == "true"
+            sensitive = name in SENSITIVE or name.startswith("AssumeRole")
+            if observer and readonly and not sensitive:
+                observers += 1
+                continue
+            source = next(
+                (
+                    x
+                    for x in (
+                        row.get("eventSource"),
+                        inner.get("eventSource"),
+                        row.get("EventSource"),
+                    )
+                    if x is not None
+                ),
+                None,
+            )
+            if source is not None and not isinstance(source, str):
+                raise ValueError()
+            if (
+                name in e.IAM_USER_VERBS
+                and profile.get("lane")
+                and source in (None, "iam.amazonaws.com")
+            ):
+                findings.append({
+                    "event_id": identity,
+                    "event_name": name,
+                    "reason": "lane-forbidden",
+                    "event_source": source,
+                })  # a lane uses roles: even a journalled one is a finding
+            elif identity not in known and request not in known and (sensitive or not readonly):
+                findings.append({"event_id": identity, "event_name": name})
+        report = e.Report(
+            errors=["unexplained events"] if findings else [],
+            info={"findings": findings, "observer_events": observers},
+        )
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+        RecursionError,
+    ):
+        report = e.Report(errors=["invalid input"])
+    print(
+        json.dumps(
+            {
+                "ok": report.ok,
+                "errors": report.errors,
+                "warnings": report.warnings,
+                "info": report.info,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    )
+    return int(not report.ok)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

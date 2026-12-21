@@ -1,7 +1,7 @@
 [pack]
 name = "platform-engineering"
-version = "1.1.1"
-description = "Container image pipelines, Terraform authoring, release preparation and protected GitHub Actions execution, with reviewed plans and human production decisions."
+version = "1.2.0"
+description = "Container image pipelines, Terraform authoring, release preparation, protected GitHub Actions execution and journalled work in shared cloud environments, with reviewed plans and human production decisions."
 readme = "README.md"
 display_name = "Platform Engineering"
 license = "Apache-2.0 OR MIT"
@@ -30,10 +30,13 @@ documentation = "https://github.com/eugenelim/agent-ready-repo/tree/main/guides/
 name = "eugenelim"
 email = "eugenelim@users.noreply.github.com"
 
+[pack.evals]
+skills = ["shared-environment"]
+
 # Level A-only: technical audience (SRE/ops engineers); no first-run prompting required.
 [pack.first-value]
 audience-posture = "technical"
 surfaces         = ["claude-code"]
-prerequisites    = ["terraform or opentofu CLI for Terraform authoring", "GitHub CLI authenticated for GitHub Actions execution"]
+prerequisites    = ["terraform or opentofu CLI for Terraform authoring", "GitHub CLI authenticated for GitHub Actions execution", "AWS CLI v2 for shared-environment provider calls"]
 verification     = "Run generate-iac to produce a reviewed plan, or prepare-release-handoff on existing evidence and confirm a candidate or named gaps."
 recovery         = "Check terraform or tofu is in PATH for infrastructure work; check gh auth status for GitHub Actions execution and resolve named evidence gaps."

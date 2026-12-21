@@ -1,6 +1,6 @@
 # Platform Engineering
 
-Turn infrastructure intent into reviewed Terraform, collect release evidence, and validate a change in a temporary environment before your production decision.
+Turn infrastructure intent into reviewed Terraform, collect release evidence, validate a change in a temporary environment before your production decision, and run journalled work in a shared cloud environment.
 
 ## Install
 
@@ -12,7 +12,7 @@ agentbundle install --pack platform-engineering
 
 The pack installs with no required dependency; core and repo-governance are optional integrations. The workflows use repository instructions, accepted decisions and explicit inputs directly; core reviewers are optional additions after required local checks. Their refusal stops the step without a weaker fallback.
 
-Terraform authoring needs `terraform` or `tofu` on your path. Release-only work needs no Terraform tooling. Protected GitHub Actions execution needs authenticated GitHub CLI access, the repository's workflows and separate execution authority.
+Terraform authoring needs `terraform` or `tofu` on your path. Release-only work needs no Terraform tooling. Protected GitHub Actions execution needs authenticated GitHub CLI access, the repository's workflows and separate execution authority. Shared-environment provider calls need AWS CLI v2 on macOS or Linux.
 
 ## What your agent can do
 
@@ -23,6 +23,7 @@ Terraform authoring needs `terraform` or `tofu` on your path. Release-only work 
 - Admit the candidate and run focused reliability and security reviews before release stages.
 - Run authorized protected GitHub Actions execution for a temporary deployment, observe results, route repairs and check cleanup.
 - Write service objectives and prepare a release-readiness record for your production decision.
+- Run owner, observer and reviewer work in a shared lab or sandbox account, with a journal, recorded decisions and sealed evidence.
 
 ## Container image pipelines
 
@@ -35,6 +36,7 @@ Ask your agent to “harden the worker image and prove the removed packages are 
 - **`reconcile-iac`** audits plan-visible drift and checks infrastructure diffs. It never applies on its own; resources outside Terraform state are outside its audit.
 - **`prepare-release-handoff`** collects existing evidence into a candidate or reports named gaps. It runs no build, test, plan or fetch.
 - **`release-loop`** drives release admission, focused review and authorized temporary deployment with a round cap, a cost budget and cleanup checks.
+- **`shared-environment`** runs live work in a long-lived shared AWS account in one bound role: owner, observer or reviewer. Each person works in their own lane, every change needs the user's direct go, and evidence is redacted and sealed write-once.
 - **`define-slo`** writes an OpenSLO YAML document at `slos/<service>.yaml` for release error-budget checks.
 
 The **`release-lead`** agent runs the release loop. **`release-reliability-reviewer`** and **`release-security-reviewer`** check the admitted candidate against their focused checklists.

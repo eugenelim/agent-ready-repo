@@ -1,0 +1,984 @@
+"""Capture hardening on synthetic data: in-memory redaction, name redaction, scan gaps, step rules, untested controls."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from test_capture import SCRIPTS, CaptureTests, aws, c, v
+
+e = c.e
+KEYID = "ASIA" + "A" * 16
+TOKEN = "IQoJ" + "b" * 120
+ACCESS = "AKIA" + "C" * 16
+SECRET = "wJalrXUtnFEMI" + "x" * 8
+
+
+def cloudtrail_body() -> bytes:
+    event = json.dumps({
+        "userIdentity": {"type": "AssumedRole", "accessKeyId": KEYID, "sessionToken": TOKEN}
+    })
+    return json.dumps({
+        "Events": [
+            {
+                "CloudTrailEvent": event,
+                "Resources": [{"ResourceType": "AWS::IAM::AccessKey", "ResourceName": ACCESS}],
+                "SecretAccessKey": SECRET,
+            }
+        ]
+    }).encode()
+
+
+class InMemoryRedactionTests(CaptureTests):
+    def body_executor(self, body, stderr=b""):
+        def run(argv, env, timeout):
+            if "get-caller-identity" in argv:
+                return self.executor(argv, env, timeout)
+            self.calls.append((argv, env, timeout))
+            return 0, body, stderr, False
+
+        return run
+
+    def written(self, run: Path) -> str:
+        return "".join(p.read_text() for p in (run / "out").iterdir())
+
+    def test_credentials_never_reach_the_run_folder_and_the_seal_needs_no_waiver(self):
+        _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
+        self.assertTrue(result.ok, result.errors)
+        text = self.written(run)
+        for secret in (KEYID, TOKEN, ACCESS, SECRET):
+            self.assertNotIn(secret, text)
+        self.assertIn("<redacted-", text)
+        rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
+        call = next(x for x in rows if x["kind"] == "call")
+        self.assertGreaterEqual(call["redactions"], 3)
+        self.assertTrue(v.verify_capture(run, None).ok)
+        sealed = c.seal_capture(run, self.root / "seal")  # no allow_unscanned: the output is clean
+        self.assertTrue(sealed.ok, sealed.errors)
+
+    def test_unredactable_output_is_refused_and_stops_the_run(self):
+        self.plan["steps"] = [self.step, dict(self.step, label="second")]
+        with patch.object(c.e, "redact_text", side_effect=ValueError("invalid input")):
+            _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
+        self.assertFalse(result.ok)
+        rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
+        self.assertEqual(
+            [x["reason"] for x in rows if x["kind"] == "refused"], ["unredactable-output"]
+        )
+        self.assertFalse([x for x in rows if x["kind"] == "call"])  # no second call after the stop
+        self.assertEqual(list((run / "out").iterdir()), [])
+        self.assertEqual(rows[-1]["status"], "invalid")
+        self.assertEqual(sum(1 for argv, _, _ in self.calls if "describe-instances" in argv), 1)
+
+    def test_the_verifier_reads_a_stopped_run_as_invalid_and_rejects_a_relabelled_one(self):
+        with patch.object(c.e, "redact_text", side_effect=ValueError("invalid input")):
+            _, run, _ = self.run_one(self.body_executor(cloudtrail_body()))
+        checked = v.verify_capture(run, None)
+        self.assertTrue(checked.ok, checked.errors)
+        self.assertEqual(checked.info["end"]["status"], "invalid")
+        # the same chain with its end row relabelled valid fails
+        chain = run / "chain.jsonl"
+        lines = chain.read_text().splitlines()
+        end = json.loads(lines[-1])
+        end["status"] = "valid"
+        Path(run).chmod(0o700)
+        Path(chain).chmod(0o600)
+        chain.write_text(
+            "\n".join(lines[:-1] + [json.dumps(end, sort_keys=True, separators=(",", ":"))]) + "\n"
+        )
+        self.assertFalse(v.verify_capture(run, None).ok)
+
+    def test_the_run_folder_is_private_and_every_allowed_verb_reads(self):
+        _, run, _ = self.run_one()
+        self.assertEqual(run.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((run / "out").stat().st_mode & 0o777, 0o700)
+        for service, verb in aws.ALLOW:
+            self.assertIn(
+                verb.split("-")[0], ("describe", "list", "get", "head", "lookup"), (service, verb)
+            )
+        for flag in ("--cli-input-json", "--cli-input-yaml", "--no-sign-request"):
+            self.assertEqual(aws.check_step(dict(self.step, args=[flag]))[1], "global-option")
+
+    def test_a_response_with_a_key_header_is_withheld_not_cut(self):
+        body = (
+            '{"a":"-----BEGIN ' + 'PRIVATE KEY-----","Reservations":[{"InstanceId":"i-1"}]}'
+        ).encode()
+        _, run, result = self.run_one(self.body_executor(body))
+        self.assertFalse(result.ok)
+        self.assertEqual(list((run / "out").iterdir()), [])
+        self.assertIn("unredactable-output", (run / "chain.jsonl").read_text())
+
+    def test_non_utf8_output_is_withheld(self):
+        _, run, result = self.run_one(self.body_executor(b"\xff\xfe" + KEYID.encode()))
+        self.assertFalse(result.ok)
+        self.assertEqual(list((run / "out").iterdir()), [])
+        self.assertIn("unredactable-output", (run / "chain.jsonl").read_text())
+
+    def test_stderr_bytes_never_reach_the_run_folder(self):
+        marker = b"STDERR-MARKER-" + KEYID.encode()
+        _, run, result = self.run_one(self.body_executor(b'{"Reservations":[]}', stderr=marker))
+        self.assertTrue(result.ok)
+        for path in run.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"STDERR-MARKER", path.read_bytes(), path)
+                self.assertNotIn(KEYID.encode(), path.read_bytes(), path)
+
+    def test_seal_refuses_dirty_output_without_the_waiver(self):
+        with patch.object(c.e, "redact_text", side_effect=lambda text, listed=(): (text, 0)):
+            _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
+        self.assertTrue(result.ok)
+        self.assertFalse(c.seal_capture(run, self.root / "seal-a").ok)
+        self.assertTrue(c.seal_capture(run, self.root / "seal-b", allow_unscanned=True).ok)
+
+    def test_a_chain_without_its_final_newline_is_refused(self):
+        _, run, _ = self.run_one()
+        chain = run / "chain.jsonl"
+        data = chain.read_bytes()
+        Path(run).chmod(0o700)
+        Path(chain).chmod(0o600)
+        chain.write_bytes(data.rstrip(b"\n"))
+        self.assertFalse(v.verify_capture(run, None).ok)
+        chain.write_bytes(data)
+        self.assertTrue(v.verify_capture(run, None).ok)
+
+
+class StepRuleTests(unittest.TestCase):
+    step = {"label": "x", "service": "ec2", "verb": "describe-instances", "args": []}
+
+    def check(self, **kw):
+        return aws.check_step(dict(self.step, **kw))
+
+    def test_repeated_flags_skeleton_and_placeholders(self):
+        self.assertEqual(
+            self.check(args=["--max-items", "1", "--max-items", "2"])[1], "repeated-flag"
+        )
+        self.assertEqual(
+            self.check(args=["--max-items=1", "--max-items", "2"])[1], "repeated-flag"
+        )
+        self.assertEqual(self.check(args=["--max-items", "1", "--page-size", "2"])[1], "ok")
+        for flag in (
+            "--generate-cli-skeleton",
+            "--generate-cli-skeleton=input",
+            "--generate",
+            "--gen",
+        ):
+            self.assertEqual(self.check(args=[flag])[1], "global-option", flag)
+        self.assertEqual(self.check(args=["--instance-ids", "{INSTANCE_ID}"])[1], "placeholder")
+        self.assertEqual(self.check(args=["--filters", "Name=x,Values={ID}"])[1], "placeholder")
+        self.assertEqual(
+            self.check(args=["--query", "a[{x}]"])[1], "ok"
+        )  # only an upper-case token is a placeholder
+
+    def test_missing_args_and_cloudtrail_start_query_are_refused(self):
+        missing = dict(self.step)
+        del missing["args"]
+        self.assertEqual(aws.check_step(missing), (False, "bad-step"))
+        self.assertEqual(aws.check_step(dict(self.step, args=None))[1], "bad-step")
+        for service, verb in (
+            ("cloudtrail", "start-query"),
+            ("logs", "start-query"),
+            ("logs", "filter-log-events"),
+        ):
+            self.assertNotEqual(
+                aws.check_step(dict(self.step, service=service, verb=verb, args=[]))[0], True
+            )
+        self.assertEqual(
+            aws.check_step(dict(self.step, service="cloudtrail", verb="start-query"))[1],
+            "not-allowed",
+        )
+
+
+class NameRedactionTests(unittest.TestCase):
+    def clean(self, text, kept=(), gone=()):
+        out, count = e.redact_text(text)
+        self.assertEqual(e.scan_text(out), [], out)
+        self.assertTrue(e.scan_text(text), "the raw input must be flagged: " + text)
+        for word in gone:
+            self.assertNotIn(word, out)
+        for word in kept:
+            self.assertIn(word, out)
+        self.assertGreater(count, 0)
+        return out
+
+    def test_session_and_user_names(self):
+        self.clean(
+            "arn:aws:sts::111111111111:assumed-role/lab-role/jane.doe", ["lab-role"], ["jane"]
+        )
+        self.clean(
+            "arn:aws:sts::111111111111:assumed-role/lab-role/jane.doe@example.org", [], ["jane"]
+        )  # the email pattern takes it whole
+        self.clean(
+            "arn:aws:sts::111111111111:assumed-role/AWSReservedSSO_Admin_0123/jane.doe",
+            ["AWSReservedSSO_Admin_0123"],
+            ["jane"],
+        )
+        self.clean("arn:aws:iam::111111111111:user/division/team/alice", ["division"], ["alice"])
+        self.clean("arn:aws:sts::111111111111:federated-user/bob", [], ["bob"])
+        self.clean("AROA" + "A" * 17 + ":carol", [], ["carol"])
+        self.clean('{"userName": "dave", "other": 1}', [], ["dave"])
+        for key in ("Username", "UserName", "roleSessionName", "sessionName"):
+            self.clean(f'{{"{key}": "erin"}}', [], ["erin"])
+        self.clean("rolesessionname=frank&x=1", ["&x=1"], ["frank"])
+
+    def test_issuer_role_and_role_arns_are_kept(self):
+        for text in ("arn:aws:iam::111111111111:role/lab-role", '{"sourceIdentity": "build-bot"}'):
+            out, _ = e.redact_text(text)
+            self.assertIn("lab-role" if "role/" in text else "build-bot", out)
+        # a session name is a person or session label: it is redacted whatever its prefix
+        out, count = e.redact_text("arn:aws:sts::123456789012:assumed-role/lab-role/nf-window-1")
+        self.assertGreater(count, 0)
+        self.assertNotIn("nf-window-1", out)
+        self.assertIn("lab-role", out)
+        out, _ = e.redact_text("AROA" + "A" * 17 + ":nf-window-1")
+        self.assertNotIn("nf-window-1", out)
+        event = (
+            '{"userIdentity":{"type":"AssumedRole","sessionContext":{"sessionIssuer":{"type":"Role",'
+            '"arn":"arn:aws:iam::111111111111:role/lab-role","userName":"lab-role"}}}}'
+        )
+        self.assertNotIn("user-name", [k for _, k in e.scan_text(event)])
+        self.assertIn('"userName":"lab-role"', e.redact_text(event)[0])
+        # an IAM user's own userName outside a sessionIssuer object is still redacted
+        out = self.clean('{"userIdentity":{"type":"IAMUser","userName":"gina"}}', [], ["gina"])
+        self.assertNotIn("gina", out)
+        # an issuer name that does not match the issuer role ARN is not kept
+        self.clean(
+            '{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/lab-role","userName":"hank"}}',
+            ["lab-role"],
+            ["hank"],
+        )
+
+
+class MoreShapesTests(unittest.TestCase):
+    def test_other_principal_ids_and_iam_user_resources(self):
+        for ident in (
+            '{"principalId":"111111111111:ivan"}',
+            '{"principalId":"saml-provider:judy@corp"}',
+            '{"ResourceType":"AWS::IAM::User","ResourceName":"karl"}',
+            '{"ResourceName":"liam","ResourceType":"AWS::IAM::User"}',
+        ):
+            out, count = e.redact_text(ident)
+            self.assertGreater(count, 0, ident)
+            self.assertEqual(e.scan_text(out), [])
+            self.assertTrue(e.scan_text(ident), ident)
+            for word in ("ivan", "judy", "karl", "liam"):
+                self.assertNotIn(word, out)
+            json.loads(out)
+        out, count = e.redact_text('{"principalId":"123456789012:nf-window-1"}')
+        self.assertGreater(count, 0)
+        self.assertNotIn("nf-window-1", out)
+        keep = '{"Resources":[{"ResourceType":"AWS::EC2::Instance","ResourceName":"i-0abc"}]}'
+        self.assertEqual(e.redact_text(keep), (keep, 0))
+        escaped = json.dumps({"CloudTrailEvent": '{"principalId":"111111111111:mona"}'})
+        self.assertNotIn("mona", e.redact_text(escaped)[0])
+
+    def test_comma_names_escapes_sso_issuers_and_display_names(self):
+        for text, name in (
+            ("arn:aws:sts::111111111111:assumed-role/lab-role/first,second", "second"),
+            ("AROA" + "A" * 17 + ":first,second", "second"),
+            ("arn:aws-cn:sts::111111111111:assumed-role/lab-role/nora", "nora"),
+            ("arn:aws-us-gov:iam::111111111111:user/olga", "olga"),
+            ('{"Owner":{"DisplayName":"pete"}}', "pete"),
+            (json.dumps("line\nrolesessionname=quinn&x"), "quinn"),
+            (json.dumps("line\tuser_name=rita"), "rita"),
+        ):
+            out, count = e.redact_text(text)
+            self.assertGreater(count, 0, text)
+            self.assertNotIn(name, out)
+            self.assertEqual(e.scan_text(out), [])
+        for text in ("first,second",):
+            self.assertNotIn(
+                "second",
+                e.redact_text("arn:aws:sts::111111111111:assumed-role/lab-role/" + text)[0],
+            )
+        # a redaction never splits a JSON escape: the output still parses
+        escaped = json.dumps({"a": "x\nuser@example.org\ty", "b": "p\nrolesessionname=sam"})
+        out = e.redact_text(escaped)[0]
+        self.assertEqual(sorted(json.loads(out)), ["a", "b"])
+        self.assertIn("\\n<redacted-email>", out)
+        # an SSO issuer (the role ARN has a path) keeps its role name; an unrelated name beyond the 600-character window does not
+        sso = (
+            '{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_X_1",'
+            '"userName":"AWSReservedSSO_X_1"}}'
+        )
+        self.assertEqual(e.redact_text(sso), (sso, 0))
+        far = (
+            '{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/AWSX"}'
+            + " " * 700
+            + '"userName":"AWSX"}'
+        )
+        self.assertNotIn('"userName":"AWSX"', e.redact_text(far)[0])
+        # the issuer rule applies to userName only: a session name equal to the role name is still redacted
+        self.assertNotIn(
+            "lab-role",
+            e.redact_text(
+                '{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/lab-role"},"roleSessionName":"lab-role"}'
+            )[0].split('"roleSessionName"')[1],
+        )
+
+    def test_resource_type_names_are_not_taken_for_ipv6(self):
+        text = '{"ResourceType":"AWS::EC2::Instance","x":"AWS::IAM::Role"}'
+        self.assertEqual(e.redact_text(text), (text, 0))
+        for text in (
+            "peer::2600:1f18:abcd::1",
+            "id=x::2600:1f18::1",
+            "net 2600:1f18::Zone",
+            "g::2600:1f18:abcd::1",
+        ):  # still addresses
+            self.assertIn("public-ipv6", [k for _, k in e.scan_text(text)], text)
+            self.assertNotIn("2600", e.redact_text(text)[0])
+        self.assertIn("public-ipv6", [k for _, k in e.scan_text("addr 2600:1f18:abcd::1 here")])
+        self.assertIn("public-ipv6", [k for _, k in e.scan_text('{"ip":"2600:1f18:abcd::1"}')])
+
+    def test_aws_type_names_stay_whole_and_escapes_stay_valid(self):
+        for kind in (
+            "AWS::IAM::AccessKey",
+            "AWS::STS::AssumedRole",
+            "AWS::S3::Bucket",
+            "AWS::DynamoDB::Table",
+            "AWS::EC2::Instance",
+        ):
+            text = json.dumps({"ResourceType": kind})
+            self.assertEqual(e.redact_text(text), (text, 0), kind)
+            self.assertEqual(e.scan_text(text), [])
+        for arn in (
+            "arn:aws:iam::aws:policy/ReadOnlyAccess",
+            "arn:aws:s3:::my-bucket",
+            "arn:aws:s3:::cdk-hnb659fds-assets-1/*",
+            "arn:aws:s3:::data-lake",
+            "arn:aws:sns:us-east-1::topic",
+            "arn:aws-cn:iam::aws:policy/x",
+        ):
+            text = json.dumps({"PolicyArn": arn})
+            self.assertEqual(e.redact_text(text), (text, 0), arn)
+            self.assertEqual(e.scan_text(text), [], arn)
+        self.assertEqual(
+            e.scan_text("Foo::EC2::Xyz"), []
+        )  # an identifier glued by `::` on both sides
+        self.assertIn(
+            "public-ipv6", [k for _, k in e.scan_text("arn:aws:s3:::bucket/2600:1f18:abcd::1")]
+        )  # the resource part is not exempt
+        # an address next to a type name is still flagged
+        self.assertIn(
+            "public-ipv6", [k for _, k in e.scan_text("AWS::IAM::Role 2600:1f18:abcd::1")]
+        )
+        # a name or email that starts on a \u-escaped character, nested one and two levels deep, leaves parseable JSON
+        for inner in (
+            json.dumps({"userName": "\u00c9lodie"}),
+            json.dumps({"note": "\u00c9mail@example.org"}),
+            json.dumps({"userName": "x\ny"}),
+        ):
+            for depth in (1, 2, 3):
+                text = inner
+                for _ in range(depth):
+                    text = json.dumps({"CloudTrailEvent": text})
+                out, count = e.redact_text(text)
+                self.assertGreater(count, 0, text)
+                value = json.loads(out)
+                for _ in range(depth):
+                    value = json.loads(value["CloudTrailEvent"])
+                self.assertEqual(e.scan_text(out), [])
+
+    def test_a_private_key_never_survives_behind_a_removed_header(self):
+        body = "KEYBODYLINE" * 10
+        for text in (
+            "-----BEGIN "
+            + "PGP PRIVATE KEY BLOCK-----\n"
+            + body
+            + "\n-----END "
+            + "PGP PRIVATE KEY BLOCK-----\ntail",
+            "x -----BEGIN " + "RSA PRIVATE KEY-----\n" + body,  # no END line at all
+            "x -----BEGIN "
+            + "PRIVATE KEY-----\n"
+            + "A" * 20000
+            + "\n-----END "
+            + "PRIVATE KEY-----",
+        ):  # END too far
+            out, _ = e.redact_text(text)
+            self.assertNotIn("KEYBODY", out)
+            self.assertNotIn("AAAAAAAAAA", out)
+            self.assertEqual(e.scan_text(out), [])
+        self.assertIn(
+            "tail",
+            e.redact_text(
+                "-----BEGIN "
+                + "PGP PRIVATE KEY BLOCK-----\nb\n-----END "
+                + "PGP PRIVATE KEY BLOCK-----\ntail"
+            )[0],
+        )
+
+    def test_saml_subject_federated_user_resource_and_a_key_in_a_response(self):
+        for text, name in (
+            ('{"responseElements":{"subject":"sasha","subjectType":"persistent"}}', "sasha"),
+            ('{"ResourceType":"AWS::STS::FederatedUser","ResourceName":"tess"}', "tess"),
+            ('{"subjectFromWebIdentityToken":"uma"}', "uma"),
+        ):
+            out, count = e.redact_text(text)
+            self.assertGreater(count, 0, text)
+            self.assertNotIn(name, out)
+            json.loads(out)
+
+    def test_repeated_key_headers_cost_one_pass(self):
+        import time
+
+        hostile = ("-----BEGIN " + "PRIVATE KEY-----\n") * 40000
+        start = time.monotonic()
+        out, _ = e.redact_text(hostile)
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual(e.scan_text(out), [])
+
+
+FAKE_AUTH = (
+    "AWS4-HMAC-SHA256 Credential=FAKEKEY/20260101/us-east-1/ec2/aws4_request, Signature="
+    + "f" * 64
+)
+FAKE_SESSION = "FwoGZXIvYXdzE" + "z" * 60
+RID1, RID2 = "11111111-2222-3333-4444-555555555555", "ABCDEF0123456789"
+PLANT = "2026-01-01 12:00:00,123 - MainThread - botocore.parsers - DEBUG - Response headers: {'x-amzn-RequestId': '99999999-8888-7777-6666-555555555555'}"
+
+
+LOG = "2026-01-01 12:00:00,123 - MainThread - botocore.%s - DEBUG - "
+
+
+def debug_stderr(planted: str = "") -> bytes:
+    return (
+        LOG % "endpoint"
+        + f"Request headers: {{'Authorization': '{FAKE_AUTH}', 'X-Amz-Security-Token': '{FAKE_SESSION}'}}\n"
+        + LOG % "parsers"
+        + f"Response headers: {{'x-amzn-RequestId': '{RID1}', 'Date': 'x'}}\n"
+        + LOG % "parsers"
+        + f'Response body:\nb\'{{"Tags": "{planted}"}}\'\n'
+        + LOG % "parsers"
+        + f"Response headers: {{'x-amz-request-id': '{RID2}'}}\n"
+    ).encode()
+
+
+class RequestIdTests(CaptureTests):
+    def debug_executor(self, argv, env, timeout):
+        if "get-caller-identity" in argv:
+            return self.executor(argv, env, timeout)
+        self.calls.append((argv, env, timeout))
+        return 0, b'{"Reservations":[]}', debug_stderr() if "--debug" in argv else b"", False
+
+    def call_row(self, run):
+        return next(
+            json.loads(x)
+            for x in (run / "chain.jsonl").read_text().splitlines()
+            if '"kind":"call"' in x
+        )
+
+    def test_request_ids_are_recorded_and_the_debug_stream_never_reaches_disk(self):
+        _, run, result = self.run_one(self.debug_executor)
+        self.assertTrue(result.ok, result.errors)
+        row = self.call_row(run)
+        self.assertEqual(row["request_ids"], [RID1, RID2])
+        self.assertNotIn("stderr_sha256", row)  # nothing derived from the stream, not even a hash
+        self.assertEqual(
+            [a[-1] for a, _, _ in self.calls if "describe-instances" in a], ["--debug"]
+        )
+        self.assertFalse(
+            any("--debug" in a for a, _, _ in self.calls if "get-caller-identity" in a)
+        )
+        for path in run.rglob("*"):
+            if path.is_file():
+                data = path.read_bytes()
+                for secret in (FAKE_AUTH, FAKE_SESSION, "FAKEKEY", "f" * 64, "Signature"):
+                    self.assertNotIn(secret.encode(), data, path)
+        self.assertTrue(v.verify_capture(run, None).ok)
+
+    def test_request_id_pattern_takes_only_the_id_headers(self):
+        self.assertEqual(c.request_ids(debug_stderr()), [RID1, RID2])
+        self.assertEqual(
+            c.request_ids(
+                b"X-Amz-Security-Token: " + FAKE_SESSION.encode() + b" x-amz-id-2: abcdefghijkl"
+            ),
+            [],
+        )
+        self.assertEqual(
+            c.request_ids(
+                (LOG % "parsers" + "Response headers: {'x-amzn-RequestId': 'short'}").encode()
+            ),
+            [],
+        )
+        self.assertEqual(
+            c.request_ids(
+                (
+                    LOG % "parsers"
+                    + "Response headers: {'x-amzn-RequestId': 'not an id at all!!'}"
+                ).encode()
+            ),
+            [],
+        )
+        self.assertEqual(
+            c.request_ids(
+                b"Response headers: {'x-amzn-RequestId': '11111111-2222-3333-4444-555555555555'}"
+            ),
+            [],
+        )  # no log prefix
+        good = (LOG % "parsers") + f"Response headers: {{'x-amzn-RequestId': '{RID1}'}}"
+        self.assertEqual(
+            c.request_ids(("mid-line text " + good).encode()), []
+        )  # the record must start its line
+        self.assertEqual(
+            c.request_ids((good + " trailing text").encode()), []
+        )  # and end with the header dict
+        self.assertEqual(c.request_ids(good.encode()), [RID1])
+        for bad in (
+            "abcdefghijklmnopqr",
+            "ABCDEFGH",
+            "A" * 25,
+            "ABCDEF0123456789".lower(),
+        ):  # lower case, too short or too long
+            self.assertEqual(
+                c.request_ids(
+                    (
+                        (LOG % "parsers") + f"Response headers: {{'x-amzn-RequestId': '{bad}'}}"
+                    ).encode()
+                ),
+                [],
+                bad,
+            )
+        self.assertEqual(
+            c.request_ids(
+                (
+                    (LOG % "parsers") + f"Response headers: {{'X-Amzn-Requestid': '{RID1}'}}"
+                ).encode()
+            ),
+            [RID1],
+        )
+
+    def test_text_in_a_response_body_cannot_plant_or_crowd_out_request_ids(self):
+        # a tag value that holds a log-looking line, once in the body and many times to crowd the cap
+        planted_body = (LOG % "parsers") + "Response body:\nb'" + PLANT + "'\n"
+        self.assertEqual(
+            c.request_ids((planted_body + debug_stderr(PLANT).decode()).encode()), [RID1, RID2]
+        )
+        crowd = ("Response body:\nb'" + (PLANT + "\\n") * 300 + "'\n").encode() + debug_stderr()
+        self.assertEqual(c.request_ids(crowd), [RID1, RID2])
+        many = b"".join(
+            (LOG % "parsers").encode()
+            + b"Response headers: {'x-amzn-RequestId': '%s'}\n" % RID1.encode()
+            for _ in range(300)
+        )
+        self.assertEqual(len(c.request_ids(many)), 200)
+
+    def test_every_exit_of_the_executor_ends_the_child(self):
+        import selectors
+
+        procs = []
+        real = subprocess.Popen
+
+        def spy(*a, **kw):
+            procs.append(real(*a, **kw))
+            return procs[-1]
+
+        sleeper = [sys.executable, "-I", "-c", "import time; time.sleep(60)"]
+        with (
+            patch.object(c.subprocess, "Popen", side_effect=spy),
+            patch.object(selectors.DefaultSelector, "select", side_effect=RuntimeError("boom")),
+            self.assertRaises(RuntimeError),  # an exception inside the read loop
+        ):
+            c.default_executor(sleeper, dict(os.environ), 20)
+        self.assertIsNotNone(procs[-1].poll())
+        self.assertTrue(procs[-1].stdout.closed and procs[-1].stderr.closed)  # no fd is left open
+        with patch.object(c.subprocess, "Popen", side_effect=spy):  # the timeout
+            self.assertEqual(c.default_executor(sleeper, dict(os.environ), 0.5)[3], True)
+        self.assertIsNotNone(procs[-1].poll())
+        noisy = [
+            sys.executable,
+            "-I",
+            "-c",
+            'import sys, time; sys.stderr.write("xx"); sys.stderr.flush(); time.sleep(60)',
+        ]
+        with (
+            patch.object(c.subprocess, "Popen", side_effect=spy),
+            patch.object(c, "STDERR_LIMIT", 1),
+            self.assertRaises(c.OutputLimit),
+        ):
+            c.default_executor(noisy, dict(os.environ), 20)  # the byte limit
+        self.assertIsNotNone(procs[-1].poll())
+
+    def test_a_helper_process_the_cli_started_dies_with_it(self):
+        import tempfile
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pidfile = Path(tmp) / "pid"
+            script = (
+                "import subprocess, sys, time\n"
+                'p = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])\n'
+                'open(sys.argv[1], "w").write(str(p.pid))\n'
+                'sys.stderr.write("xx"); sys.stderr.flush(); time.sleep(60)\n'
+            )
+            with patch.object(c, "STDERR_LIMIT", 1), self.assertRaises(c.OutputLimit):
+                c.default_executor(
+                    [sys.executable, "-I", "-c", script, str(pidfile)], dict(os.environ), 20
+                )
+            pid = int(pidfile.read_text())
+            for _ in range(50):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                os.kill(pid, 9)
+                self.fail("the helper process survived the executor")
+
+    def test_a_helper_left_by_a_cli_that_exited_first_is_killed_and_the_call_still_returns(self):
+        import tempfile
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pidfile = Path(tmp) / "pid"
+            script = (
+                "import subprocess, sys\n"
+                'p = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])\n'  # inherits both pipes
+                'open(sys.argv[1], "w").write(str(p.pid))\n'
+                'sys.stdout.write("done"); sys.stdout.flush()\n'
+            )
+            started = time.monotonic()
+            code, out, _, timed = c.default_executor(
+                [sys.executable, "-I", "-c", script, str(pidfile)], dict(os.environ), 30
+            )
+            self.assertEqual((code, out, timed), (0, b"done", False))
+            self.assertLess(time.monotonic() - started, 10)
+            pid = int(pidfile.read_text())
+            for _ in range(50):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                os.kill(pid, 9)
+                self.fail("the helper survived")
+
+    def test_output_over_the_limit_is_refused_and_stops_the_run(self):
+        self.plan["steps"] = [self.step, dict(self.step, label="second")]
+
+        def run(argv, env, timeout):
+            if "get-caller-identity" in argv:
+                return self.executor(argv, env, timeout)
+            raise c.OutputLimit()
+
+        _, rundir, result = self.run_one(run)
+        self.assertFalse(result.ok)
+        rows = [json.loads(x) for x in (rundir / "chain.jsonl").read_text().splitlines()]
+        self.assertEqual([x["reason"] for x in rows if x["kind"] == "refused"], ["output-limit"])
+        self.assertEqual(rows[-1]["status"], "invalid")
+        self.assertTrue(v.verify_capture(rundir, None).ok)
+
+    def test_default_executor_bounds_both_pipes_and_the_clock(self):
+        script = 'import sys; sys.stdout.write("o" * 10); sys.stderr.write("e" * 10)'
+        self.assertEqual(
+            c.default_executor([sys.executable, "-I", "-c", script], dict(os.environ), 20),
+            (0, b"o" * 10, b"e" * 10, False),
+        )
+        with patch.object(c, "STDERR_LIMIT", 5), self.assertRaises(c.OutputLimit):
+            c.default_executor([sys.executable, "-I", "-c", script], dict(os.environ), 20)
+        with patch.object(c, "STDOUT_LIMIT", 5), self.assertRaises(c.OutputLimit):
+            c.default_executor([sys.executable, "-I", "-c", script], dict(os.environ), 20)
+        self.assertEqual(
+            c.default_executor(
+                [sys.executable, "-I", "-c", "import time; time.sleep(30)"], dict(os.environ), 0.5
+            )[3],
+            True,
+        )
+
+
+class HeadAndFieldTests(RequestIdTests):
+    def test_the_head_is_reported_pinned_in_the_seal_and_fields_are_recorded(self):
+        self.step["purpose"] = "list the instances"
+        heads = []
+        plan = self.frozen()
+        run = self.root / "run"
+        result = c.run_capture(
+            plan,
+            self.profile,
+            run,
+            self.debug_executor,
+            on_head=lambda seq, head: heads.append((seq, head)),
+        )
+        self.assertTrue(result.ok, result.errors)
+        last = (run / "chain.jsonl").read_bytes().split(b"\n")[-2] + b"\n"
+        self.assertEqual(result.info["head"], e.sha256_hex(last))
+        self.assertEqual([s for s, _ in heads], list(range(1, len(heads) + 1)))
+        self.assertEqual(heads[-1][1], result.info["head"])
+        checked = v.verify_capture(run, plan)
+        self.assertEqual(checked.info["head"], result.info["head"])
+        row = self.call_row(run)
+        self.assertEqual(
+            (row["step"], row["purpose"], row["redactions"]), (0, "list the instances", 0)
+        )
+        self.assertIsInstance(row["elapsed_ms"], int)
+        sealed = c.seal_capture(run, self.root / "seal")
+        self.assertTrue(sealed.ok, sealed.errors)
+        meta = json.loads((self.root / "seal" / "SEAL.json").read_bytes())
+        self.assertEqual(
+            (meta["subject"], meta["subject_head_sha256"]), ("chain.jsonl", result.info["head"])
+        )
+        self.assertEqual(meta["subject_sha256"], e.sha256_hex((run / "chain.jsonl").read_bytes()))
+
+    def test_a_call_that_exits_zero_with_no_request_ids_is_marked_and_counted(self):
+        def plain(argv, env, timeout):
+            return self.executor(argv, env, timeout)  # no debug stream at all
+
+        _, run, _ = self.run_one(plain)
+        row = self.call_row(run)
+        self.assertEqual((row["request_ids"], row["request_ids_missing"]), ([], True))
+        self.assertEqual(v.verify_capture(run, None).info["request_ids_missing"], 1)
+        # a call that carries IDs is not marked, and a failed call is not marked either
+        self.root = Path(tempfile.mkdtemp(dir=self.root))
+        _, run2, _ = self.run_one(self.debug_executor)
+        self.assertNotIn("request_ids_missing", self.call_row(run2))
+        self.assertEqual(v.verify_capture(run2, None).info["request_ids_missing"], 0)
+
+        def failing(argv, env, timeout):
+            return (
+                (1, b"{}", b"", False)
+                if "describe-instances" in argv
+                else self.executor(argv, env, timeout)
+            )
+
+        self.root = Path(tempfile.mkdtemp(dir=self.root))
+        _, run3, _ = self.run_one(failing)
+        self.assertNotIn("request_ids_missing", self.call_row(run3))
+
+    def test_elapsed_ms_is_measured(self):
+        import time
+
+        def slow(argv, env, timeout):
+            if "get-caller-identity" not in argv:
+                time.sleep(0.3)
+            return self.debug_executor(argv, env, timeout)
+
+        _, run, _ = self.run_one(slow)
+        self.assertTrue(250 <= self.call_row(run)["elapsed_ms"] < 5000)
+
+    def test_limits_and_step_indexes(self):
+        self.assertEqual((c.STDOUT_LIMIT, c.STDERR_LIMIT), (64 << 20, 16 << 20))
+        self.plan["steps"] = [self.step, dict(self.step, label="second")]
+        _, run, _ = self.run_one(self.debug_executor)
+        rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
+        self.assertEqual([x["step"] for x in rows if x["kind"] == "call"], [0, 1])
+
+    def test_the_head_is_printed_by_the_cli_run(self):
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        plan = self.frozen()
+        with (
+            contextlib.redirect_stderr(err),
+            patch.object(c.shutil, "which", return_value="aws"),
+            patch.object(c, "run_capture", wraps=c.run_capture) as spy,
+        ):
+            callback = None
+
+            def fake(*a, **kw):
+                nonlocal callback
+                callback = kw["on_head"]
+                callback(1, "h" * 64)
+                return c.Report()
+
+            spy.side_effect = fake
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "capture",
+                    "run",
+                    "--plan",
+                    str(plan),
+                    "--profile",
+                    "x",
+                    "--run-dir",
+                    str(self.root / "r"),
+                ],
+            ):
+                c.main()
+        self.assertEqual(json.loads(err.getvalue().splitlines()[0]), {"seq": 1, "head": "h" * 64})
+
+    def test_a_chain_line_that_is_not_canonical_json_is_refused(self):
+        _, run, _ = self.run_one()
+        chain = run / "chain.jsonl"
+        Path(run).chmod(0o700)
+        Path(chain).chmod(0o600)
+        prev, out = "0" * 64, []
+        for line in chain.read_text().splitlines():
+            row = json.loads(line)
+            row["prev"] = prev
+            raw = (
+                json.dumps(row, sort_keys=True) + "\n"
+            ).encode()  # spaces after separators: valid JSON, not canonical
+            prev = e.sha256_hex(raw)
+            out.append(raw)
+        chain.write_bytes(b"".join(out))
+        self.assertFalse(v.verify_capture(run, None).ok)
+
+    def rechain(self, run, mutate):
+        chain = run / "chain.jsonl"
+        Path(run).chmod(0o700)
+        Path(chain).chmod(0o600)
+        prev, out = "0" * 64, []
+        for line in chain.read_text().splitlines():
+            row = json.loads(line)
+            if row["kind"] == "call":
+                mutate(row)
+            row["prev"] = prev
+            raw = (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            prev = e.sha256_hex(raw)
+            out.append(raw)
+        chain.write_bytes(b"".join(out))
+
+    def test_the_verifier_derives_request_ids_missing_instead_of_trusting_it(self):
+        for label, mutate in (
+            ("hidden", lambda r: r.pop("request_ids_missing", None)),
+            ("invented", lambda r: r.update(request_ids_missing=True)),
+            ("wrong type", lambda r: r.update(request_ids_missing=1)),
+        ):
+            self.root = Path(tempfile.mkdtemp(dir=self.root))
+            _, run, _ = self.run_one(
+                self.debug_executor
+                if label != "hidden"
+                else (lambda a, e_, t: self.executor(a, e_, t))
+            )
+            self.rechain(run, mutate)
+            self.assertFalse(v.verify_capture(run, None).ok, label)
+
+    def test_purpose_is_scanned_and_field_types_are_checked(self):
+        for purpose in ("mail jane@example.org", "x" * 201, 5):
+            self.assertEqual(
+                aws.check_step(dict(self.step, purpose=purpose))[1], "bad-purpose", purpose
+            )
+        self.assertEqual(
+            aws.check_step(dict(self.step, purpose="list the instances")), (True, "ok")
+        )
+        _, run, _ = self.run_one(self.debug_executor)
+        chain = run / "chain.jsonl"
+        Path(run).chmod(0o700)
+        Path(chain).chmod(0o600)
+        for key, bad in (
+            ("request_ids", "x"),
+            ("request_ids", [1]),
+            ("step", "a"),
+            ("elapsed_ms", 1.5),
+            ("purpose", 3),
+        ):
+            prev, out = "0" * 64, []
+            for line in chain.read_text().splitlines():
+                row = json.loads(line)
+                if row["kind"] == "call":
+                    row[key] = bad
+                row["prev"] = prev
+                raw = e.canonical(row) + b"\n"
+                prev = e.sha256_hex(raw)
+                out.append(raw)
+            tampered = run.parent / (
+                "t-" + key + str(bad).replace(".", "_").replace("[", "").replace("]", "")
+            )
+            __import__("shutil").copytree(run, tampered)
+            (tampered / "chain.jsonl").chmod(0o600)
+            (tampered / "chain.jsonl").write_bytes(b"".join(out))
+            self.assertFalse(v.verify_capture(tampered, None).ok, (key, bad))
+
+
+class ScanGapTests(unittest.TestCase):
+    def test_private_key_header_and_short_secrets(self):
+        header = "-----BEGIN " + "RSA PRIVATE KEY-----"
+        self.assertIn("private-key", [k for _, k in e.scan_text(header + "\nabc\n")])
+        self.assertIn(
+            "private-key", [k for _, k in e.scan_text("-----BEGIN " + "PRIVATE KEY-----")]
+        )
+        self.assertEqual(
+            e.scan_text("-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----"), []
+        )
+        body = header + "\nMIIBOgIBAAJBAK\n-----END " + "RSA PRIVATE KEY-----"
+        self.assertNotIn("MIIBOg", e.redact_text("x\n" + body + "\ny")[0])
+        self.assertIn("secret-key", [k for _, k in e.scan_text(f'"SecretAccessKey": "{SECRET}"')])
+        self.assertIn(
+            "security-token", [k for _, k in e.scan_text("session_token=%s" % ("Q" * 20))]
+        )
+        self.assertEqual(e.scan_text("session_token=short"), [])
+        self.assertIn("security-token", [k for _, k in e.scan_text("session_token=" + "Q" * 16)])
+        self.assertEqual(e.scan_text("session_token=" + "Q" * 15), [])
+        self.assertEqual(e.scan_text("secret_access_key: <redacted-secret>"), [])
+
+    def test_cli_scans_a_folder_and_names_the_file(self):
+        import tempfile
+
+        script = SCRIPTS / "redaction_scan.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "run"
+            (root / "out").mkdir(parents=True)
+            (root / "a.txt").write_text("fine\n")
+            (root / "out" / "b.txt").write_text("fine\n-----BEGIN " + "EC PRIVATE KEY-----\n")
+            bad = subprocess.run(
+                [sys.executable, "-I", "-B", str(script), "--in", str(root)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn("out/b.txt", bad.stdout)
+            self.assertIn(":2:private-key", bad.stdout)
+            (root / "out" / "b.txt").write_text("fine\n")
+            ok = subprocess.run(
+                [sys.executable, "-I", "-B", str(script), "--in", str(root), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stdout)
+            (root / "link").symlink_to(root / "a.txt")
+            refused = subprocess.run(
+                [sys.executable, "-I", "-B", str(script), "--in", str(root), "--json"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn("invalid input", refused.stdout)
+            (root / "link").unlink()
+            (root / "dirlink").symlink_to(
+                root / "out"
+            )  # a link to a folder is refused, not skipped
+            self.assertEqual(
+                subprocess.run(
+                    [sys.executable, "-I", "-B", str(script), "--in", str(root), "--json"],
+                    capture_output=True,
+                    text=True,
+                ).returncode,
+                1,
+            )
+            (root / "dirlink").unlink()
+            top = Path(tmp) / "toplink"
+            top.symlink_to(root)  # the root itself may not be a link
+            self.assertEqual(
+                subprocess.run(
+                    [sys.executable, "-I", "-B", str(script), "--in", str(top), "--json"],
+                    capture_output=True,
+                    text=True,
+                ).returncode,
+                1,
+            )
+            locked = root / "locked"
+            locked.mkdir()
+            (locked / "k.txt").write_text("-----BEGIN " + "EC PRIVATE KEY-----\n")
+            Path(locked).chmod(0)
+            try:
+                if os.access(locked, os.R_OK):  # running as root cannot test this
+                    return
+                unreadable = subprocess.run(
+                    [sys.executable, "-I", "-B", str(script), "--in", str(root), "--json"],
+                    capture_output=True,
+                    text=True,
+                )
+            finally:
+                Path(locked).chmod(0o700)
+            self.assertEqual(unreadable.returncode, 1, unreadable.stdout)
+            self.assertIn("invalid input", unreadable.stdout)
+
+
+del CaptureTests  # imported only as a base class; do not run its tests twice

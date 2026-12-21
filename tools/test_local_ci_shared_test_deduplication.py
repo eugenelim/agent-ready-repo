@@ -1196,11 +1196,15 @@ CONSTRUCTION_TEST_PATH = "tools/test_local_ci_shared_test_deduplication.py"
 # session-handoff). It adds one `pytest packs/core/tests/skills/session-handoff/
 # -q` line after explain-diff in the core batch: standalone 88 -> 89 and composed
 # 87 -> 88 lines. Removing that line reproduces both prior digests.
+# Re-pinned 2026-12-20 for the platform-engineering shared-environment skill suite
+# (spec shared-environment). It adds one `pytest packs/platform-engineering/tests/
+# skills/shared-environment/ -q` line after prepare-release-handoff: standalone
+# 89 -> 90 and composed 88 -> 89 lines. Removing that line reproduces both prior digests.
 APPROVED_STANDALONE_PLAN_DIGEST = (
-    "5e55f43cbadb7a3304138481ba8b3ee02f62ea1972d909b6f5a599ad25fc166b"
+    "626e7926da5037a1844fed29c65a783360ce5e57459b54217b4231db655a9276"
 )
 APPROVED_COMPOSED_PLAN_DIGEST = (
-    "3e67d324988370495ad945b525dcbae0590c91f37ba60b63e968f8da980bb899"
+    "8efc8ce193750231c7b545f2696edf234ec9008e42ecf31f23ce556e6eff845c"
 )
 
 # Approved bytes of every surface this change must leave alone, taken from the

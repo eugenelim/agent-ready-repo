@@ -634,6 +634,12 @@ want = "Test the whole thing deployed"
 ask = "Deploy this to a throwaway environment and run the end-to-end tests."
 gets = "Deployed test results and telemetry findings."
 
+[skills.shared-environment]
+job = "Ship it"
+want = "Work in a shared cloud account"
+ask = "Book a run in our shared lab account, estimate the cost, and create the queue in my lane."
+gets = "A journalled change with your recorded go, sealed evidence and a reviewer verdict."
+
 [skills.assimilate-primitive]
 job = "Build and curate a catalogue"
 want = "Bring in one outside skill"
