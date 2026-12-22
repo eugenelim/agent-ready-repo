@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import envlib as e
 
-RAW_ID = re.compile(r"([A-Za-z0-9+=,.@_-]{1,256})-([A-Za-z0-9]{17})")
+RAW_ID = re.compile(r"([A-Za-z0-9+=,.@_-]{1,256})-([A-Za-z0-9]{17,64})")
 LEDGER_KEYS = {"kind", "start_utc", "end_utc", "purpose", "id_suffix"}
 
 
@@ -34,7 +34,7 @@ def read_ledger(data):
                 and (not e.valid_time(row["end_utc"]) or row["end_utc"] < row["start_utc"])
             )
             or not e._text(row["purpose"])
-            or not re.fullmatch(r"[A-Za-z0-9]{17}", row["id_suffix"])
+            or not re.fullmatch(r"[A-Za-z0-9]{17,64}", row["id_suffix"])
             or any(r["id_suffix"] == row["id_suffix"] for r in rows)
         ):
             raise ValueError()

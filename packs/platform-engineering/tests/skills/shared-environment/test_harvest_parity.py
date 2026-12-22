@@ -476,6 +476,11 @@ SOURCE_IDS = [
     "test_session_accounting.py::RedactionTests::test_ec2_style_ids_pass_through_unchanged",
     "test_session_accounting.py::RedactionTests::test_redaction_scan_cli_reports_a_raw_id",
     "test_session_accounting.py::RedactionTests::test_three_places_are_redacted_and_ec2_ids_are_not",
+    "test_session_accounting.py::SuffixLengthTests::test_a_prefix_with_hyphens_and_digits_splits_at_the_last_hyphen",
+    "test_session_accounting.py::SuffixLengthTests::test_ledger_takes_a_26_character_suffix_and_refuses_16_and_65",
+    "test_session_accounting.py::SuffixLengthTests::test_match_joins_agent_events_to_a_26_character_session",
+    "test_session_accounting.py::SuffixLengthTests::test_redaction_places_accept_a_26_character_suffix",
+    "test_session_accounting.py::SuffixLengthTests::test_stream_and_arn_bounds_are_17_to_64",
 ]
 
 SUCCESSORS = {
@@ -516,7 +521,7 @@ def collected_ids() -> set[str]:
 
 class HarvestParityTests(unittest.TestCase):
     def test_every_source_test_is_still_collected(self) -> None:
-        self.assertEqual(len(SOURCE_IDS), 463)
+        self.assertEqual(len(SOURCE_IDS), 468)
         here = collected_ids()
         missing = [SUCCESSORS.get(i, i) for i in SOURCE_IDS if SUCCESSORS.get(i, i) not in here]
         self.assertEqual(missing, [])

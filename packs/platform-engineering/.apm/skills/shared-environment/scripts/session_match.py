@@ -2,8 +2,8 @@
 booking's expected events.
 
 Offline and read-only: it reads sealed observer captures, a profile, the decisions record and the
-ledger. It never prints a Session Manager session-ID prefix; the 17-character suffix is the only
-part of an ID it uses.
+ledger. It never prints a Session Manager session-ID prefix; the suffix (17 to 64 letters or
+digits) is the only part of an ID it uses.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import session_log
 # names, in seconds.
 SETTLING_SECONDS = 15 * 60
 SESSION_EVENTS = ("StartSession", "ResumeSession", "TerminateSession")
-SUFFIX = re.compile(r".*-([A-Za-z0-9]{17})")
+SUFFIX = re.compile(r".*-([A-Za-z0-9]{17,64})")
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 

@@ -1184,13 +1184,13 @@ USER_RESOURCE = re.compile(
     r'STS::FederatedUser)"',
     re.I,
 )
-# A Session Manager session ID is `<sign-in name>-<17 letters or digits>`. An EC2 `i-` ID has the
-# same shape, so only labelled places count: a `sessionId` value or `SessionId:`, `SessionId=`,
-# `| SessionId |` or `--session-id` text label, the path after `data-channel/`, a session ARN, and
-# the `ResourceName` of an `AWS::SSM::Session` resource.
-# The group is the prefix; the 17-character suffix is the match key and stays.
+# A Session Manager session ID is `<sign-in name>-<17 to 64 letters or digits>`. An EC2 `i-` ID
+# has the same shape, so only labelled places count: a `sessionId` value or `SessionId:`,
+# `SessionId=`, `| SessionId |` or `--session-id` text label, the path after `data-channel/`, a
+# session ARN, and the `ResourceName` of an `AWS::SSM::Session` resource.
+# The group is the prefix; the suffix (17 to 64 letters or digits) is the match key and stays.
 # `%` covers a name percent-encoded in a URL (`alice%40example.com`).
-SESSION_PREFIX = r"([A-Za-z0-9+=,.@_%-]{1,256})-[A-Za-z0-9]{17}"
+SESSION_PREFIX = r"([A-Za-z0-9+=,.@_%-]{1,256})-[A-Za-z0-9]{17,64}"
 # A `sessionId` value of any suffix length is redacted too, so a real shape that differs from the
 # assumed one still hides the name.
 SESSION_ID_FIELD = re.compile(

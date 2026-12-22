@@ -43,6 +43,8 @@ ew = module("envwrite")
 INSTANCE, OTHER = "i-0123456789abcdef0", "i-0fedcba9876543210"
 RAW, SUFFIX = "alice-0123456789abcdefg", "0123456789abcdefg"
 RAW2, SUFFIX2 = "bob-abcdefghij0123456", "abcdefghij0123456"
+SUFFIX26 = "k9kx335f4pz8k3qcfilvso2gsq"  # the live shape: 26 lowercase letters or digits
+RAW26 = "alice-" + SUFFIX26
 WIN = ("2000-01-02T00:00:00Z", "2000-01-02T06:00:00Z")
 QUESTION = "Book " + INSTANCE + " and run-role; expect DescribeInstances; void DeleteBucket?"
 EXPECTED = {
@@ -477,7 +479,7 @@ class LedgerTests(Base):
         )  # no --start
         for bad in (
             "alice-0123456789abcdef",
-            "alice-0123456789abcdefgh",
+            "alice-" + "a" * 65,
             "alice0123456789abcdefg",
             "-0123456789abcdefg",
             "",
@@ -971,6 +973,127 @@ class MatchTests(Base):
         self.assertTrue((self.root / "ro-report.json").exists())
 
 
+class SuffixLengthTests(Base):
+    """A session-ID suffix is 17 to 64 letters or digits (a live capture shows 26)."""
+
+    def test_redaction_places_accept_a_26_character_suffix(self):
+        text = json.dumps({
+            "a": {"sessionId": RAW26},
+            "streamUrl": "wss://host/v1/data-channel/" + RAW26 + "?role=publish_subscribe",
+            "arn": "arn:aws:ssm:test-region:111111111111:session/" + RAW26,
+        })
+        clean, count = e.redact_text(text)
+        self.assertEqual(count, 3)
+        self.assertNotIn("alice", clean)
+        self.assertEqual(clean.count("<redacted-name>-" + SUFFIX26), 3)
+        self.assertEqual(e.scan_text(clean), [])
+        self.assertTrue(e.scan_text(text))
+
+    def test_stream_and_arn_bounds_are_17_to_64(self):
+        for length, redacted in ((16, False), (17, True), (64, True), (65, False)):
+            ident = "alice-" + "a" * length
+            for text in (
+                json.dumps({"streamUrl": "wss://host/v1/data-channel/" + ident}),
+                json.dumps({"arn": "arn:aws:ssm:test-region:111111111111:session/" + ident}),
+            ):
+                self.assertEqual(e.redact_text(text)[1], 1 if redacted else 0, (length, text[:30]))
+                self.assertEqual(bool(e.scan_text(text)), redacted, (length, text[:30]))
+
+    def test_ledger_takes_a_26_character_suffix_and_refuses_16_and_65(self):
+        self.log_session(raw=RAW26, end="2000-01-02T01:30:00Z")
+        rows = log.read_ledger(self.ledger.read_bytes())
+        self.assertEqual([r["id_suffix"] for r in rows], [SUFFIX26])
+        self.assertNotIn("alice", self.ledger.read_text())
+        self.run_tool(
+            "session_log",
+            "--ledger",
+            self.ledger,
+            "--close",
+            "--end",
+            "2000-01-02T01:40:00Z",
+            stdin=RAW26 + "\n",
+            code=1,
+        )  # already closed
+        base = [
+            "--ledger",
+            self.ledger,
+            "--kind",
+            "user",
+            "--purpose",
+            "debugging",
+            "--start",
+            "2000-01-02T03:00:00Z",
+        ]
+        for bad in ("alice-" + "b" * 16, "alice-" + "b" * 65):
+            out, err = self.run_tool("session_log", *base, stdin=bad + "\n", code=1)
+            self.assertNotIn("alice", out + err)
+        self.run_tool("session_log", *base, stdin="alice-" + "b" * 64 + "\n")
+        self.assertEqual(len(log.read_ledger(self.ledger.read_bytes())), 2)
+        for suffix in ("c" * 65, "c" * 16):
+            row = {
+                "kind": "user",
+                "start_utc": "2000-01-02T03:00:00Z",
+                "purpose": "p",
+                "id_suffix": suffix,
+            }
+            with self.assertRaises(ValueError):
+                log.read_ledger(e.canonical(row) + b"\n")
+
+    def test_a_prefix_with_hyphens_and_digits_splits_at_the_last_hyphen(self):
+        ident = "al-1-" + SUFFIX26
+        self.log_session(raw=ident, end="2000-01-02T01:30:00Z")
+        rows = log.read_ledger(self.ledger.read_bytes())
+        self.assertEqual([r["id_suffix"] for r in rows], [SUFFIX26])
+        self.assertNotIn("al-1", self.ledger.read_text())
+        self.run_tool(
+            "session_log",
+            "--ledger",
+            self.ledger,
+            "--kind",
+            "user",
+            "--purpose",
+            "for al-1 today",
+            "--start",
+            "2000-01-02T03:00:00Z",
+            stdin="al-1-" + "d" * 26 + "\n",
+            code=1,
+        )  # the prefix in the purpose
+        clean, count = e.redact_text(json.dumps({"a": {"sessionId": ident}}))
+        self.assertEqual(count, 1)
+        self.assertNotIn("al-1", clean)
+        self.assertIn(SUFFIX26, clean)
+        self.assertEqual(sm.SUFFIX.fullmatch(ident)[1], SUFFIX26)
+
+    def test_match_joins_agent_events_to_a_26_character_session(self):
+        self.log_session(raw=RAW26, end="2000-01-02T01:30:00Z")
+        rows = [
+            event(
+                "E2",
+                "StartSession",
+                "2000-01-02T01:05:00+00:00",
+                request={"target": INSTANCE},
+                response={
+                    "sessionId": RAW26,
+                    "streamUrl": "wss://h/v1/data-channel/" + RAW26 + "?r=1",
+                },
+            ),
+            event("E5", "CreateDataChannel", "2000-01-02T01:05:01+00:00", session=RAW26),
+            event("E6", "OpenDataChannel", "2000-01-02T01:05:02+00:00", session=RAW26),
+            event(
+                "E7", "OpenDataChannel", "2000-01-02T01:06:00+00:00", session="carol-" + "z" * 26
+            ),
+        ]
+        report = json.loads(self.match([self.capture("cap26", [WIN], rows)], code=1)[0])
+        status = {x["event_id"]: (x["status"], x.get("id_suffix")) for x in report["events"]}
+        self.assertEqual(status["E2"], ("matched", SUFFIX26))
+        # in scope by suffix; CreateDataChannel is not in expected
+        self.assertEqual(status["E5"], ("unmatched", SUFFIX26))
+        self.assertEqual(status["E6"], ("unmatched", SUFFIX26))
+        self.assertNotIn("E7", status)  # another session's suffix: out of scope
+        self.assertEqual(report["counts"]["out_of_scope"], 1)
+        self.assertNotIn("alice", json.dumps(report))
+
+
 class ExplainTests(Base):
     def setUp(self):
         super().setUp()
@@ -1399,6 +1522,21 @@ class WidenedRedactionTests(unittest.TestCase):
             "instance " + INSTANCE + " has no session",
         ):
             self.assertEqual(e.redact_text(text), (text, 0))
+
+    def test_the_wider_shapes_take_a_26_character_suffix(self):
+        name = "alice.doe-" + SUFFIX26
+        for text in (
+            '"StreamUrl":"wss://host/data-channel/' + name + '?role=publish"',
+            "StreamUrl: wss://host/v1/data-channel/alice%40example.com-" + SUFFIX26,
+            "Starting session with SessionId: " + name + ".",
+            "|  SessionId |  " + name + "  |",
+            "aws ssm terminate-session --session-id " + name,
+            '{"ResourceType":"AWS::SSM::Session","ResourceName":"' + name + '"}',
+        ):
+            out, count = e.redact_text(text)
+            self.assertEqual(count, 1, text)
+            self.assertNotIn("alice", out)
+            self.assertIn(SUFFIX26, out)
 
     def test_a_kept_prefix_never_keeps_a_session_id(self):
         raw = "ci-window-" + SUFFIX
