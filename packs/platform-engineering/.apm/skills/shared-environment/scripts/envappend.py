@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import fcntl
+import json
 import os
 import re
 import stat
@@ -83,6 +84,98 @@ def _check_release_evidence(row, profile, data):
         deadlines = [d.split("|", 1)[0].strip() for d in profile.get("deadline", ())]
         if row["after_utc"] not in deadlines:
             raise ValueError("invalid input")
+
+
+FREE_MODIFY_SCOPES = ("iam", "modify", "delete")
+
+
+def _free_modify(row, checked, profile, data) -> bool:
+    # A modify that costs nothing needs no booking window, which a cap of 0 can never open.
+    # Booking mode only. It needs the user's own decisions row (scope iam, modify or delete)
+    # whose question names every id, spend 0, ids the journal currently holds as created or
+    # adopted, and a row no earlier free modify used.
+    if (
+        profile.get("cap_window") != "booking"
+        or row.get("op") != "modify"
+        or row.get("spend") != 0
+        or type(row.get("decision_row")) is not int
+        or not row.get("ids")
+        or "window" in row
+    ):
+        return False
+    d = e.verify_decisions(profile["decisions_path"])
+    n = row["decision_row"]
+    if not d.ok or d.info["scopes"].get(n) not in FREE_MODIFY_SCOPES:
+        return False
+    if not all(isinstance(x, str) and e.token_in(d.info["questions"][n], x) for x in row["ids"]):
+        return False
+    if not all(x in checked.info["adopted_or_created"] for x in row["ids"]):
+        return False
+    for line in data.splitlines():
+        prior = json.loads(line)
+        if (
+            prior.get("kind") == "before"
+            and prior.get("op") == "modify"
+            and prior.get("spend") == 0
+            and prior.get("decision_row") == n
+        ):
+            return False
+    return True
+
+
+def _check_explain(row, checked, profile, data):
+    """An `explain` line stands only on a sealed session-match report that the tool made for this
+    booking and that found nothing unmatched.
+
+    The append check confirms only the sealed report's own fields; the match itself rests on the
+    reviewer's rerun. Only a booking recorded before its window opened can be explained.
+    """
+    if checked.info["in_doubt"]:
+        raise ValueError()
+    d = e.verify_decisions(profile["decisions_path"])
+    n = row["decision_row"]
+    book = d.info["bookings"].get(n) if d.ok else None
+    if book is None or "expected_events" not in book or d.info["rows"][n] >= book["starts_utc"]:
+        raise ValueError()
+    for raw in data.splitlines():
+        prior = json.loads(raw)
+        if (
+            prior.get("kind") == "before"
+            and prior.get("window") == book["window"]
+            and prior["utc"] <= d.info["rows"][n]
+        ):
+            raise ValueError()
+    seal = (
+        e.safe_path(os.path.expanduser(profile["seals_dir"]))  # noqa: PTH111
+        / "session-reports"
+        / row["report_seal"]
+    )
+    if seal.parent.name != "session-reports" or not seal.is_dir() or seal.is_symlink():
+        raise ValueError()
+    checked_seal = e.verify_seal(seal)
+    if not checked_seal.ok:
+        raise ValueError()
+    named = [
+        line.split("  ", 1)[1]
+        for line in e.read_bytes(seal / "SHA256SUMS").decode("utf-8").split("\n")
+        if line.startswith(row["report_sha256"] + "  ")
+    ]
+    if len(named) != 1:
+        raise ValueError()
+    body = e.read_bytes(seal / named[0])
+    report = e.load_json_line(body)
+    created = e.load_json_line(e.read_bytes(seal / "SEAL.json")).get("created_utc")
+    if (
+        e.sha256_hex(body) != row["report_sha256"]
+        or created <= report["window"]["end"]
+        or report["booking_row"] != n
+        or report["counts"]["unmatched"]
+        or report["counts"]["void"]
+        or sorted(set(row["event_ids"]))
+        != sorted(x["event_id"] for x in report["events"] if x["status"] == "matched")
+        or len(set(row["event_ids"])) != len(row["event_ids"])
+    ):
+        raise ValueError()
 
 
 def _check_inventory_age(profile) -> None:
@@ -179,6 +272,8 @@ def append_journal(
                 return proposed
             if row.get("kind") == "release":
                 _check_release_evidence(row, profile, data)
+            if row.get("kind") == "explain":
+                _check_explain(row, checked, profile, data)
             if row.get("kind") == "before" and profile.get("inventory_max_age_hours") not in (
                 None,
                 "",
@@ -209,7 +304,7 @@ def append_journal(
                     )
                 ):
                     raise ValueError()
-                if row.get("op") != "delete":
+                if row.get("op") != "delete" and not _free_modify(row, checked, profile, data):
                     if profile["cap_window"] == "booking":
                         if not e._text(row.get("window")):
                             raise ValueError()
@@ -355,6 +450,10 @@ def append_decision(
         _identity(path, fd)
         _write(fd, raw)
         report = e.Report(info={"row": row["row"], "head_hash": e.sha256_hex(raw)})
+        if row.get("expected_events") and row["utc"] >= row["starts_utc"]:
+            report.warnings.append(
+                "expected_events row recorded at or after starts_utc: no explain line can cite it"
+            )
         if row.get("cap_below_estimate"):
             report.warnings.append(
                 "cap is below the estimate: the plan would stop at about the cap"

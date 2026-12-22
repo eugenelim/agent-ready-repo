@@ -576,6 +576,155 @@ class ToolsTests(unittest.TestCase):
         )
         self.assertEqual(len(e.verify_decisions(other).info["rows"]), 1)
 
+    def test_a_free_modify_needs_no_booking_but_needs_the_users_row_and_an_adopted_id(
+        self,
+    ) -> None:
+        self.ready()
+        text = (
+            self.profile
+            .read_text()
+            .replace("- cap_window: all-time", "- cap_window: booking")
+            .replace("- cap: 10", "- cap: 0")
+        )
+        self.profile.write_text(text)
+        other = "i-0123456789abcdef1"
+
+        def modify(*args, code=0):
+            return self.append(
+                "before", "--op", "modify", "--ids", IDENTITY, "--spend", 0, *args, code=code
+            )
+
+        def decide(scope, n, ids=IDENTITY):
+            self.invoke(
+                "decisions_append",
+                "--record",
+                self.decisions,
+                "--journal",
+                self.journal,
+                "--token-file",
+                self.token,
+                "--question-id",
+                "D" + str(n),
+                "--question",
+                "Change " + ids + " at no cost?",
+                "--answer",
+                "yes",
+                "--scope",
+                scope,
+            )
+
+        self.append("adopt", "--ids", IDENTITY, "--decision-row", 2, "--note", "existing resource")
+        modify("--decision-row", 2, code=1)  # row 2 is a gate row: its scope does not authorise it
+        decide("iam", 3)
+        # not adopted or created
+        self.append(
+            "before", "--op", "modify", "--ids", other, "--spend", 0, "--decision-row", 3, code=1
+        )
+        # a create still needs its window
+        self.append(
+            "before",
+            "--op",
+            "create",
+            "--ids",
+            IDENTITY,
+            "--spend",
+            0,
+            "--decision-row",
+            3,
+            code=1,
+        )
+        # costs money: needs its window
+        self.append(
+            "before",
+            "--op",
+            "modify",
+            "--ids",
+            IDENTITY,
+            "--spend",
+            1,
+            "--decision-row",
+            3,
+            code=1,
+        )
+        # no decision row at all
+        self.append("before", "--op", "modify", "--ids", IDENTITY, "--spend", 0, code=1)
+        first = modify("--decision-row", 3)["info"]["seq"]
+        self.append("after", "--ref", first, "--result", "ok", "--request-ids", "REQ-12345678")
+        modify("--decision-row", 3, code=1)  # one row covers one free modify
+        decide("booking-ish", 4)
+        modify("--decision-row", 4, code=1)  # an unlisted scope does not authorise it either
+        decide("delete", 5, ids=other)
+        modify("--decision-row", 5, code=1)  # the row's question does not name this id
+        decide("modify", 6)
+        modify("--decision-row", 6, "--window", "w1", code=1)  # a free modify carries no window
+        self.append(
+            "before",
+            "--op",
+            "modify",
+            "--ids",
+            IDENTITY,
+            "--spend",
+            0,
+            "--decision-row",
+            5,
+            code=1,
+        )
+        again = modify("--decision-row", 6)["info"]["seq"]  # scope modify works
+        self.append("after", "--ref", again, "--result", "ok", "--request-ids", "REQ-12345679")
+        decide("delete", 7, ids=IDENTITY + "-x")
+        modify("--decision-row", 7, code=1)  # a longer id in the question is not this id
+        decide("delete", 8)
+        gone = self.append(
+            "before", "--op", "delete", "--ids", IDENTITY, "--spend", 0, "--decision-row", 7
+        )["info"]["seq"]
+        self.append("after", "--ref", gone, "--result", "ok", "--request-ids", "REQ-12345680")
+        modify("--decision-row", 8, code=1)  # a deleted id is no longer eligible
+        # a second delete stays allowed
+        redo = self.append(
+            "before", "--op", "delete", "--ids", IDENTITY, "--spend", 0, "--decision-row", 7
+        )["info"]["seq"]
+        self.append("after", "--ref", redo, "--result", "ok", "--request-ids", "REQ-12345682")
+        self.append("adopt", "--ids", IDENTITY, "--decision-row", 2, "--note", "back again")
+        again2 = modify("--decision-row", 8)["info"]["seq"]  # re-adopting makes it eligible again
+        self.append("after", "--ref", again2, "--result", "ok", "--request-ids", "REQ-12345681")
+
+    def test_a_free_modify_does_not_pass_an_all_time_cap_already_spent(self) -> None:
+        self.ready()
+        made = self.append(
+            "before", "--op", "create", "--ids", IDENTITY, "--spend", 1, "--decision-row", 2
+        )["info"]["seq"]
+        self.append("after", "--ref", made, "--result", "ok", "--request-ids", "REQ-12345678")
+        self.profile.write_text(self.profile.read_text().replace("- cap: 10", "- cap: 0"))
+        self.invoke(
+            "decisions_append",
+            "--record",
+            self.decisions,
+            "--journal",
+            self.journal,
+            "--token-file",
+            self.token,
+            "--question-id",
+            "D3",
+            "--question",
+            "Change " + IDENTITY + " at no cost?",
+            "--answer",
+            "yes",
+            "--scope",
+            "iam",
+        )
+        self.append(
+            "before",
+            "--op",
+            "modify",
+            "--ids",
+            IDENTITY,
+            "--spend",
+            0,
+            "--decision-row",
+            3,
+            code=1,
+        )
+
     def test_booking_cap_is_read_from_profile(self) -> None:
         self.ready()
         self.profile.write_text(
@@ -1705,7 +1854,8 @@ class ScanCliTests(unittest.TestCase):
                 (other / plain).write_text("x\n")
                 seal(plain)
                 self.assertEqual(scan(other).returncode, 0, (plain, scan(other).stdout))
-            # not a plain file name, or the seal itself
+            # not a plain file name, or the seal itself; the last two only start like a bare
+            # name, and the skip needs a full match
             for odd in (
                 "alice-smith",
                 "Pat Example.txt",
@@ -1713,6 +1863,8 @@ class ScanCliTests(unittest.TestCase):
                 "sub/evidence.txt",
                 ".hidden.txt",
                 "pat.smith",
+                "journalist",
+                "decisions-pat",
             ):
                 (other / "alice-smith").write_text("x\n")
                 (other / "Pat Example.txt").write_text("x\n")
@@ -1720,6 +1872,8 @@ class ScanCliTests(unittest.TestCase):
                 (other / "sub" / "evidence.txt").write_text("x\n")
                 (other / ".hidden.txt").write_text("x\n")
                 (other / "pat.smith").write_text("x\n")
+                (other / "journalist").write_text("x\n")
+                (other / "decisions-pat").write_text("x\n")
                 seal(odd)
                 self.assertEqual(scan(other).returncode, 1, odd)
 

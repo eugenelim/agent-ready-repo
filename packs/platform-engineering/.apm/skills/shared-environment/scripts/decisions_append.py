@@ -76,9 +76,9 @@ def main() -> int:
         ceiling = currency = None
         if args.scope == "booking":
             booking = e.load_json_line(e.read_bytes(e.safe_path(args.booking_file)))
-            if not isinstance(booking, dict) or set(booking) != set(e.BOOKING_KEYS) - {
-                "cap_below_estimate"
-            }:
+            if not isinstance(booking, dict) or set(booking) - {"expected_events"} != set(
+                e.BOOKING_KEYS
+            ) - {"cap_below_estimate"}:
                 raise ValueError()
             row.update(
                 booking,

@@ -11,7 +11,7 @@ for service, verbs in {
         "describe-instances describe-security-groups describe-vpcs describe-subnets "
         "describe-vpc-endpoints describe-images describe-snapshots describe-volumes "
         "describe-tags describe-addresses describe-key-pairs describe-network-interfaces "
-        "describe-internet-gateways"
+        "describe-internet-gateways describe-nat-gateways"
     ),
     "iam": (
         "list-policies list-roles get-role list-attached-role-policies list-role-policies "
@@ -24,7 +24,7 @@ for service, verbs in {
     "logs": "describe-log-groups describe-log-streams",
     "cloudtrail": "lookup-events list-event-data-stores get-event-data-store",
     "scheduler": "list-schedule-groups get-schedule-group",
-    "dynamodb": "describe-table get-item",
+    "dynamodb": "describe-table get-item list-tables",
     "s3api": "list-buckets get-bucket-location get-bucket-tagging head-bucket",
     "ssm": "describe-parameters",
     "redshift": "describe-clusters",

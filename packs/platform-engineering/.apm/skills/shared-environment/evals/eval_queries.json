@@ -50,6 +50,11 @@
     "should_trigger": true
   },
   {
+    "query": "People open Session Manager sessions on the shared sandbox hosts during our booked window; match the window's CloudTrail events against our session log and the booking so every event is accounted for.",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
     "query": "Our shared lab session names all carry the ci- prefix and redaction keeps blanking them in the sealed evidence; set the shared environment up so those session names stay readable.",
     "skill": "shared-environment",
     "should_trigger": true

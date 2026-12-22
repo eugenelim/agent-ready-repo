@@ -90,19 +90,23 @@ def main() -> int:
             ).ok
         ):
             raise ValueError()
-        known = set()
+        # An `explain` line rests on a report this tool does not recheck, so its IDs are kept
+        # apart: a read it covers is listed, never silently cleared, and a write still needs its
+        # own `after` or `resolve`.
+        known, by_explain = set(), set()
         for raw in data.split(b"\n")[:-1]:
             row = e.load_json_line(raw)
-            if row["kind"] in ("after", "resolve"):
-                known.update(row.get("event_ids", []))
-                known.update(row.get("request_ids", []))
+            if row["kind"] in ("after", "resolve", "explain"):
+                target = by_explain if row["kind"] == "explain" else known
+                target.update(row.get("event_ids", []))
+                target.update(row.get("request_ids", []))
         raw = e.read_bytes(e.safe_path(args.events))
         events = e.load_json_line(b'{"data":' + raw + b"}")["data"]
         if isinstance(events, dict):
             events = events.get("Records", events.get("Events"))
         if not isinstance(events, list):
             raise ValueError()
-        findings, observers = [], 0
+        findings, explain_only, observers = [], [], 0
         for row in events:
             if not isinstance(row, dict):
                 raise ValueError()
@@ -178,10 +182,19 @@ def main() -> int:
                     "event_source": source,
                 })  # a lane uses roles: even a journalled one is a finding
             elif identity not in known and request not in known and (sensitive or not readonly):
-                findings.append({"event_id": identity, "event_name": name})
+                if not readonly:
+                    findings.append({"event_id": identity, "event_name": name})
+                elif identity in by_explain or request in by_explain:
+                    explain_only.append({"event_id": identity, "event_name": name})
+                else:
+                    findings.append({"event_id": identity, "event_name": name})
         report = e.Report(
             errors=["unexplained events"] if findings else [],
-            info={"findings": findings, "observer_events": observers},
+            info={
+                "findings": findings,
+                "explain_only": explain_only,
+                "observer_events": observers,
+            },
         )
     except (
         OSError,

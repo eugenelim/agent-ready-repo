@@ -175,7 +175,7 @@ class StepRuleTests(unittest.TestCase):
             self.check(args=["--query", "a[{x}]"])[1], "ok"
         )  # only an upper-case token is a placeholder
 
-    def test_missing_args_and_cloudtrail_start_query_are_refused(self):
+    def test_missing_args_and_logs_and_lake_queries_are_refused(self):
         missing = dict(self.step)
         del missing["args"]
         self.assertEqual(aws.check_step(missing), (False, "bad-step"))
@@ -189,9 +189,15 @@ class StepRuleTests(unittest.TestCase):
                 aws.check_step(dict(self.step, service=service, verb=verb, args=[]))[0], True
             )
         self.assertEqual(
-            aws.check_step(dict(self.step, service="cloudtrail", verb="start-query"))[1],
-            "not-allowed",
+            aws.check_step(dict(self.step, service="logs", verb="start-query"))[1], "not-allowed"
         )
+        lake = ["--query-statement", "SELECT 1 WHERE eventTime > 1"]
+        for verb in ("start-query", "get-query-results", "describe-query", "cancel-query"):
+            self.assertEqual(
+                aws.check_step(dict(self.step, service="cloudtrail", verb=verb, args=lake))[1],
+                "not-allowed",
+                verb,
+            )
 
 
 class NameRedactionTests(unittest.TestCase):
