@@ -55,13 +55,20 @@ def _stamp(moment):
 
 
 def _covers(intervals, start, end):
-    """True when closed intervals (a, b) together cover start..end with no gap; an interval that
-    ends where the next begins touches."""
-    cursor = start
+    """True when closed intervals (a, b) together cover start..end with no gap.
+
+    An interval that starts where the previous one ends, or one second after it, joins it:
+    `lookup-events` bounds are inclusive at one-second resolution, so steps ending `..:59` and
+    starting `:00..` leave no event out. The one-second join applies only after a step that
+    reached the window start, never at the window start itself.
+    """
+    cursor, reached = start, False
     for a, b in sorted(intervals):
-        if a > cursor:
+        slack = dt.timedelta(seconds=1) if reached else dt.timedelta(0)
+        if a > cursor + slack:
             break
         cursor = max(cursor, b)
+        reached = reached or b >= start
         if cursor >= end:
             return True
     return cursor >= end

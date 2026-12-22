@@ -738,6 +738,37 @@ class MatchTests(Base):
         self.match([ok], "--report", self.root / "r.json", start=WIN[1], end=WIN[0], code=1)
         self.assertFalse((self.root / "r.json").exists())
 
+    def test_steps_one_second_apart_join_and_two_seconds_do_not(self):
+        import time
+
+        self.log_session(end="2000-01-02T01:30:00Z")
+        mid, next1, next2 = "2000-01-02T03:00:00Z", "2000-01-02T03:00:01Z", "2000-01-02T03:00:02Z"
+        self.match([self.capture("s59", [(WIN[0], mid), (next1, WIN[1])], self.events())])
+        self.match([self.capture("s2", [(WIN[0], mid), (next2, WIN[1])], self.events())], code=1)
+        late = "2000-01-02T00:00:01Z"  # the first step opens one second after the window start
+        self.match([self.capture("s3", [(late, WIN[1])], self.events())], code=1)
+        before = ("2000-01-01T23:00:00Z", "2000-01-01T23:30:00Z")  # ends before the window
+        self.match([self.capture("s4", [before, (late, WIN[1])], self.events())], code=1)
+        # the settled pass alone must join the same way
+        full = self.capture("f1", [WIN], self.events())
+        time.sleep(2)
+        gappy = self.capture("f2", [(WIN[0], mid), (next2, WIN[1])], self.events())
+        joined = self.capture("f3", [(WIN[0], mid), (next1, WIN[1])], self.events())
+        later = e.read_bytes(gappy / "chain.jsonl").decode().splitlines()
+        started = sm._time(json.loads(later[1])["utc"][:19] + "Z")
+        profile = e.parse_profile(self.profile)
+        run = lambda seals: sm.match(  # noqa: E731
+            [str(x) for x in seals], profile, self.ledger.read_bytes(), self.decisions, 1, *WIN
+        )
+        old = sm.SETTLING_SECONDS
+        try:
+            sm.SETTLING_SECONDS = (started - sm._time(WIN[1])).total_seconds()
+            with self.assertRaises(ValueError):
+                run([full, gappy])  # the settled pass has a two-second gap
+            run([full, joined])  # the settled pass joins across one second
+        finally:
+            sm.SETTLING_SECONDS = old
+
     def test_settled_pass_must_cover_the_window_alone(self):
         import time
 
