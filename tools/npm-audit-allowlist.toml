@@ -76,3 +76,81 @@ it in place for that reason. Taking npm's suggestion would trade a build-time
 CPU bound for a 21-minor regression of the docs toolchain.
 """
 unblocked_when = "@expressive-code/core or @astrojs/starlight ships a release repinning postcss-selector-parser to a version patching GHSA-rj75-hqrm-r3gf, so `npm audit fix --package-lock-only` clears it without a major downgrade"
+
+[[allow]]
+id = "GHSA-42h4-gpjh-8xhf"
+reason = """
+domutils 3.2.2 (removeSubsets() uses excessive CPU on many deeply nested or wide nodes; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-42h4-gpjh-8xhf"
+
+[[allow]]
+id = "GHSA-5pwf-qwq7-cwxj"
+reason = """
+domutils 3.2.2 (findOne(), existsOne() and getElementById() overflow the stack on deeply nested documents; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-5pwf-qwq7-cwxj"
+
+[[allow]]
+id = "GHSA-67qx-9g9r-35qr"
+reason = """
+domutils 3.2.2 (getFeed() multiplies media objects for nested feed items; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-67qx-9g9r-35qr"
+
+[[allow]]
+id = "GHSA-f3vc-4w2g-4762"
+reason = """
+domutils 3.2.2 (text extraction overflows the stack on deeply nested documents; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-f3vc-4w2g-4762"
+
+[[allow]]
+id = "GHSA-pvqx-4ghw-x6gp"
+reason = """
+domutils 3.2.2 (comparing the positions of deeply nested nodes takes quadratic time; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-pvqx-4ghw-x6gp"
+
+[[allow]]
+id = "GHSA-qx47-vpjg-465w"
+reason = """
+domutils 3.2.2 (find() and findAll() take quadratic time on deeply nested documents; patched only in 4.1.x) is a
+transitive build- and lint-time dependency of docs-site and web: astro -> svgo ->
+css-select 5 in both, and postcss-html -> htmlparser2 9 (stylelint, web only).
+Both consumers declare domutils ^3, so no lockfile refresh reaches the fix and
+npm audit fix offers only an astro downgrade. The documents it walks are the
+repository's own committed SVGs and .astro files; the sites build to static
+files, so no untrusted document reaches it.
+"""
+unblocked_when = "css-select and htmlparser2 releases that depend on domutils >=4.1 reach astro's svgo and postcss-html, so npm audit fix --package-lock-only clears GHSA-qx47-vpjg-465w"
