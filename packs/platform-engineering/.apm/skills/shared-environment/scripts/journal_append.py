@@ -32,12 +32,14 @@ def main() -> int:
         "window",
         "scope",
         "note",
+        "report-seal",
     ):
         p.add_argument("--" + key)
     for key in ("decision-row", "ref"):
         p.add_argument("--" + key, type=int)
     p.add_argument("--spend", type=float)
     p.add_argument("--verdict-sha256")
+    p.add_argument("--report-sha256")
     p.add_argument("--after-utc")
     args = p.parse_args()
     try:
@@ -74,6 +76,8 @@ def main() -> int:
                 "spend",
                 "verdict_sha256",
                 "after_utc",
+                "report_sha256",
+                "report_seal",
             ]
             row = {key: getattr(args, key) for key in keys if getattr(args, key) is not None}
             for key in ("ids", "event_ids", "request_ids"):
@@ -83,7 +87,16 @@ def main() -> int:
             report = a.append_journal(
                 args.journal,
                 row,
-                allowed_kinds={"before", "after", "resolve", "hold", "release", "note", "adopt"},
+                allowed_kinds={
+                    "before",
+                    "after",
+                    "resolve",
+                    "hold",
+                    "release",
+                    "note",
+                    "adopt",
+                    "explain",
+                },
                 token_file=args.token_file,
                 profile=profile,
                 decision_rows=rows,

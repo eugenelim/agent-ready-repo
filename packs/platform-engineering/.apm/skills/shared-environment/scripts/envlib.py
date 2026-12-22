@@ -227,6 +227,7 @@ def verify_journal_bytes(
         }
     )
     opened, holds, tokens, deletable = {}, set(), set(), set()
+    deleted = set()  # ids a delete closed ok: still deletable again, never free-modifiable
     gated = set()
     if archive:
         r.info.update(legacy_intents=0, archive_sha256=sha256_hex(data))
@@ -290,6 +291,7 @@ def verify_journal_bytes(
                 "release": ("scope", "decision_row"),
                 "epoch": ("decision_row", "token_sha256"),
                 "adopt": ("ids", "decision_row", "note"),
+                "explain": ("decision_row", "spend", "report_sha256", "report_seal", "event_ids"),
             }
             if not isinstance(kind, str) or kind not in required:
                 err("invalid kind")
@@ -339,6 +341,23 @@ def verify_journal_bytes(
                         err("future decision_row")
                     elif kind != "epoch" and decision in (bindings or {}):
                         err("role-binding row authorises only an epoch")
+            if kind == "explain":
+                # An explanation is a record, not a change: it costs nothing, holds no window and
+                # opens no before.
+                if (
+                    row.get("spend") != 0
+                    or type(row.get("spend")) not in (int, float)
+                    or "window" in row
+                ):
+                    err("invalid explain")
+                if (
+                    not _digest(row.get("report_sha256"))
+                    or not isinstance(row.get("report_seal"), str)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", row["report_seal"])
+                ):
+                    err("invalid explain")
+                if not isinstance(row.get("event_ids"), list) or not row["event_ids"]:
+                    err("invalid explain")
             ids = row.get("ids", [])
             ids_ok = isinstance(ids, list) and all(
                 isinstance(x, str) and ID.fullmatch(x) and not x.startswith("tag:") for x in ids
@@ -383,6 +402,7 @@ def verify_journal_bytes(
                     err("invalid adopt")
                 if ids_ok:
                     deletable.update(ids)
+                    deleted.difference_update(ids)
             if kind == "before":
                 if opened:
                     err("in-doubt before blocks new before")
@@ -434,6 +454,12 @@ def verify_journal_bytes(
                     if (
                         kind == "after"
                         and row.get("result") == "ok"
+                        and opened[ref].get("op") == "delete"
+                    ):
+                        deleted.update(opened[ref]["ids"])
+                    if (
+                        kind == "after"
+                        and row.get("result") == "ok"
                         and not (row.get("event_ids") or row.get("request_ids"))
                     ):
                         err("missing provider event or request ids")
@@ -470,7 +496,11 @@ def verify_journal_bytes(
                     gated.discard(scope)
                     holds.remove(scope)
         r.info.update(head_seq=number, head_hash=sha256_hex(raw), lines=number)
-    r.info.update(in_doubt=sorted(opened), holds=sorted(holds))
+    r.info.update(
+        in_doubt=sorted(opened),
+        holds=sorted(holds),
+        adopted_or_created=sorted(deletable - deleted),
+    )
     return r
 
 
@@ -479,6 +509,49 @@ def verify_journal(path, **kwargs):
         return verify_journal_bytes(read_bytes(path), **kwargs)
     except (OSError, ValueError, TypeError, RecursionError):
         return Report(errors=["invalid input"])
+
+
+SESSION_KINDS = ("user", "owner", "copy")
+
+
+def token_in(text, token):
+    """True when `token` stands in `text` as a whole ID: not glued to a word, path or ID character
+    on
+    either side.
+    """
+    return (
+        re.search(r"(?<![\w:/.-])" + re.escape(token) + r"(?![\w:/-])(?!\.\w)", text) is not None
+    )
+
+
+def _check_expected_events(ev, question):
+    """A booking's `expected_events`: what a window's accounting expects, each entry named in the
+    user's verbatim question.
+    """
+
+    def names(x, empty):
+        return (
+            isinstance(x, list)
+            and (empty or x)
+            and len(x) <= 200
+            and all(_text(t) and len(t) <= 200 and t == t.strip() for t in x)
+        )
+
+    if not (
+        isinstance(ev, dict)
+        and set(ev) == {"resources", "expected", "voids", "session_kinds"}
+        and names(ev["resources"], False)
+        and names(ev["expected"], False)
+        and names(ev["voids"], True)
+        and isinstance(ev["session_kinds"], list)
+        and ev["session_kinds"]
+        and len(set(ev["session_kinds"])) == len(ev["session_kinds"])
+        and all(k in SESSION_KINDS for k in ev["session_kinds"])
+        and not set(ev["voids"]) & set(ev["expected"])
+    ):
+        raise ValueError()
+    if not all(token_in(question, t) for t in ev["resources"] + ev["expected"] + ev["voids"]):
+        raise ValueError()
 
 
 BOOKING_KEYS = (
@@ -503,6 +576,8 @@ def _check_booking(row):
     def number(x):
         return type(x) in (int, float) and math.isfinite(x) and x >= 0
 
+    if "expected_events" in row:
+        _check_expected_events(row["expected_events"], row.get("question"))
     if not (
         _text(row.get("window"))
         and _text(row.get("currency"))
@@ -542,6 +617,8 @@ def verify_decisions_bytes(data, lane=None):
     r = Report(
         info={
             "rows": {},
+            "scopes": {},
+            "questions": {},
             "bindings": {},
             "bookings": {},
             "role_binding_rows": [],
@@ -636,6 +713,8 @@ def verify_decisions_bytes(data, lane=None):
                     _check_booking(row)
                     r.info["bookings"][n] = row
                 r.info["rows"][n] = row["utc"]
+                r.info["scopes"][n] = row["scope"]
+                r.info["questions"][n] = row["question"]
         except (ValueError, TypeError, UnicodeError, OverflowError):
             r.errors.append(f"line {n + 1}: invalid input")
         r.info["head_hash"] = sha256_hex(raw)
@@ -1105,6 +1184,53 @@ USER_RESOURCE = re.compile(
     r'STS::FederatedUser)"',
     re.I,
 )
+# A Session Manager session ID is `<sign-in name>-<17 letters or digits>`. An EC2 `i-` ID has the
+# same shape, so only labelled places count: a `sessionId` value or `SessionId:`, `SessionId=`,
+# `| SessionId |` or `--session-id` text label, the path after `data-channel/`, a session ARN, and
+# the `ResourceName` of an `AWS::SSM::Session` resource.
+# The group is the prefix; the 17-character suffix is the match key and stays.
+# `%` covers a name percent-encoded in a URL (`alice%40example.com`).
+SESSION_PREFIX = r"([A-Za-z0-9+=,.@_%-]{1,256})-[A-Za-z0-9]{17}"
+# A `sessionId` value of any suffix length is redacted too, so a real shape that differs from the
+# assumed one still hides the name.
+SESSION_ID_FIELD = re.compile(
+    r'"sessionId"\s*:\s*"([A-Za-z0-9+=,.@_-]{1,256})-[A-Za-z0-9]{1,64}"', re.I
+)
+SESSION_ID_TEXT = re.compile(
+    r"(?<![A-Za-z0-9])-{0,2}session[_-]?id[\"']?(?:\s*[:=|]\s*|\s+)[\"']?"
+    + SESSION_PREFIX
+    + r"(?![A-Za-z0-9])",
+    re.I,
+)
+# A `data-channel/` path labels a session ID inside a URL (a JSON or YAML `streamUrl`, a bare
+# `wss://` link); the bare words `data-channel/` in free text do not. Matching starts at the
+# segment, and `_in_url` looks back for the URL, so each input character is read a bounded number
+# of times.
+SESSION_STREAM = re.compile(r"data-channel/" + SESSION_PREFIX + r"(?![A-Za-z0-9])", re.I)
+URL_STOPS = " \t\r\n\"'<>"
+
+
+def _in_url(text: str, at: int) -> bool:
+    """True when the text just before `at` is part of a URL: a `://` with no space, quote or
+    angle bracket between it and `at`, within 2048 characters."""
+    start = max(0, at - 2048)
+    stop = max(text.rfind(c, start, at) for c in URL_STOPS)
+    return text.find("://", max(start, stop + 1), at) != -1
+
+
+SESSION_RESOURCE = re.compile(
+    r'"ResourceType"\s*:\s*"AWS::SSM::Session"\s*,\s*"ResourceName"\s*:\s*"'
+    + SESSION_PREFIX
+    + r'"|"ResourceName"\s*:\s*"'
+    + SESSION_PREFIX
+    + r'"\s*,\s*"ResourceType"\s*:\s*"AWS::SSM::Session"',
+    re.I,
+)
+SESSION_ID_ARN = re.compile(
+    r"arn:aws[a-z-]{0,12}:ssm:[a-z0-9-]{1,32}:[0-9]{12}:session/"
+    + SESSION_PREFIX
+    + r"(?![A-Za-z0-9])"
+)
 NAME_PAIR = re.compile(
     r'\b(role_?session_?name|session_?name|user_?name)\s*=\s*([^\s&;,"\x27]{1,256})', re.I
 )
@@ -1253,9 +1379,14 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
         (NAME_PAIR, "user-name", 2),
         (PRINCIPAL_FIELD, "user-name", 1),
         (USER_RESOURCE, "user-name", 0),
+        (SESSION_ID_FIELD, "session-id", 1),
+        (SESSION_STREAM, "session-id", 1),
+        (SESSION_ID_ARN, "session-id", 1),
+        (SESSION_ID_TEXT, "session-id", 1),
+        (SESSION_RESOURCE, "session-id", 0),  # the name is in either of two groups
     ):
         for m in pattern.finditer(norm):
-            g = group or m.lastindex  # USER_RESOURCE has the name in either of two groups
+            g = group or m.lastindex  # USER_RESOURCE, SESSION_RESOURCE: either of two groups
             value = m[g]
             if (
                 value.startswith("<redacted-")
@@ -1265,6 +1396,7 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
                     and _issuer_role(norm, m, value)
                 )
                 or _kept_session(pattern, m, g, keep_prefix, mapping, text)
+                or (pattern is SESSION_STREAM and not _in_url(norm, m.start()))
             ):
                 continue
             add(*m.span(g), kind, "name")

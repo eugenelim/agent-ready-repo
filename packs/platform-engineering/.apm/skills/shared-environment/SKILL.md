@@ -121,6 +121,10 @@ finding or a refusal: stop and read it.
   `redaction_scan`, `capture_verify`.
 - Reviewer: `policy_diff`, `tag_coverage`, `unexplained_events`, `hold_append`,
   `observer_parity`.
+- Session accounting, for a booking with `expected_events`: the owner runs
+  `session_log` (a ledger of Session Manager sessions) and `session_match`
+  (matches a sealed window capture against the booking and the ledger); the
+  reviewer reruns `session_match` (`references/review.md` § `Explain lines`).
 
 The local record folder for a lane defaults to
 `~/.agentbundle/shared-environment/<environment>/<lane>/`, created private

@@ -99,6 +99,13 @@ class CaptureTests(unittest.TestCase):
             aws.check_step(dict(self.step, service="dynamodb", verb="get-item"))[1], "required-arg"
         )
         self.assertEqual(aws.check_step(dict(self.step, args=["x" * 1025]))[1], "bad-step")
+        for service, verb in (("dynamodb", "list-tables"), ("ec2", "describe-nat-gateways")):
+            self.assertEqual(
+                aws.check_step(dict(self.step, service=service, verb=verb)), (True, "ok")
+            )
+        self.assertEqual(
+            aws.check_step(dict(self.step, service="dynamodb", verb="scan"))[1], "not-allowed"
+        )
 
     def test_hostile_and_large_plans(self):
         p = self.root / "bad.json"
