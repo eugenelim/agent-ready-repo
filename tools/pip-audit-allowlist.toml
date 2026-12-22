@@ -214,3 +214,23 @@ A Semgrep release permits wcmatch>=11.2, and tools/requirements-sast.txt allows
 that release. pip-audit then stops reporting this id and the gate exits 2 naming
 this entry for removal.
 """
+
+[[allow]]
+id       = "CVE-2026-141598"
+package  = "wcmatch"
+fixed_in = "13.0"
+reason   = """
+With GLOBSTAR, a pattern holding three or more `**` segments takes polynomial
+time to reject a long path. Semgrep 1.190.0 matches scanned paths with
+`wcmatch.glob.globmatch(..., flags=GLOBSTAR | DOTGLOB)` against its include and
+exclude patterns, each also tried with a trailing `/**`. The only path pattern
+`make sast` passes is `tools/semgrep/fixtures/*/positive.py`, so no variant
+holds more than two `**`, and there is no `.semgrepignore`; every variant
+rejects crafted paths up to 16 KB in under a millisecond.
+Verified 2026-12-22; the measurement is recorded in ADR-0191.
+"""
+unblocked_when = """
+A Semgrep release permits wcmatch>=13.0, and tools/requirements-sast.txt allows
+that release. pip-audit then stops reporting this id and the gate exits 2 naming
+this entry for removal.
+"""
