@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "converters",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "description": "Say \"convert this PDF to Markdown\" or \"turn this into a branded deck\" and it happens. Documents, images, and Outlook email go in; Markdown, HTML, Word, PowerPoint, and Excel come out.",
   "license": "Apache-2.0 OR MIT",
   "author": {
