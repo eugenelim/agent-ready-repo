@@ -1032,25 +1032,41 @@ def dynamodb_item(secret: str, token: str) -> str:
     })
 
 
+# Person names holding every IAM name character (`. _ + = , @ -`), so a name rule that
+# stops early at one of them leaves a 4-character run behind.
+ALICE = "alice.smith@qzvkpost.test"  # an email-shaped session name
+BOB = "bobby_jones+qzwx"
+CAROL = "carol=lee,q+zw-ops@qzvkpost.test"
+DAVE = "dave.o-neil_qzvy+zw"
+ERIN = "erin.mc+qa=x,y_z@qzvkpost.test"
+FRAN = "fran.k+qa=x,y_z-qzwx"  # every name character but `@`, so the session ARN keeps its role
+
+
+def name_runs(names: list) -> set:
+    """The leak runs of the names, less `test`: the reserved `.test` domain's label is a word the
+    run folder holds anyway."""
+    return leak_runs(*names) - {"test"}
+
+
 def person_shapes() -> dict:
     """Real output shapes that name a person, each with the names it must lose."""
     event = json.dumps({
         "userIdentity": {
             "type": "AssumedRole",
-            "arn": session_arn("alice"),
-            "principalId": f"{ROLE_ID}:alice",
+            "arn": session_arn(ALICE),
+            "principalId": f"{ROLE_ID}:{ALICE}",
             "sessionContext": {
                 "sessionIssuer": {"type": "Role", "arn": ROLE_ARN, "userName": "example-role"},
                 "sourceIdentity": "example-source",
             },
         },
-        "requestParameters": {"roleSessionName": "alice"},
+        "requestParameters": {"roleSessionName": ALICE},
     })
     trust = {
         "Statement": [
             {
                 "Effect": "Allow",
-                "Principal": {"AWS": [user_arn("carol"), session_arn("carol")]},
+                "Principal": {"AWS": [user_arn(CAROL), session_arn(CAROL)]},
                 "Action": "sts:AssumeRole",
             }
         ]
@@ -1060,53 +1076,53 @@ def person_shapes() -> dict:
             {
                 "Effect": "Allow",
                 "Action": "s3:GetObject",
-                "Resource": user_arn("dave"),
-                "Condition": {"StringEquals": {"aws:PrincipalArn": user_arn("dave")}},
+                "Resource": user_arn(DAVE),
+                "Condition": {"StringEquals": {"aws:PrincipalArn": user_arn(DAVE)}},
             }
         ]
     }
-    resource = {"ResourceType": "AWS::STS::AssumedRole", "ResourceName": "alice"}
-    reversed_resource = {"ResourceName": "alice", "ResourceType": "AWS::STS::AssumedRole"}
+    resource = {"ResourceType": "AWS::STS::AssumedRole", "ResourceName": ALICE}
+    reversed_resource = {"ResourceName": ALICE, "ResourceType": "AWS::STS::AssumedRole"}
     return {
         "cloudtrail": (
-            {"Events": [{"Username": "alice", "Resources": [resource], "CloudTrailEvent": event}]},
-            ["alice"],
+            {"Events": [{"Username": ALICE, "Resources": [resource], "CloudTrailEvent": event}]},
+            [ALICE],
         ),
         "cloudtrail-reversed": (
             {
                 "Events": [
                     {
-                        "Username": "alice",
+                        "Username": ALICE,
                         "Resources": [reversed_resource],
                         "CloudTrailEvent": event,
                     }
                 ]
             },
-            ["alice"],
+            [ALICE],
         ),
         "caller-identity": (
-            {"UserId": f"{ROLE_ID}:bob", "Account": ACCOUNT, "Arn": session_arn("bob")},
-            ["bob"],
+            {"UserId": f"{ROLE_ID}:{BOB}", "Account": ACCOUNT, "Arn": session_arn(BOB)},
+            [BOB],
         ),
         "trust-policy": (
             {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": trust}},
-            ["carol"],
+            [CAROL],
         ),
         "trust-policy-encoded": (
             {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": url_encoded(trust, "")}},
-            ["carol"],
+            [CAROL],
         ),
         "trust-policy-encoded-slash": (
             {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": url_encoded(trust, "/")}},
-            ["carol"],
+            [CAROL],
         ),
         "endpoint-policy": (
             {"VpcEndpoints": [{"VpcEndpointId": "vpce-1", "PolicyDocument": json.dumps(trust)}]},
-            ["carol"],
+            [CAROL],
         ),
         "inline-policy": (
             {"RoleName": "example-role", "PolicyName": "p", "PolicyDocument": inline},
-            ["dave"],
+            [DAVE],
         ),
         "inline-policy-encoded": (
             {
@@ -1114,31 +1130,31 @@ def person_shapes() -> dict:
                 "PolicyName": "p",
                 "PolicyDocument": url_encoded(inline, ""),
             },
-            ["dave"],
+            [DAVE],
         ),
         "parameter-user-arn": (
-            {"Parameter": {"Name": "/x", "LastModifiedUser": user_arn("erin")}},
-            ["erin"],
+            {"Parameter": {"Name": "/x", "LastModifiedUser": user_arn(ERIN)}},
+            [ERIN],
         ),
         "parameter-session-arn": (
-            {"Parameter": {"Name": "/x", "LastModifiedUser": session_arn("erin")}},
-            ["erin"],
+            {"Parameter": {"Name": "/x", "LastModifiedUser": session_arn(ERIN)}},
+            [ERIN],
         ),
         "parameter-plain": (
-            {"Parameters": [{"Name": "/x", "LastModifiedUser": "erin"}]},
-            ["erin"],
+            {"Parameters": [{"Name": "/x", "LastModifiedUser": ERIN}]},
+            [ERIN],
         ),
         "event-selector": (
             {
                 "AdvancedEventSelectors": [
                     {
                         "FieldSelectors": [
-                            {"Field": "userIdentity.arn", "Equals": [session_arn("alice")]}
+                            {"Field": "userIdentity.arn", "Equals": [session_arn(FRAN)]}
                         ]
                     }
                 ]
             },
-            ["alice"],
+            [FRAN],
         ),
     }
 
@@ -1212,6 +1228,7 @@ class PersonShapeTests(unittest.TestCase):
             self.assertEqual(e.scan_text(out, keep_prefix="keep-"), [], label)
             for name in names:
                 self.assertNotIn(name, out, label)
+            self.assertFalse(name_runs(names) & leak_runs(out), label)
             for kept in KEPT:
                 if kept in text:
                     self.assertIn(kept, out, (label, kept))
@@ -1253,7 +1270,8 @@ class PersonShapeTests(unittest.TestCase):
         self.assertNotIn("alice", out)
         event = json.loads(json.loads(out)["Events"][0]["CloudTrailEvent"])
         self.assertTrue(event["requestParameters"]["roleSessionName"].startswith("<redacted-"))
-        self.assertTrue(event["userIdentity"]["arn"].endswith("/<redacted-name>"))
+        # an email-shaped session name takes the email rule, which redacts the ARN's tail
+        self.assertIn("<redacted-", event["userIdentity"]["arn"])
         resource = json.loads(out)["Events"][0]["Resources"][0]
         self.assertTrue(resource["ResourceName"].startswith("<redacted-"))
 
@@ -1334,7 +1352,7 @@ class CaptureShapeTests(unittest.TestCase):
             with self.subTest(label):
                 self.setUp()
                 run = self.capture(json.dumps(document).encode(), prefix="keep-")
-                self.assertEqual(leaks_in_run_folder(run, leak_runs(*names)), {}, label)
+                self.assertEqual(leaks_in_run_folder(run, name_runs(names)), {}, label)
                 text = self.written(run)
                 for kept in KEPT:
                     if kept in json.dumps(document):
