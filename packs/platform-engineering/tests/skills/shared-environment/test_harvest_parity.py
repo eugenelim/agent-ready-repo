@@ -80,6 +80,7 @@ SOURCE_IDS = [
     "test_capture_hardening.py::InMemoryRedactionTests::test_run_and_literal_argv",
     "test_capture_hardening.py::InMemoryRedactionTests::test_seal_refuses_dirty_output_without_the_waiver",
     "test_capture_hardening.py::InMemoryRedactionTests::test_stderr_bytes_never_reach_the_run_folder",
+    "test_capture_hardening.py::InMemoryRedactionTests::test_text_redaction_cannot_clear_is_refused_and_stops_the_run_without_a_faked_raise",
     "test_capture_hardening.py::InMemoryRedactionTests::test_the_run_folder_is_private_and_every_allowed_verb_reads",
     "test_capture_hardening.py::InMemoryRedactionTests::test_the_verifier_reads_a_stopped_run_as_invalid_and_rejects_a_relabelled_one",
     "test_capture_hardening.py::InMemoryRedactionTests::test_unredactable_output_is_refused_and_stops_the_run",
@@ -522,7 +523,7 @@ def collected_ids() -> set[str]:
 
 class HarvestParityTests(unittest.TestCase):
     def test_every_source_test_is_still_collected(self) -> None:
-        self.assertEqual(len(SOURCE_IDS), 469)
+        self.assertEqual(len(SOURCE_IDS), 470)
         here = collected_ids()
         missing = [SUCCESSORS.get(i, i) for i in SOURCE_IDS if SUCCESSORS.get(i, i) not in here]
         self.assertEqual(missing, [])

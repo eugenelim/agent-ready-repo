@@ -1,0 +1,74 @@
+# Spec: Shared environment capture hardening
+
+- **Status:** Shipped
+- **Owner:** eugenelim
+- **Plan:** [`plan.md`](plan.md)
+- **Constrained by:** ADR-0071
+- **Brief:** none
+- **Discovery:** none
+- **Depends on:** shared-environment-session-accounting
+- **Contract:** none
+- **Shape:** service
+- **Risk triggers:** security-boundary
+
+> **Spec contract:** this document defines what done means. Agent Rules,
+> Testing Strategy, Acceptance Criteria and Durable Outputs are the completion
+> contract. Outcome, What Changes, Follow-ons and Assumptions are working
+> material.
+
+## Outcome
+
+Capture and redaction take a credential wrapped as a DynamoDB typed attribute, and the person and session names that real AWS read output carries in a `LastModifiedUser`, a `get-caller-identity` `UserId`, a URL-encoded policy ARN and an `AWS::STS::AssumedRole` resource. Role ARNs, the session issuer's role name, source identity and `keep_session_prefix` sessions stay, and no 4-character run of a redacted value reaches any file of a capture run folder.
+
+## What Changes
+
+- Credential rules accept the `{"S": "..."}` wrapper; new name rules for `LastModifiedUser`, `UserId` and percent-encoded ARNs; `USER_RESOURCE` covers `AWS::STS::AssumedRole` — `scripts/envlib.py`.
+- The redaction lists in `references/aws.md` and `formats.md`, and the IP-only rule for the listed-values file.
+- The downstream source's run-folder and unclearable-text tests at `09ac6908`, new shape tests, and the parity list.
+- Pack version 1.3.3 and a changelog fragment.
+
+## Durable Outputs
+
+| Semantic role | Applicability | Destination | Owner | Expected evidence | Closeout condition |
+| --- | --- | --- | --- | --- | --- |
+| Operations | What capture redacts and keeps | `references/aws.md` § `Capture redacts in memory`; `formats.md` § `Kept session prefix` | platform-engineering pack | AC2, AC3 | Each new shape is named once per surface |
+| Release history | A patch release | `docs/product/changelog.d/`; `pack.toml`, `plugin.json` at 1.3.3 | platform-engineering pack | AC6 | Fragment names 1.3.3 |
+
+## Agent Rules
+
+### Always do
+
+- Keep every redaction in memory, before any write, and keep each rule linear in its input.
+
+### Ask first
+
+- Any rule that keeps a value the profile does not name, or redacts a role ARN.
+
+### Never do
+
+- Put a real name, account, hostname or credential in a fixture: placeholders only.
+
+## Testing Strategy
+
+- Typed credentials: Behavior pin — scan and redact at the flat lengths, spaced and escaped forms, and a capture run.
+- Person names: Behavior pin — each real shape through `redact_text`, `scan_text` and a capture run, with the run-folder check and the kept values.
+- Downstream tests: the source's tests at `09ac6908`, ported; parity list.
+- Release wiring: goal-based — changelog validator, roster version pin, lint gates.
+
+## Acceptance Criteria
+
+- [x] AC1 — A secret access key or session token in a DynamoDB typed attribute, plain, spaced or escaped inside a JSON string, is flagged and redacted at the flat lengths (an 8-character secret is flagged, 7 is not; a 16-character keyed token is flagged, 15 is not), other typed attributes are unchanged, and a captured `get-item` reply leaves no 4-character run of either value in the run folder; `TypedSecretTests` and `CaptureShapeTests::test_a_typed_secret_never_reaches_the_run_folder` pass.
+- [x] AC2 — A CloudTrail event (both `ResourceType` and `ResourceName` key orders), a `get-caller-identity` reply, trust policies plain and URL-encoded (with `/` encoded or not), a VPC endpoint policy string, an inline policy with a user ARN in `Resource` and in a `Condition`, `LastModifiedUser` as a user ARN, a session ARN and a plain name, and an event selector lose every person name in `redact_text` and in a capture run folder, while `scan_text` flags each raw input; `PersonShapeTests` and `CaptureShapeTests::test_no_name_of_a_real_shape_reaches_the_run_folder` pass.
+- [x] AC3 — Role ARNs, the session issuer's role name, `sourceIdentity`, and `keep_session_prefix` sessions in a role `UserId`, an `AWS::STS::AssumedRole` resource and an encoded session ARN stay; a federated `account:name` `UserId`, a plain `LastModifiedUser` and an IAM user resource are redacted whatever their prefix; `PersonShapeTests::test_a_session_resource_keeps_a_prefixed_session_and_redacts_a_user_resource` passes.
+- [x] AC4 — The source's `InMemoryRedactionTests::test_credentials_never_reach_the_run_folder_and_the_seal_needs_no_waiver`, `test_text_redaction_cannot_clear_is_refused_and_stops_the_run_without_a_faked_raise` and `ScanGapTests::test_private_key_header_and_short_secrets` at `09ac6908` pass, and `test_harvest_parity.py` holds every source skill test ID at `09ac6908` (470).
+- [x] AC5 — `references/aws.md` names the new redacted shapes and states that the listed-values file takes IP addresses only; `formats.md` names the new kept session positions.
+- [x] AC6 — `pack.toml` and `.claude-plugin/plugin.json` carry version `1.3.3`, the roster pin passes, `python3 tools/changelog.py validate`, `make lint-ruff lint-mypy` and `make precheck` exit 0.
+
+## Follow-ons
+
+- eugenelim: the quadratic `AWS::` type-span cost carried from shared-environment-session-accounting (a 2 MB text of repeated `ResourceName` and `AWS::` type pairs scans in about 18 s, unchanged by this work).
+- eugenelim: free-text names in tags and descriptions — the per-read field-withholding setting in 1.4.0.
+
+## Assumptions
+
+- Technical: a `get-caller-identity` `UserId` for a role session is `AROA` plus 17 letters or digits, a colon and the session name. A placeholder such as `AROAEXAMPLE:name` is not that shape and is redacted as a federated `account:name` value, so it is never kept. If a real role ID had another length, its prefixed session would be redacted rather than kept, which fails closed.
