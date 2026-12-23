@@ -22,6 +22,7 @@ These guides help you author reviewed infrastructure and validate releases befor
 
 - [Authoring gate](reference/authoring-gate.md) — Commands, record fields, stop codes and limits for governance and review.
 - [Plan bundle](reference/plan-bundle.md) — Fields, commands, limits and validation outcomes for reviewed saved plans.
+- [Shared environment profile](reference/shared-environment-profile.md) — Profile settings for lanes, spend caps, session names, records, inventory age, session accounting, listed values and withheld fields.
 
 - [Deciding before generating](explanation/deciding-before-generating.md) — Why decisions are recorded before infrastructure is generated.
 - [Infrastructure in the release loop](explanation/infrastructure-in-the-release-loop.md) — Infrastructure as the release loop with a different payload.

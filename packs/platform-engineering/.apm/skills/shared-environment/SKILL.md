@@ -125,6 +125,9 @@ finding or a refusal: stop and read it.
   `session_log` (a ledger of Session Manager sessions) and `session_match`
   (matches a sealed window capture against the booking and the ledger); the
   reviewer reruns `session_match` (`references/review.md` § `Explain lines`).
+- Field withholding, for a profile that sets `withhold_field`: `capture` replaces the listed
+  fields of each read with a fixed marker before anything is written, and the reviewer checks the
+  run with `capture_verify --profile` (`references/formats.md` § `Withheld fields`).
 
 The local record folder for a lane defaults to
 `~/.agentbundle/shared-environment/<environment>/<lane>/`, created private
