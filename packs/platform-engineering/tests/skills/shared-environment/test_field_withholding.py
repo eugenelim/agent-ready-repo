@@ -632,6 +632,12 @@ class WalkerTests(unittest.TestCase):
         _, withheld = e.withhold_output(text_of({"A": {"x": 1}}), ["A[].B"])
         self.assertEqual(withheld, [{"path": "A[].B", "count": 0}])
 
+    def test_a_map_of_scalars_under_a_list_style_path_counts_zero(self):
+        """The documented limit: one object cannot be told from a map of scalars."""
+        doc = {"Tags": {"owner": "someone", "env": "prod"}}
+        text, withheld = e.withhold_output(text_of(doc), ["Tags[].Value"])
+        self.assertEqual((json.loads(text), withheld), (doc, [{"path": "Tags[].Value", "count": 0}]))
+
     def test_a_list_segment_refuses_an_object_it_cannot_walk_for_certain(self):
         for doc, path in (
             ({"A": {"B": 1}}, "A[]"),  # the path ends at the list step
@@ -640,6 +646,8 @@ class WalkerTests(unittest.TestCase):
             # a map of items: the key is absent at this level but present deeper
             ({"A": [{"B": [{"C": "s1"}]}, {"B": {"x": {"C": "SECRET"}}}]}, "A[].B[].C"),
             ({"A": {"x": [{"B": "SECRET"}]}}, "A[].B"),
+            # the key is present at the top level and again below it
+            ({"X": {"Value": "a", "k2": {"Value": "SECRET"}}}, "X[].Value"),
         ):
             with self.subTest(path=path, doc=doc), self.assertRaises(e.UnwithholdableOutput):
                 e.withhold_output(text_of(doc), [path])

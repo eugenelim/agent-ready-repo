@@ -78,8 +78,9 @@ def lookup_steps(folder, profile):
     """The `lookup-events` steps of one verified capture: (start, end, started_at, events).
 
     Any other option, a failed call or a paging marker refuses, and so does a capture taken by
-    another observer, for another environment or lane, or in another region than the profile
-    names: `lookup-events` reads one region, so a quiet capture of another proves nothing here.
+    another observer, for another environment, or in another region than the profile names:
+    `lookup-events` reads one account region, so a quiet capture of another proves nothing here.
+    A lane is not bound: every lane of the environment shares that account region.
     Each output is read up to the capture's own output limit.
     """
     sealed = e.verify_seal(folder)
@@ -90,7 +91,6 @@ def lookup_steps(folder, profile):
         or chain.info["end"].get("status") != "valid"
         or chain.info["begin"].get("observer_identity") != profile["observer_identity"]
         or chain.info["begin"].get("environment") != profile.get("environment")
-        or chain.info["begin"].get("lane") != profile.get("lane")
     ):
         raise ValueError()
     rows, steps = chain.info["rows"], []
@@ -174,6 +174,11 @@ def _facts(event):
     issuer = ((inner.get("userIdentity") or {}).get("sessionContext") or {}).get(
         "sessionIssuer"
     ) or {}
+    # Scope rests on these fields: a withheld one could hide the booked resource, the issuer or
+    # the session, and the event would count as out of scope with nothing to show for it.
+    judged = [ident, name, event.get("EventTime"), text, issuer, response, resources]
+    if e.WITHHELD_MARKER in json.dumps(judged, sort_keys=True, default=str):
+        raise ValueError()
     return ident, name, when, text, issuer.get("userName"), suffix
 
 

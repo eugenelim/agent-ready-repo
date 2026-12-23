@@ -1223,10 +1223,11 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
     if head == "[]":
         if isinstance(value, dict):
             # AWS lets a policy's `Statement` be one object; it is walked as a one-item list and
-            # stays an object. An object that might instead be a map of items is refused: a key
-            # absent here but present deeper would be skipped with nothing to show for it.
+            # stays an object. An object holding the key below its top level is refused, since
+            # it is then a map of items. A map of scalars cannot be told from one item: it counts
+            # 0 and is written as it is (`formats.md`, Path grammar).
             key = rest[0] if rest else None
-            if key is None or key in ("[]", ">") or key not in value and _holds_key(value, key):
+            if key is None or key in ("[]", ">") or _holds_key(list(value.values()), key):
                 raise UnwithholdableOutput("a list step met an object it cannot walk for certain")
             return _walk(value, rest, leaf)
         if not isinstance(value, list):

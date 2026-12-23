@@ -508,6 +508,12 @@ class CaptureCoverageTests(EventsFilesTests):
                 self.events = [self.row("a", "GetThing", EventTime="2000-01-02T00:30:00Z")]
                 self.events[0][field] = "<withheld>"
                 self.refused(self.sweep([self.capture([WIN])]))
+        # lookup-events carries the request ID inside CloudTrailEvent
+        inner = json.dumps({"eventID": "a", "requestID": "<withheld>"})
+        self.events = [
+            self.row("a", "GetThing", EventTime="2000-01-02T00:30:00Z", CloudTrailEvent=inner)
+        ]
+        self.refused(self.sweep([self.capture([WIN])]))
 
     def test_a_step_output_over_one_mebibyte_is_read_by_both_tools(self):
         seal = self.capture([WIN], pad=e.MAX_LINE)

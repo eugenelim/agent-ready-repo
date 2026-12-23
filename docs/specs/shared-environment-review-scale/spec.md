@@ -1,6 +1,6 @@
 # Spec: Shared environment review at scale
 
-- **Status:** Implementing
+- **Status:** Shipped
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0071
@@ -68,23 +68,23 @@ The baseline for "unchanged" is the parent commit of this change.
 - [x] AC4 — If any `--events` file fails the per-file size check (`MAX_LINE` applied to the file's bytes as `load_json_line` wraps them), the call prints `invalid input` and exits 1.
 - [x] AC5 — More than 64 `--events` arguments make the call print `invalid usage` and exit 2.
 - [x] AC6 — With one `--events` file and no repeated event ID, output is byte-identical to the baseline for the existing suite's inputs.
-- [ ] AC7 — `references/review.md` tells the reviewer to pass the run's sealed captures with `--capture`, the profile with `--profile` and the run's window with `--start` and `--end`, and states that the reviewer, not the tool, checks that the window spans the run.
+- [x] AC7 — `references/review.md` tells the reviewer to pass the run's sealed captures with `--capture`, the profile with `--profile` and the run's window with `--start` and `--end`, and states that the reviewer, not the tool, checks that the window spans the run.
 - [x] AC8 — For 1,000 seeded random sets of 1 to 8 spans with every end at most 32, the new type-span overlap test gives the baseline test's answer for every candidate `[s, e)` with `0 <= s < e <= 32`.
 - [x] AC9 — `scan_text` and `redact_text` return the baseline's results for every input in the existing shared-environment suite.
 - [x] AC10 — The best of 5 `scan_text` timings, each measured with `time.perf_counter` around the call alone, on 40,000 comma-joined session ARNs is under 3 times the best of 5 on 20,000.
 - [x] AC11 — The same ratio holds for `redact_text` on the same inputs.
-- [ ] AC12 — The changelog fragment of the release that ships this change names both changes and the coverage check.
-- [ ] AC13 — `--capture` without `--profile` or without both `--start` and `--end`, `--start` or `--end` without `--capture`, `--capture` with `--events`, or more than 64 `--capture` arguments print `invalid usage` and exit 2.
-- [ ] AC14 — With `--capture`, a profile with no string `observer_identity` or a mismatched local profile, or a capture whose seal or chain fails verification, whose chain does not end `valid`, whose `begin` names another observer, environment or lane than the profile, or whose `lookup-events` calls name another `--region`, makes the call print `invalid input` and exit 1. `session_match.py` refuses such a capture the same way.
-- [ ] AC22 — A capture-mode report carries `info.capture_seals`, each capture's `seal_sha256` in argument order.
-- [ ] AC23 — An event whose name, source, event ID or request ID is the withheld marker makes the call print `invalid input` and exit 1.
-- [ ] AC15 — For captures whose `lookup-events` steps cover the window and whose outputs each pass the `--events` size check, the report, without `info.capture_seals`, equals the report of `--events` over those steps' output files in argument order, then chain order.
-- [ ] AC16 — A `lookup-events` step with any argument besides one `--start-time` and one `--end-time`, or a `NextToken` in its output makes the call print `invalid input` and exit 1.
-- [ ] AC17 — When the steps leave any second of `--start`..`--end` unread (bounds inclusive, a step joining the previous one when it starts at most one second after that step's end, and the first step starting at or before `--start`), the call prints `invalid input` and exits 1; leaving out any one step of a covering set of three is refused.
-- [ ] AC18 — When the steps that began at least 15 minutes after `--end` do not by themselves cover the window under AC17's rule, the call prints `invalid input` and exits 1.
-- [ ] AC19 — A step whose interval holds no second of `--start`..`--end` makes the call print `invalid input` and exit 1.
-- [ ] AC20 — A capture step output larger than 1 MiB and within the capture's output limit is read, by `unexplained_events.py` and by `session_match.py`.
-- [ ] AC21 — The best-of-5 ratio of AC10 holds for `scan_text` and for `redact_text` on 2 MB against 1 MB of repeated `ResourceName` / `AWS::` type pairs.
+- [x] AC12 — The changelog fragment of the release that ships this change names both changes and the coverage check.
+- [x] AC13 — `--capture` without `--profile` or without both `--start` and `--end`, `--start` or `--end` without `--capture`, `--capture` with `--events`, or more than 64 `--capture` arguments print `invalid usage` and exit 2.
+- [x] AC14 — With `--capture`, a profile with no string `observer_identity` or a mismatched local profile, or a capture whose seal or chain fails verification, whose chain does not end `valid`, whose `begin` names another observer or environment than the profile, or whose `lookup-events` calls name another `--region`, makes the call print `invalid input` and exit 1. `session_match.py` refuses such a capture the same way.
+- [x] AC15 — For captures whose `lookup-events` steps cover the window and whose outputs each pass the `--events` size check, the report, without `info.capture_seals`, equals the report of `--events` over those steps' output files in argument order, then chain order.
+- [x] AC16 — A `lookup-events` step with any argument besides one `--start-time` and one `--end-time`, or a `NextToken` in its output makes the call print `invalid input` and exit 1.
+- [x] AC17 — When the steps leave any second of `--start`..`--end` unread (bounds inclusive, a step joining the previous one when it starts at most one second after that step's end, and the first step starting at or before `--start`), the call prints `invalid input` and exits 1; leaving out any one step of a covering set of three is refused.
+- [x] AC18 — When the steps that began at least 15 minutes after `--end` do not by themselves cover the window under AC17's rule, the call prints `invalid input` and exits 1.
+- [x] AC19 — A step whose interval holds no second of `--start`..`--end` makes the call print `invalid input` and exit 1.
+- [x] AC20 — A capture step output larger than 1 MiB and within the capture's output limit is read, by `unexplained_events.py` and by `session_match.py`.
+- [x] AC21 — The best-of-5 ratio of AC10 holds for `scan_text` and for `redact_text` on 2 MB against 1 MB of repeated `ResourceName` / `AWS::` type pairs.
+- [x] AC22 — A capture-mode report carries `info.capture_seals`, each capture's `seal_sha256` in argument order.
+- [x] AC23 — An event whose name, source, event ID or request ID is the withheld marker makes the call print `invalid input` and exit 1.
 
 ## Follow-ons
 

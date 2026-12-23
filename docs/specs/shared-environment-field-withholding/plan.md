@@ -1,7 +1,7 @@
 # Plan: Shared environment per-read field withholding
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Implementing
+- **Status:** Done
 - **Repository anchors:** `packs/AGENTS.md` (version bump, pack tests); `guides/AGENTS.md` (job pages, guide lints); the shared-environment plan's conformance constraints (Python 3.9, ruff clean, standard library only).
 
 ## Approach
@@ -50,10 +50,10 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 
 ### T4 — Records and skill text
 
-- **Spec mapping:** AC38–AC40, AC54, AC55.
+- **Spec mapping:** AC38–AC40, AC54–AC56.
 - **Verification mode:** Content pins in the suite.
 - **Depends on:** T3
-- **Tests:** a pin that each defining sentence appears once in `formats.md`; pins that `SKILL.md`, `observe.md` and `review.md` name or state as AC39 and AC40 say; `tag_coverage.py main` refusing the marker as a required value and listing withheld rows apart from missing ones; a capture-level run of a single-object `Statement` that `capture_verify.py --profile` accepts.
+- **Tests:** a pin that each defining sentence appears once in `formats.md`; pins that `SKILL.md`, `observe.md` and `review.md` name or state as AC39 and AC40 say; `tag_coverage.py main` refusing the marker as a required value and listing withheld rows apart from missing ones; a capture-level run of a single-object `Statement` that `capture_verify.py --profile` accepts; `session_match.py` refusing a withheld request field and a withheld issuer.
 - **Done when:** Tests pass.
 
 ### T5 — Published docs (issue #1815)
@@ -77,4 +77,4 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 - Drafted for owner decisions D1–D4, D6, D7 and D9; names file and kept tag values moved to #1818.
 - 2026-12-22: approved by the owner with defaults D1–D4, D6, D7 and D9; shaping review clean.
 - 2026-12-23: AC19 and D6 amended during implementation review to refuse a repeated object key (fail closed; a parser keeps one copy and the other could hold the withheld value).
-- 2026-12-23: amended after Diagnostics' fit check, before merge: AC23 and AC52 walk a single-object `Statement`; AC53 states the encoded-hop read-back refusal the implementation review added; AC38 adds the identity rows to the scope statement; AC40, AC54 and AC55 make `tag_coverage.py` know the marker.
+- 2026-12-23: amended after Diagnostics' fit check, before merge: AC23 and AC52 walk a single-object `Statement`; AC53 states the encoded-hop read-back refusal the implementation review added; AC38 adds the identity rows to the scope statement; AC40, AC54 and AC55 make `tag_coverage.py` know the marker; AC56 makes `session_match.py` refuse a withheld field scope rests on.
