@@ -15,6 +15,7 @@ from test_capture import c, load, v
 
 e = c.e
 preflight = load("preflight")
+tag_coverage = load("tag_coverage")
 MARKER = "<withheld>"
 READ = "ec2 describe-instances"
 
@@ -610,17 +611,47 @@ class WalkerTests(unittest.TestCase):
             with self.assertRaises(e.UnwithholdableOutput, msg=path):
                 e.withhold_output(text_of(doc), [path])
 
-    def test_a_list_segment_over_a_non_list_that_is_not_null_is_refused(self):
+    def test_a_list_segment_over_an_object_walks_it_as_one_item(self):
+        statement = {"Effect": "Allow", "Condition": {"StringEquals": {"k": "v"}}}
+        doc = {"Policy": {"Statement": statement}}
+        text, withheld = e.withhold_output(text_of(doc), ["Policy.Statement[].Condition"])
+        self.assertEqual(
+            json.loads(text),
+            {"Policy": {"Statement": {"Effect": "Allow", "Condition": "<withheld>"}}},
+        )
+        self.assertEqual(withheld, [{"path": "Policy.Statement[].Condition", "count": 1}])
+        self.assertEqual(
+            e.withheld_counts(text, ["Policy.Statement[].Condition"]),
+            [{"path": "Policy.Statement[].Condition", "count": 1}],
+        )
+        # A list of statements is walked item by item as before.
+        listed = {"Policy": {"Statement": [statement, statement]}}
+        _, withheld = e.withhold_output(text_of(listed), ["Policy.Statement[].Condition"])
+        self.assertEqual(withheld, [{"path": "Policy.Statement[].Condition", "count": 2}])
+        # A statement without the key counts 0, as a list item without it does.
+        _, withheld = e.withhold_output(text_of({"A": {"x": 1}}), ["A[].B"])
+        self.assertEqual(withheld, [{"path": "A[].B", "count": 0}])
+
+    def test_a_list_segment_refuses_an_object_it_cannot_walk_for_certain(self):
         for doc, path in (
-            ({"A": {}}, "A[]"),
-            ({"A": {"B": 1}}, "A[].B"),
+            ({"A": {"B": 1}}, "A[]"),  # the path ends at the list step
+            ({"A": {"B": 1}}, "A[][]"),
+            ({"A": {"B": "{}"}}, "A[]>B"),
+            # a map of items: the key is absent at this level but present deeper
+            ({"A": [{"B": [{"C": "s1"}]}, {"B": {"x": {"C": "SECRET"}}}]}, "A[].B[].C"),
+            ({"A": {"x": [{"B": "SECRET"}]}}, "A[].B"),
+        ):
+            with self.subTest(path=path, doc=doc), self.assertRaises(e.UnwithholdableOutput):
+                e.withhold_output(text_of(doc), [path])
+
+    def test_a_list_segment_over_a_scalar_is_refused(self):
+        for doc, path in (
             ({"A": "s"}, "A[]"),
             ({"A": 1}, "A[].B"),
             ({"A": False}, "A[]"),
-            ({"A": [{"B": {}}]}, "A[].B[]"),
+            ({"A": [{"B": 2}]}, "A[].B[]"),
             ({"S": json.dumps({"a": 1})}, "S>a[]"),
-            ({"S": json.dumps({"a": 1})}, "S>[]"),
-            ({"x": 1}, "[]"),
+            ({"S": json.dumps("t")}, "S>[]"),
             ("s", "[].a"),
         ):
             with self.assertRaises(e.UnwithholdableOutput, msg=path):
@@ -673,3 +704,77 @@ class StepsTests(unittest.TestCase):
         for path in bad:
             with self.assertRaises(ValueError, msg=repr(path)):
                 e.withhold_path_steps(path)
+
+
+class TagCoverageMarkerTests(unittest.TestCase):
+    """`tag_coverage.py` reports withheld tags apart from missing ones."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def run_tool(self, rows, *args):
+        path = self.root / "resources.json"
+        path.write_text(json.dumps(rows))
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["tag_coverage", "--resources", str(path), *args]
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(sys, "argv", argv))
+            stack.enter_context(contextlib.redirect_stdout(out))
+            stack.enter_context(contextlib.redirect_stderr(err))
+            try:
+                code = tag_coverage.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, (json.loads(out.getvalue()) if out.getvalue() else err.getvalue())
+
+    @staticmethod
+    def row(ident, tags):
+        return {"id": ident, "type": "instance", "tags": tags}
+
+    def test_the_marker_is_refused_as_a_required_value(self):
+        rows = [self.row("i-1", {"track": MARKER})]
+        for args in (
+            ("--tag", "track=" + MARKER),
+            ("--tag", "track=run-1", "--environment", MARKER, "--lane", "lane-a"),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_tool(rows, *args), (2, '"invalid usage"\n'))
+
+    def test_withheld_values_are_reported_as_withheld(self):
+        lane = ("--environment", "lab", "--lane", "lane-a")
+        cases = (
+            ([self.row("i-1", {"track": MARKER})], ("--tag", "track=run-1")),
+            ([self.row("i-1", [{"Key": "track", "Value": MARKER}])], ("--tag", "track=run-1")),
+            ([self.row("i-1", MARKER)], ("--tag", "track=run-1")),
+            (
+                [self.row("i-1", {"environment": "lab", "lane": "lane-a", "Name": MARKER})],
+                lane,
+            ),
+        )
+        for rows, args in cases:
+            with self.subTest(rows=rows):
+                code, report = self.run_tool(rows, *args)
+                self.assertEqual(code, 1)
+                self.assertEqual(report["errors"], ["withheld tags"])
+                self.assertEqual(report["info"]["withheld"], [{"id": "i-1", "type": "instance"}])
+                self.assertEqual(report["info"]["missing"], [])
+
+    def test_a_wrong_or_absent_value_is_missing_even_beside_a_withheld_one(self):
+        rows = [
+            self.row("i-1", {"track": MARKER, "owner": "other"}),
+            self.row("i-2", {"owner": "me"}),
+            self.row("i-3", {"track": "run-1", "owner": "me"}),
+        ]
+        code, report = self.run_tool(rows, "--tag", "track=run-1", "--tag", "owner=me")
+        self.assertEqual(code, 1)
+        self.assertEqual(report["errors"], ["missing tags"])
+        self.assertEqual(
+            [r["id"] for r in report["info"]["missing"]], ["i-1", "i-2"]
+        )
+        self.assertEqual(report["info"]["withheld"], [])
+        both = [self.row("i-1", {"track": "x"}), self.row("i-2", {"track": MARKER})]
+        code, report = self.run_tool(both, "--tag", "track=run-1")
+        self.assertEqual(report["errors"], ["missing tags", "withheld tags"])
+        self.assertEqual(self.run_tool([rows[2]], "--tag", "track=run-1")[0], 0)

@@ -1,9 +1,10 @@
-"""Review at scale: several events files in one sweep, and a linear type-span overlap test.
-Synthetic only."""
+"""Review at scale: several events files or sealed captures in one sweep, the captures' window
+coverage, and a linear type-span overlap test. Synthetic only."""
 
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import importlib.util
 import io
 import json
@@ -35,6 +36,14 @@ def module(name):
 
 e = module("envlib")
 ue = module("unexplained_events")
+cap = module("capture")
+sm = module("session_match")
+WIN = ("2000-01-02T00:00:00Z", "2000-01-02T06:00:00Z")
+THIRDS = (
+    ("2000-01-02T00:00:00Z", "2000-01-02T01:59:59Z"),
+    ("2000-01-02T02:00:00Z", "2000-01-02T03:59:59Z"),
+    ("2000-01-02T04:00:00Z", "2000-01-02T06:00:00Z"),
+)
 
 
 def old_overlap(spans, start, end):
@@ -156,6 +165,15 @@ class EventsFilesTests(unittest.TestCase):
         ])
         self.assertEqual((code, json.loads(out)["errors"]), (1, ["invalid input"]))
 
+    def test_a_repeat_with_its_keys_in_another_order_collapses(self):
+        first = self.events_file(None, raw='[{"eventID":"k","eventName":"CreateThing","n":1}]')
+        second = self.events_file(None, raw='[{"n":1,"eventName":"CreateThing","eventID":"k"}]')
+        code, out = self.run_main([first, second])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(out)["info"]["findings"], [
+            {"event_id": "k", "event_name": "CreateThing"}
+        ])
+
     def test_conflicting_repeat_is_invalid_input(self):
         first = self.events_file([self.row("a")])
         second = self.events_file([self.row("a", "DeleteThing")])
@@ -263,15 +281,277 @@ class ScaleTests(unittest.TestCase):
         self.assertLess(self.ratio(e.redact_text), 3)
 
 
+def resource_pairs(size):
+    """Repeated `ResourceName` / `AWS::` type pairs, about `size` bytes."""
+    pair = '{"ResourceType":"AWS::EC2::Instance","ResourceName":"i-0123456789abcdef0"},'
+    return "[" + pair * (size // len(pair)) + "]"
+
+
+class PairsScaleTests(unittest.TestCase):
+    def ratio(self, call):
+        return best_of_five(call, resource_pairs(2_000_000)) / best_of_five(
+            call, resource_pairs(1_000_000)
+        )
+
+    def test_scan_text_is_linear_on_pairs(self):
+        self.assertLess(self.ratio(e.scan_text), 3)
+
+    def test_redact_text_is_linear_on_pairs(self):
+        self.assertLess(self.ratio(e.redact_text), 3)
+
+
+def stamp(moment):
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class CaptureCoverageTests(EventsFilesTests):
+    """`--capture` with `--start` and `--end`: sealed captures whose steps must cover the window."""
+
+    OBSERVER = "111111111111/observer-role"
+
+    def setUp(self):
+        super().setUp()
+        self.profile = self.root / "profile.md"
+        self.write_profile(self.OBSERVER)
+        self.events = [
+            self.row("a", "CreateThing", EventTime="2000-01-02T00:30:00Z"),
+            self.row("b", "GetThing", EventTime="2000-01-02T02:30:00Z"),
+            self.row("c", "GetSecretValue", EventTime="2000-01-02T05:30:00Z"),
+        ]
+        self.made = 0
+
+    def write_profile(self, observer, environment="synthetic", region="test-region"):
+        fields = {
+            "environment": environment,
+            "provider": "aws",
+            "region": region,
+            "credential_ref": "fake",
+            "expected_identity": "synthetic-account",
+            "cap": 10,
+            "currency": "USD",
+            "cap_window": "booking",
+            "seals_dir": self.root / "seals",
+            "evidence_dir": self.root / "evidence",
+            "observer_identity": observer,
+        }
+        self.profile.write_text("".join("- {}: {}\n".format(*kv) for kv in fields.items()))
+
+    def capture(self, steps, *, page=False, pad=0, args=None):
+        """A sealed observer capture with one lookup-events step per (start, end)."""
+        self.made += 1
+        name = "c" + str(self.made)
+        plan = self.root / (name + "-plan.json")
+        plan.write_text(
+            json.dumps({
+                "format": 1,
+                "environment": "synthetic",
+                "steps": [
+                    {
+                        "label": "lookup-" + str(i),
+                        "service": "cloudtrail",
+                        "verb": "lookup-events",
+                        "args": args or ["--start-time", a, "--end-time", b],
+                    }
+                    for i, (a, b) in enumerate(steps)
+                ],
+            })
+        )
+        frozen = self.root / (name + "-frozen.json")
+        self.assertTrue(cap.plan_freeze(plan, frozen).ok)
+
+        def executor(argv, env, timeout):
+            if "get-caller-identity" in argv:
+                arn = "arn:aws:sts::111111111111:assumed-role/observer-role/session"
+                return 0, json.dumps({"Arn": arn}).encode(), b"", False
+            a, b = argv[argv.index("--start-time") + 1], argv[argv.index("--end-time") + 1]
+            body = {"Events": [x for x in self.events if a <= x["EventTime"] <= b]}
+            if page:
+                body["NextToken"] = "next"
+            if pad:
+                body["Events"].append(self.row("p", "GetThing", Pad="x" * pad))
+            return 0, json.dumps(body).encode(), b"", False
+
+        run = self.root / (name + "-run")
+        profile = e.parse_profile(self.profile) | {"observer_credential_ref": "observer"}
+        result = cap.run_capture(frozen, profile, run, executor)
+        self.assertTrue(result.ok, result.errors)
+        seal = self.root / (name + "-seal")
+        self.assertTrue(cap.seal_capture(run, seal).ok)
+        return str(seal)
+
+    def sweep(self, seals, start=WIN[0], end=WIN[1], *extra):
+        argv = [x for s in seals for x in ("--capture", s)] + ["--profile", str(self.profile)]
+        if start is not None:
+            argv += ["--start", start]
+        if end is not None:
+            argv += ["--end", end]
+        return self.run_main([], *argv, *extra)
+
+    def refused(self, result):
+        code, out = result
+        self.assertEqual((code, json.loads(out)["errors"]), (1, ["invalid input"]))
+
+    @staticmethod
+    def step_files(seal):
+        rows = [json.loads(x) for x in (Path(seal) / "chain.jsonl").read_text().splitlines()]
+        return [str(Path(seal) / r["stdout_file"]) for r in rows if r["kind"] == "call"]
+
+    def test_captures_report_as_events_files_over_the_same_steps(self):
+        seals = [self.capture(THIRDS[:2]), self.capture(THIRDS[2:])]
+        code, out = self.sweep(seals)
+        report = json.loads(out)
+        digests = report["info"].pop("capture_seals")
+        self.assertEqual(
+            digests, [e.verify_seal(s).info["seal_sha256"] for s in seals]
+        )
+        files = self.run_main([f for s in seals for f in self.step_files(s)])
+        self.assertEqual((code, report), (files[0], json.loads(files[1])))
+        ids = [f["event_id"] for f in report["info"]["findings"]]
+        self.assertEqual((code, ids), (1, ["a", "c"]))
+
+    def test_each_missing_step_of_three_is_refused(self):
+        seals = [self.capture([third]) for third in THIRDS]
+        self.assertEqual(self.sweep(seals)[0], 1)
+        for i in range(3):
+            with self.subTest(dropped=i):
+                self.refused(self.sweep(seals[:i] + seals[i + 1 :]))
+
+    def test_steps_join_one_second_apart_and_not_two(self):
+        joined = self.capture([
+            ("2000-01-02T00:00:00Z", "2000-01-02T02:59:59Z"),
+            ("2000-01-02T03:00:00Z", "2000-01-02T06:00:00Z"),
+        ])
+        self.assertEqual(self.sweep([joined])[0], 1)
+        gap = self.capture([
+            ("2000-01-02T00:00:00Z", "2000-01-02T02:59:59Z"),
+            ("2000-01-02T03:00:01Z", "2000-01-02T06:00:00Z"),
+        ])
+        self.refused(self.sweep([gap]))
+        late_start = self.capture([("2000-01-02T00:00:01Z", "2000-01-02T06:00:00Z")])
+        self.refused(self.sweep([late_start]))
+
+    def test_steps_not_repeated_after_the_settling_delay_are_refused(self):
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)  # noqa: UP017
+        start, end = stamp(now - dt.timedelta(hours=1)), stamp(now - dt.timedelta(minutes=5))
+        early = self.capture([(start, end)])
+        self.refused(self.sweep([early], start, end))
+        settled_end = stamp(now - dt.timedelta(minutes=16))
+        settled = self.capture([(start, settled_end)])
+        self.assertEqual(self.sweep([settled], start, settled_end)[0], 0)
+
+    def test_a_step_outside_the_window_is_refused(self):
+        outside = self.capture([("2000-01-01T00:00:00Z", "2000-01-01T23:59:59Z")])
+        self.refused(self.sweep([self.capture([WIN]), outside]))
+        touching = self.capture([("2000-01-01T00:00:00Z", "2000-01-02T00:00:00Z")])
+        self.assertEqual(self.sweep([self.capture([WIN]), touching])[0], 1)
+
+    def test_paged_or_filtered_steps_are_refused(self):
+        self.refused(self.sweep([self.capture([WIN], page=True)]))
+        filtered = [
+            "--start-time", WIN[0], "--end-time", WIN[1],
+            "--lookup-attributes", "AttributeKey=ReadOnly,AttributeValue=false",
+        ]  # fmt: skip
+        self.refused(self.sweep([self.capture([WIN], args=filtered)]))
+
+    def test_a_tampered_seal_is_refused(self):
+        seal = Path(self.capture([WIN]))
+        target = Path(self.step_files(str(seal))[0])
+        target.chmod(0o600)
+        target.write_text(json.dumps({"Events": []}), encoding="utf-8")
+        self.refused(self.sweep([str(seal)]))
+
+    def test_a_capture_must_match_the_profiles_observer_environment_and_region(self):
+        seal = self.capture([WIN])
+        self.assertEqual(self.sweep([seal])[0], 1)
+        for change in (
+            {"observer": "111111111111/other-role"},
+            {"observer": self.OBSERVER, "environment": "other"},
+            {"observer": self.OBSERVER, "region": "other-region"},
+        ):
+            with self.subTest(change=change):
+                self.write_profile(**change)
+                self.refused(self.sweep([seal]))
+
+    def test_a_profile_without_an_observer_is_refused(self):
+        seal = self.capture([WIN])
+        self.profile.write_text("- environment: synthetic\n- region: test-region\n")
+        self.refused(self.sweep([seal]))
+
+    def test_a_mismatched_local_profile_is_refused(self):
+        seal = self.capture([WIN])
+        local = self.root / "local.md"
+        local.write_text("- environment: other\n", encoding="utf-8")
+        with self.profile.open("a", encoding="utf-8") as stream:
+            stream.write("- local_profile: " + str(local) + "\n")
+        with mock.patch("pathlib.Path.home", return_value=self.root):
+            self.assertTrue(e.parse_profile(self.profile)["local_profile_mismatch"])
+            self.refused(self.sweep([seal]))
+
+    def test_a_chain_that_does_not_end_valid_is_refused(self):
+        seal = self.capture([WIN])
+        verify = sys.modules["session_match"].capture_verify.verify_capture
+
+        def ended_invalid(*args, **kwargs):
+            checked = verify(*args, **kwargs)
+            checked.info["end"] = dict(checked.info["end"], status="invalid")
+            return checked
+
+        with mock.patch.object(
+            sys.modules["session_match"].capture_verify, "verify_capture", ended_invalid
+        ):
+            self.refused(self.sweep([seal]))
+        self.assertEqual(self.sweep([seal])[0], 1)
+
+    def test_a_withheld_field_the_sweep_classifies_on_is_refused(self):
+        for field in ("eventName", "eventSource", "eventID"):
+            with self.subTest(field=field):
+                self.events = [self.row("a", "GetThing", EventTime="2000-01-02T00:30:00Z")]
+                self.events[0][field] = "<withheld>"
+                self.refused(self.sweep([self.capture([WIN])]))
+
+    def test_a_step_output_over_one_mebibyte_is_read_by_both_tools(self):
+        seal = self.capture([WIN], pad=e.MAX_LINE)
+        self.assertGreater(Path(self.step_files(seal)[0]).stat().st_size, e.MAX_LINE)
+        self.assertEqual(self.sweep([seal])[0], 1)
+        steps = sm.lookup_steps(seal, e.parse_profile(self.profile))[2]
+        self.assertEqual(len(steps[0][3]), 4)
+
+    def test_usage(self):
+        seal = self.capture([WIN])
+        events = self.events_file([self.row("a")])
+        profile = ["--profile", str(self.profile)]
+        window = ["--start", WIN[0], "--end", WIN[1]]
+        for argv in (
+            ["--capture", seal, *profile],
+            ["--capture", seal, *profile, "--start", WIN[0]],
+            ["--capture", seal, *profile, "--end", WIN[1]],
+            ["--capture", seal, *window],
+            ["--events", events, *window],
+            ["--events", events, "--start", WIN[0]],
+            ["--capture", seal, "--events", events, *profile, *window],
+            [x for _ in range(65) for x in ("--capture", seal)] + profile + window,
+            [],
+        ):
+            with self.subTest(argv=argv[:6]):
+                code, out = self.run_main([], *argv)
+                self.assertEqual((code, out, json.loads(self.stderr)), (2, "", "invalid usage"))
+        code, _ = self.run_main([], *[x for _ in range(64) for x in ("--capture", seal)], *profile, *window)
+        self.assertEqual(code, 1)
+
+
 class ReviewStepTextTests(unittest.TestCase):
-    def test_the_review_step_passes_each_step_file_with_its_own_events(self) -> None:
-        """The reviewer is told to pass each step's events file separately."""
-        text = (
-            Path(__file__).resolve().parents[3]
-            / ".apm/skills/shared-environment/references/review.md"
-        ).read_text(encoding="utf-8")
+    def test_the_review_step_passes_the_captures_and_the_window(self) -> None:
+        """The reviewer is told to pass the sealed captures and the window."""
+        text = " ".join(
+            (
+                Path(__file__).resolve().parents[3]
+                / ".apm/skills/shared-environment/references/review.md"
+            )
+            .read_text(encoding="utf-8")
+            .split()
+        )
         self.assertIn(
-            "each `lookup-events` step's file from the capture's `out/` folder passed as its own "
-            "`--events`",
+            "with each sealed capture of the run's `lookup-events` steps passed as its own "
+            "`--capture` and the run's window as `--start` and `--end`",
             text,
         )

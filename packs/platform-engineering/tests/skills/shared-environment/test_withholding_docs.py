@@ -39,7 +39,24 @@ class SkillTextTests(unittest.TestCase):
 
     def test_formats_states_the_plan_and_argv_scope(self) -> None:
         formats = read(SKILL / "references" / "formats.md")
-        self.assertEqual(formats.count("`plan.json` and each call's `argv` are written as the plan gives them"), 1)
+        self.assertEqual(
+            formats.count(
+                "`plan.json`, each call's `argv` and the `identity` rows (the runner's own "
+                "caller-identity check) are written as given"
+            ),
+            1,
+        )
+
+    def test_formats_names_the_read_back_refusal_and_the_single_object_walk(self) -> None:
+        formats = " ".join(read(SKILL / "references" / "formats.md").split())
+        self.assertIn(
+            "a rewritten percent-encoded `>` string would not read back, after unquoting only, "
+            "to the withheld document",
+            formats,
+        )
+        self.assertIn("walks an object as a one-item list that stays an object", formats)
+        self.assertIn("is withheld whole, keys included", formats)
+        self.assertIn("carries the stream name in `logStreamName` and again inside `arn`", formats)
 
     def test_formats_has_the_withheld_fields_section_under_profile(self) -> None:
         formats = read(SKILL / "references" / "formats.md")
@@ -58,9 +75,15 @@ class SkillTextTests(unittest.TestCase):
     def test_review_states_the_tag_check_limit(self) -> None:
         review = " ".join(read(SKILL / "references" / "review.md").split())
         self.assertIn(
-            "`tag_coverage.py` cannot judge lanes from a capture whose `Tags` are withheld", review
+            "`tag_coverage.py` cannot judge lanes or the tracking tag from a capture whose `Tags` "
+            "are withheld",
+            review,
         )
-        self.assertIn("A lane check needs a capture of a read whose `Tags` are not withheld", review)
+        self.assertIn(
+            "A lane check or a tracking-tag check needs a capture of a read whose `Tags` are not "
+            "withheld",
+            review,
+        )
 
     def test_other_files_link_to_formats_instead_of_defining(self) -> None:
         for name in ("SKILL.md", "references/observe.md", "references/review.md"):

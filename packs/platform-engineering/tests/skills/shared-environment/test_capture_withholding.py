@@ -429,6 +429,18 @@ class VerifierBase(Fixture):
         return json.loads(out_of(self.run, self.call_row(self.rows(self.run))).read_text())
 
 
+class SingleObjectListTests(VerifierBase):
+    def test_a_single_object_at_a_list_step_is_withheld_and_verifies(self):
+        doc = {"Reservations": [{"Instances": {"InstanceId": "i-0", "Description": SECRET_A}}]}
+        run = self.make(doc=doc, paths=(DESC,))
+        row = self.call_row(self.rows(run))
+        self.assertEqual(row["withheld"], [{"path": DESC, "count": 1}])
+        self.assertEqual(self.output()["Reservations"][0]["Instances"]["Description"], MARKER)
+        checked = self.check()
+        self.assertTrue(checked.ok, checked.errors)
+        self.assertEqual(checked.warnings, [])
+
+
 class VerifierTests(VerifierBase):
     def test_an_untouched_run_verifies_with_and_without_the_profile(self):
         self.make()

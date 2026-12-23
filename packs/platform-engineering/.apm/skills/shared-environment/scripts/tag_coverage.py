@@ -1,4 +1,4 @@
-"""Report escaped resource identities missing required tags."""
+"""Report escaped resource identities missing required tags, or whose tags were withheld."""
 
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ def main() -> int:
     required = [value.split("=", 1) for value in args.tag]
     if (
         any(len(pair) != 2 or not pair[0] for pair in required)
+        or any(pair[1:] == [e.WITHHELD_MARKER] for pair in required)
+        or args.environment == e.WITHHELD_MARKER
         or (args.lane is None) != (args.environment is None)
         or (not required and args.lane is None)
     ):
@@ -43,13 +45,16 @@ def main() -> int:
         rows = e.load_json_line(b'{"rows":' + data + b"}")["rows"]
         if not isinstance(rows, list):
             raise ValueError()
-        missing = []
+        missing, withheld = [], []
         for row in rows:
             if not isinstance(row, dict) or not all(
                 isinstance(row.get(k), str) for k in ("id", "type")
             ):
                 raise ValueError()
             tags = row.get("tags", {})
+            if tags == e.WITHHELD_MARKER:
+                withheld.append({"id": row["id"], "type": row["type"]})
+                continue
             if isinstance(tags, list):
                 if any(
                     not isinstance(tag, dict)
@@ -60,11 +65,26 @@ def main() -> int:
                 tags = {tag["Key"]: tag["Value"] for tag in tags}
             if not isinstance(tags, dict) or not all(isinstance(v, str) for v in tags.values()):
                 raise ValueError()
-            if any(tags.get(key) != value for key, value in required) or (
-                prefix is not None and not tags.get("Name", "").startswith(prefix)
+            # A withheld value can be neither confirmed nor refuted, so it is reported apart from
+            # a value that is absent or wrong.
+            name = tags.get("Name", "")
+            hidden = [tags.get(key) == e.WITHHELD_MARKER for key, _ in required]
+            if prefix is not None:
+                hidden.append(name == e.WITHHELD_MARKER)
+            if any(
+                tags.get(key) not in (value, e.WITHHELD_MARKER) for key, value in required
+            ) or (
+                prefix is not None
+                and name != e.WITHHELD_MARKER
+                and not name.startswith(prefix)
             ):
                 missing.append({"id": row["id"], "type": row["type"]})
-        report = e.Report(errors=["missing tags"] if missing else [], info={"missing": missing})
+            elif any(hidden):
+                withheld.append({"id": row["id"], "type": row["type"]})
+        report = e.Report(
+            errors=(["missing tags"] if missing else []) + (["withheld tags"] if withheld else []),
+            info={"missing": missing, "withheld": withheld},
+        )
     except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
         report = e.Report(errors=["invalid input"])
     print(

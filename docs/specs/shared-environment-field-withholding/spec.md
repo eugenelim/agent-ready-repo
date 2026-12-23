@@ -1,6 +1,6 @@
 # Spec: Shared environment per-read field withholding
 
-- **Status:** Shipped
+- **Status:** Implementing
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0071
@@ -31,6 +31,7 @@ An environment owner names, in the tracked profile, the fields each read must ne
 - `capture.py run`: the step refusal `query-with-withholding`; withholding between decode and the `e.redact_text` call; the refusal `unwithholdable-output` — `scripts/capture.py`, a pure walker in `scripts/envlib.py`.
 - Chain fields `call.withheld` and `begin.withhold_sha256`. The seal carries them by sealing the chain; `SEAL.json` gains no field.
 - `capture_verify.py`: both new refusals invalidate a run; `--profile` rechecks withholding.
+- `tag_coverage.py` knows the marker: it refuses it as a required value and reports withheld tags apart from missing ones.
 - `references/formats.md` defines every key, form, field, refusal reason and the scope statement once; `SKILL.md`, `references/observe.md` and `references/review.md` name the setting and check, and `review.md` states the tag-check limit.
 - Published docs for 1.2.1 to 1.4.0 (issue #1815): the how-to, a new profile reference page, the pack `README.md` and `JOURNEY.md`, two `web/` pages, and the regenerated `docs-site`.
 - Pack version 1.4.0 and a changelog fragment.
@@ -76,6 +77,7 @@ An environment owner names, in the tracked profile, the fields each read must ne
 - Walk, reach, fail-closed and tag form: TDD through the pure walker with exact JSON inputs.
 - Step refusal, run refusals, chain fields and leaks: TDD through `capture.py run` with a fake executor, using the capture-hardening leak check.
 - Verifier: TDD through `capture_verify.py`, with tampered chains and outputs and a differing profile.
+- `tag_coverage.py` and the marker: TDD through its `main` with rows holding the marker as a value, as a `Name`, as the whole tag set, and beside a wrong value.
 - Records, skill text and docs: content pins; the guide, title, journey-parity and site-scope lints.
 - Release wiring: changelog validator, roster version pin, lint gates.
 
@@ -116,7 +118,9 @@ An environment owner names, in the tracked profile, the fields each read must ne
 - [x] AC20 — A `>` hop over a string that parses as one JSON value neither as it is nor after unquoting is refused as `unwithholdable-output`.
 - [x] AC21 — A `>` hop over a value that is not a string and not `null` is refused as `unwithholdable-output`.
 - [x] AC22 — A key segment applied to a list or a non-null scalar, at any position in the path, is refused as `unwithholdable-output`.
-- [x] AC23 — A `[]` segment applied to a value that is not a list and not `null` is refused as `unwithholdable-output`.
+- [ ] AC23 — A `[]` segment applied to a value that is not a list, not an object and not `null` is refused as `unwithholdable-output`.
+- [ ] AC52 — A `[]` segment followed by a key, applied to an object, walks it as a one-item list and leaves it an object: `Statement[].Condition` over an output whose `Statement` is one object withholds that object's `Condition` with count 1, and `capture_verify.py --profile` accepts the run. The same segment is refused as `unwithholdable-output` when it ends the path, when `[]` or `>` follows it, or when the key is absent from the object but names a member somewhere inside it.
+- [ ] AC53 — A `>` hop over a percent-encoded string whose rewritten string, once unquoted, would not parse to the withheld document, or would parse as JSON without unquoting, is refused as `unwithholdable-output`.
 - [x] AC24 — No output file is written for a call refused as `unwithholdable-output`.
 - [x] AC25 — `capture_verify.py` accepts a chain holding a `query-with-withholding` or `unwithholdable-output` refusal as well formed, with no error, and reports `end.status` `invalid`; the same chain with `end.status` set to `valid` is refused.
 - [x] AC26 — For empty stdout, whatever the exit code, the call is not refused and its output file equals 1.3.x.
@@ -146,9 +150,11 @@ An environment owner names, in the tracked profile, the fields each read must ne
 
 ### Records and guidance
 
-- [x] AC38 — `references/formats.md` defines once each: `withhold_field`; `withhold_errors`; the path grammar; tag form (a list whose every item is an object with string `Key` and `Value`; an empty list is in tag form; a list with any other item is withheld whole); `withheld` with its `count`; "matched" as a summed `count` above 0; `withhold_sha256`; `query-with-withholding`; `unwithholdable-output`; and the statement that `plan.json` and `argv` are written as given, outside withholding.
+- [ ] AC38 — `references/formats.md` defines once each: `withhold_field`; `withhold_errors`; the path grammar; tag form (a list whose every item is an object with string `Key` and `Value`; an empty list is in tag form; a list with any other item is withheld whole); `withheld` with its `count`; "matched" as a summed `count` above 0; `withhold_sha256`; `query-with-withholding`; `unwithholdable-output`; and the statement that `plan.json`, `argv` and the `identity` rows are written as given, outside withholding. Its `unwithholdable-output` definition names the AC53 read-back refusal.
 - [x] AC39 — `SKILL.md` and `references/observe.md` name `withhold_field`, and `references/review.md` names `capture_verify.py --profile` as the withholding check (D7).
-- [x] AC40 — `references/review.md` states that `tag_coverage.py` cannot judge lanes from a capture whose `Tags` are withheld, and that a lane check needs a capture of a read whose `Tags` are not withheld.
+- [ ] AC40 — `references/review.md` states that `tag_coverage.py` cannot judge lanes or the tracking tag from a capture whose `Tags` are withheld, and that either check needs a capture of a read whose `Tags` are not withheld.
+- [ ] AC54 — `tag_coverage.py` given the marker as a `--tag` value or as `--environment` prints `invalid usage` and exits 2.
+- [ ] AC55 — A row that carries every required tag key, whose required values and `Name` prefix match except where a value is the marker, is listed under `info.withheld` and not `info.missing`; a row whose `tags` is the marker itself is listed the same way. Either gives the error `withheld tags` and exit 1. A row that fails on a value other than the marker is listed under `missing` only.
 
 ### Published docs
 
@@ -177,6 +183,10 @@ The owner approved each default below, with Diagnostics' agreement.
 ## Follow-ons
 
 - eugenelim: names file and kept tag values — #1818.
+- eugenelim: keep-only (allow-list) withholding for free-text blocks such as `CloudTrailEvent>requestParameters` — #1823.
+- eugenelim: withholding a path only where a sibling value matches — #1824.
+- eugenelim: a map-key wildcard for paths into attribute maps — #1825.
+- eugenelim: refusing a withheld key that differs from a present key only by case — #1826.
 - eugenelim: withholding for owner-sealed outputs through `redact.py`, if D7's default holds.
 - eugenelim: the `UserName=` name-pair rule takes the backslash of an escaped quote inside a JSON string, so the stored output is no longer valid JSON and `capture_verify.py --profile` refuses it. This fails closed and leaks nothing; the fix is to stop the value before a backslash.
 

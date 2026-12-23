@@ -17,6 +17,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 MAX_LINE = 1 << 20
+# The most stdout one capture call may keep; a reader of a capture's outputs loads up to this.
+CAPTURE_STDOUT_LIMIT = 64 << 20
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{2,255}")
 
@@ -46,7 +48,7 @@ def valid_time(s):
         return False
 
 
-def load_json_line(raw):
+def load_json_line(raw, limit=MAX_LINE):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -59,7 +61,7 @@ def load_json_line(raw):
         raise ValueError()
 
     try:
-        if not isinstance(raw, bytes) or len(raw) > MAX_LINE:
+        if not isinstance(raw, bytes) or len(raw) > limit:
             raise ValueError()
         obj = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
         if not isinstance(obj, dict):
@@ -1219,8 +1221,16 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
         return leaf(value)
     head, rest = steps[0], steps[1:]
     if head == "[]":
+        if isinstance(value, dict):
+            # AWS lets a policy's `Statement` be one object; it is walked as a one-item list and
+            # stays an object. An object that might instead be a map of items is refused: a key
+            # absent here but present deeper would be skipped with nothing to show for it.
+            key = rest[0] if rest else None
+            if key is None or key in ("[]", ">") or key not in value and _holds_key(value, key):
+                raise UnwithholdableOutput("a list step met an object it cannot walk for certain")
+            return _walk(value, rest, leaf)
         if not isinstance(value, list):
-            raise UnwithholdableOutput("a list step met a value that is not a list")
+            raise UnwithholdableOutput("a list step met a value that is not a list or an object")
         walked = [_walk(x, rest, leaf) for x in value]
         return [x[0] for x in walked], sum(x[1] for x in walked)
     if head == ">":
@@ -1253,6 +1263,20 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
         return value, 0
     walked, count = _walk(value[head], rest, leaf)
     return {**value, head: walked} if count else value, count
+
+
+def _holds_key(value, key: str) -> bool:
+    """True when `key` names a member of an object anywhere inside `value`."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if key in item:
+                return True
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
 
 
 def _raw_punctuation(encoded: str) -> str:

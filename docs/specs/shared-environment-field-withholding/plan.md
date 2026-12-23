@@ -1,7 +1,7 @@
 # Plan: Shared environment per-read field withholding
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Done
+- **Status:** Implementing
 - **Repository anchors:** `packs/AGENTS.md` (version bump, pack tests); `guides/AGENTS.md` (job pages, guide lints); the shared-environment plan's conformance constraints (Python 3.9, ruff clean, standard library only).
 
 ## Approach
@@ -13,7 +13,7 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 - **Output is one JSON value.** `aws_adapter.build_argv` always adds `--output json` and `GLOBAL_DENY` stops a plan setting `--output`, so a successful capture is one JSON value. `--query` reshapes it, which is why AC8 refuses it for reads with withheld paths.
 - **Where it hooks.** `capture.py run` decodes `stdout`, then calls `e.redact_text`. The new step runs just before that call: `withhold_output(text, paths) -> (text, withheld)`. It raises a dedicated `ValueError` subclass for AC19–AC23's cases. UTF-8 decoding runs first, so non-UTF-8 stdout keeps `unredactable-output`, caught before the existing `except (ValueError, UnicodeError)` so the reason becomes `unwithholdable-output`.
 - **Step refusal.** `query-with-withholding` is checked in the run loop next to `aws.check_step`, because only the run knows the profile; `check_step` stays profile-free. The existing `check_step` refusal uses `continue`, so the new check must `break` instead: it stops the run and marks it invalid, as an unredactable refusal does: the skipped step's evidence is missing, so the run cannot be complete.
-- **Re-serialisation.** Only a document that held a listed path is re-emitted: the top level with `json.dumps(..., indent=4, ensure_ascii=False)`, a JSON-string hop compactly, a percent-encoded hop with `urllib.parse.quote(..., safe="")`. Every other document stays byte-identical (AC17). A `>` hop is tried as JSON first and then as `urllib.parse.unquote`; whichever parsed is the form re-emitted.
+- **Re-serialisation.** Only a document that held a listed path is re-emitted: the top level with `json.dumps(..., indent=4, ensure_ascii=False)`, a JSON-string hop compactly, a percent-encoded hop with `urllib.parse.quote(..., safe=<the ASCII punctuation the original kept raw>)`, refused unless the result reads back, after unquoting only, to the withheld document (AC53). Every other document stays byte-identical (AC17). A `>` hop is tried as JSON first and then as `urllib.parse.unquote`; whichever parsed is the form re-emitted.
 - **Tag form.** A tag list is a list whose every item is an object with string `Key` and `Value`. Keys stay so the entry shape survives; `count` is the number of values replaced. A tag map is an object and is withheld whole (AC14).
 - **`null`.** A path that meets or ends at `null` leaves it as it is and counts 0: there is nothing to hide, and refusing would stop runs on normal empty fields.
 - **Why a digest of the setting.** `withhold_sha256` binds a run to the exact paths without copying them into the chain. It digests the canonical setting, unlike `profile_sha256` in `SEAL.json`, which digests the whole profile file.
@@ -34,10 +34,10 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 
 ### T2 — Walker
 
-- **Spec mapping:** AC11–AC23.
+- **Spec mapping:** AC11–AC23, AC52, AC53.
 - **Verification mode:** TDD, plus mutation proof on each hop kind, each refusal case and the tag form.
 - **Depends on:** T1
-- **Tests:** pure-function cases for nested lists, JSON-string and percent-encoded hops, whole-value withholding of objects, tag maps and non-tag lists, tag lists, absent and `null` paths, empty and non-conforming tag lists, overlapping paths, byte-identity and decoded JSON-equality, each AC19–AC23 refusal including a `>` hop on a number and a key segment on a scalar.
+- **Tests:** pure-function cases for nested lists, JSON-string and percent-encoded hops, whole-value withholding of objects, tag maps and non-tag lists, tag lists, absent and `null` paths, empty and non-conforming tag lists, overlapping paths, byte-identity and decoded JSON-equality, each AC19–AC23 refusal including a `>` hop on a number and a key segment on a scalar; a single-object `Statement` walked and rechecked by `withheld_counts`; a list of statements; each AC52 refusal, including a map of items whose key sits one level deeper.
 - **Done when:** Tests pass.
 
 ### T3 — Capture integration, chain and verifier
@@ -50,10 +50,10 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 
 ### T4 — Records and skill text
 
-- **Spec mapping:** AC38–AC40.
+- **Spec mapping:** AC38–AC40, AC54, AC55.
 - **Verification mode:** Content pins in the suite.
 - **Depends on:** T3
-- **Tests:** a pin that each defining sentence appears once in `formats.md`; pins that `SKILL.md`, `observe.md` and `review.md` name or state as AC39 and AC40 say.
+- **Tests:** a pin that each defining sentence appears once in `formats.md`; pins that `SKILL.md`, `observe.md` and `review.md` name or state as AC39 and AC40 say; `tag_coverage.py main` refusing the marker as a required value and listing withheld rows apart from missing ones; a capture-level run of a single-object `Statement` that `capture_verify.py --profile` accepts.
 - **Done when:** Tests pass.
 
 ### T5 — Published docs (issue #1815)
@@ -77,3 +77,4 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 - Drafted for owner decisions D1–D4, D6, D7 and D9; names file and kept tag values moved to #1818.
 - 2026-12-22: approved by the owner with defaults D1–D4, D6, D7 and D9; shaping review clean.
 - 2026-12-23: AC19 and D6 amended during implementation review to refuse a repeated object key (fail closed; a parser keeps one copy and the other could hold the withheld value).
+- 2026-12-23: amended after Diagnostics' fit check, before merge: AC23 and AC52 walk a single-object `Statement`; AC53 states the encoded-hop read-back refusal the implementation review added; AC38 adds the identity rows to the scope statement; AC40, AC54 and AC55 make `tag_coverage.py` know the marker.

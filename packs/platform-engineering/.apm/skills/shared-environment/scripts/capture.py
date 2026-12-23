@@ -84,7 +84,7 @@ def plan_freeze(path, out, expectations_seal=None):
     return r
 
 
-STDOUT_LIMIT = 64 << 20
+STDOUT_LIMIT = e.CAPTURE_STDOUT_LIMIT
 STDERR_LIMIT = 16 << 20
 # Only the CLI's own `Response headers:` log record is read, never the response body that follows
 # it in the same stream, and only values shaped like an AWS request ID (a UUID, or 16 to 24
