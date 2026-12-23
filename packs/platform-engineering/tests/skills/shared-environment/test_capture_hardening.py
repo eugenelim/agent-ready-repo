@@ -1049,6 +1049,30 @@ def name_runs(names: list) -> set:
     return leak_runs(*names) - {"test"}
 
 
+def comma_lists() -> dict:
+    """Comma-joined ARN lists, as an SSM StringList holds them, plain and URL-encoded: the first
+    name, plain or email-shaped, must not swallow the next ARN's `arn` and leave its name."""
+    from urllib.parse import quote
+
+    plain = "jules.k_qzrt"
+    email = "kira@qzvkpost.test"
+    shapes = {}
+    for first_label, first in (("plain", plain), ("email", email)):
+        # the email rule takes the role of an email-shaped session too, so name none we keep
+        role = "example-role" if first == plain else "qz-role"
+        for kind, make in (
+            ("session", lambda n, r=role: f"arn:aws:sts::{ACCOUNT}:assumed-role/{r}/{n}"),
+            ("user", user_arn),
+        ):
+            value = ",".join((make(first), make(GINA)))
+            for form, text in (("", value), ("-encoded", quote(value, safe=""))):
+                shapes[f"comma-list-{kind}-{first_label}-first{form}"] = (
+                    {"Parameter": {"Name": "/x", "Type": "StringList", "Value": text}},
+                    [first, GINA],
+                )
+    return shapes
+
+
 def person_shapes() -> dict:
     """Real output shapes that name a person, each with the names it must lose."""
     event = json.dumps({
@@ -1175,6 +1199,7 @@ def person_shapes() -> dict:
             },
             ["hana@qzvkpost.test-qzopsteam", "ivan@qzvkpost.test-qzopsteam"],
         ),
+        **comma_lists(),
         "event-selector": (
             {
                 "AdvancedEventSelectors": [

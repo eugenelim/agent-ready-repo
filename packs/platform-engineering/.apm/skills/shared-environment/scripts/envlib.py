@@ -1169,21 +1169,31 @@ PRIVATE_KEY = re.compile(
     r"[A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----|[\s\S]*)"
 )
 # Person and session names. The group is the name; already redacted text stays.
+# A `,` is a name character except before `arn:`: in a comma-joined ARN list (an SSM StringList)
+# each ARN then matches on its own instead of the first name swallowing the next `arn`.
+_NAME_CHAR = r"(?:[A-Za-z0-9+=.@_-]|,(?!arn:))"
 SESSION_ARN = re.compile(
     r'arn:aws[a-z-]{0,12}:sts::[0-9]{12}:assumed-role/[^/\s"\x27\\]{1,128}/'
-    r"([A-Za-z0-9+=,.@_-]{1,256})"
+    r"(" + _NAME_CHAR + r"{1,256})"
 )
 USER_ARN = re.compile(
     r"arn:aws[a-z-]{0,12}:(?:iam|sts)::[0-9]{12}:(?:user|federated-user)/(?:"
-    r"[A-Za-z0-9+=,.@_-]{1,128}/){0,8}([A-Za-z0-9+=,.@_-]{1,128})(?![A-Za-z0-9+=,.@_/-])"
+    + _NAME_CHAR
+    + r"{1,128}/){0,8}("
+    + _NAME_CHAR
+    + r"{1,128})(?!"
+    + _NAME_CHAR
+    + r"|/)"
 )
 # The same two ARN forms percent-encoded, as in a URL-encoded IAM policy document. A name
 # character may be encoded, and `/` may be encoded or not; neither form of `/` is a name character,
 # so each segment ends at one place.
 # An escape is part of a name when it decodes to a name character (a letter, a digit or one of
-# `+=,.@_-`); any other escape, such as an encoded quote, ends the ARN.
+# `+=,.@_-`), and an encoded `,` before an encoded `arn:` ends it as the plain form does; any
+# other escape, such as an encoded quote, ends the ARN.
 _ENC_PART = (
-    r"(?:[A-Za-z0-9._-]|%(?:2B|3D|2C|40|2E|5F|2D|3[0-9]|4[1-9A-F]|5[0-9A]|6[1-9A-F]|7[0-9A]))"
+    r"(?:[A-Za-z0-9._-]|%2C(?!arn%3A)"
+    r"|%(?:2B|3D|40|2E|5F|2D|3[0-9]|4[1-9A-F]|5[0-9A]|6[1-9A-F]|7[0-9A]))"
 )
 _ENC_SLASH = r"(?:%2F|/)"
 ENC_SESSION_ARN = re.compile(
