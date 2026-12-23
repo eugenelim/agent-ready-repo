@@ -380,6 +380,31 @@ class WalkerTests(unittest.TestCase):
             self.assertNotIn(quote(raw, safe=""), after, raw)
         self.assertEqual(after.count("<redacted-"), before.count("<redacted-"))
 
+    def test_a_hop_mixing_raw_and_encoded_forms_is_refused_rather_than_misread(self):
+        """When keeping punctuation raw would let the rewritten string parse as plain JSON, a
+        later path or the verifier would read another document, so the call is refused."""
+        cases = (
+            (
+                '{"Secret":"s3cr3t"%2C"p%C3%A4sswort":"TOPSECRET-qzvk","x":"y,z<>"}',
+                ["Doc>Secret", "Doc>p\u00e4sswort"],
+            ),
+            ('{"Secret":"s3cr3t"%2C"a%25b":"TOPSECRET-qzvk","x":"y,z"}', ["Doc>Secret", "Doc>a%b"]),
+            ('{"Secret":"s3cr3t"%2C"a":"b,c"}', ["Doc>Secret"]),
+        )
+        for hop, paths in cases:
+            doc = json.dumps({"Doc": hop})
+            with self.assertRaises(e.UnwithholdableOutput, msg=hop):
+                e.withhold_output(doc, paths)
+
+    def test_a_consistently_encoded_hop_verifies_after_withholding(self):
+        """A hop encoded one way throughout is rewritten so the verifier reads it back."""
+        hop = quote(json.dumps({"Secret": "s3cr3t", "a": "b,c", "k\u00e4y": "v"}), safe='{}":, ')
+        doc = json.dumps({"Doc": hop})
+        out, withheld = e.withhold_output(doc, ["Doc>Secret"])
+        self.assertEqual(withheld, [{"path": "Doc>Secret", "count": 1}])
+        self.assertNotIn("s3cr3t", out)
+        self.assertEqual(e.withheld_counts(out, ["Doc>Secret"]), withheld)
+
     def test_a_percent_encoded_hop_withholds_the_value_and_stays_encoded(self):
         inner = {"Statement": [{"Sid": "words and more", "Effect": "Allow"}]}
         encoded = quote(json.dumps(inner), safe="")

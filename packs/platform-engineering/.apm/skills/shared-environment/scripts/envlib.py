@@ -1237,7 +1237,16 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
         if not count:
             return value, 0
         text = json.dumps(walked, ensure_ascii=False, separators=(",", ":"))
-        return (quote(text, safe=_raw_punctuation(value)) if quoted else text), count
+        if not quoted:
+            return text, count
+        encoded = quote(text, safe=_raw_punctuation(value))
+        # A later path and the verifier must read the rewritten string the way this walk read
+        # the original: only after unquoting, and back to the same document. Keeping punctuation
+        # raw can break that when the original mixed raw and encoded forms of one character.
+        reread = _json_value(unquote(encoded))
+        if _json_value(encoded)[0] or not reread[0] or reread[1] != walked:
+            raise UnwithholdableOutput("a rewritten encoded string would not read back the same")
+        return encoded, count
     if not isinstance(value, dict):
         raise UnwithholdableOutput("a key step met a value that is not an object")
     if head not in value:

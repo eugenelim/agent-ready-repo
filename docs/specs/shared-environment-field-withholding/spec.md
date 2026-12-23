@@ -178,7 +178,7 @@ The owner approved each default below, with Diagnostics' agreement.
 
 - eugenelim: names file and kept tag values — #1818.
 - eugenelim: withholding for owner-sealed outputs through `redact.py`, if D7's default holds.
-- eugenelim: carried — the quadratic `AWS::` type-span check.
+- eugenelim: the `UserName=` name-pair rule takes the backslash of an escaped quote inside a JSON string, so the stored output is no longer valid JSON and `capture_verify.py --profile` refuses it. This fails closed and leaks nothing; the fix is to stop the value before a backslash.
 
 ## Assumptions
 
