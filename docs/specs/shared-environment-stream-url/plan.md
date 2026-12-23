@@ -10,7 +10,7 @@ Keep the `SESSION_STREAM` skip, and skip only when the match is neither in a URL
 
 ## Design (LLD)
 
-- **Where the value starts.** The scan runs on the unescaped text, so an escaped inner JSON string reads like plain JSON. The value starts after the last quote, space or angle bracket before the match, within 2048 characters, the same look-back `_in_url` uses. Skipping whitespace back from that start, the text must end in a key that is exactly `streamUrl` (no letter, digit, `_` or `-` before it), a `:` or table `|`, and an optional opening quote.
+- **A walk back from the match.** The scan runs on the unescaped text, so an escaped inner JSON string reads like plain JSON. From the last quote, whitespace or angle bracket before the match, `_in_stream_url` steps back over an optional opening quote, whitespace, a `:` or table `|`, whitespace and an optional closing quote, and then needs exactly `streamUrl` with no letter, digit, `_` or `-` before it. Every step stays within `STREAM_URL_REACH` (2048) characters of the match, so each match reads a bounded stretch of text.
 
 ## Tasks
 

@@ -1637,6 +1637,9 @@ class StreamUrlValueTests(unittest.TestCase):
                 json.dumps({"CloudTrailEvent": json.dumps({"responseElements": {"streamUrl": value}})}),
                 "||  StreamUrl  |  " + value + "  ||",
                 "streamUrl:\n" + " " * 70 + value,
+                "streamUrl:\n" + " " * 70 + '"' + value + '"',
+                "||  StreamUrl" + " " * 70 + "|  " + value + "  ||",
+                '"streamUrl" : "' + value + '"',
             ):
                 with self.subTest(text=text[:60]):
                     out, count = e.redact_text(text)
@@ -1645,11 +1648,20 @@ class StreamUrlValueTests(unittest.TestCase):
                     self.assertIn(SUFFIX, out)
                     self.assertTrue(e.scan_text(text))
 
+    def test_the_reach_from_the_key_is_exact(self):
+        """At most STREAM_URL_REACH characters may sit between the key and `data-channel/`."""
+        reach = e.STREAM_URL_REACH
+        for gap, redacted in ((reach, True), (reach + 1, False)):
+            text = "streamUrl:" + " " * (gap - 1) + "data-channel/" + RAW
+            with self.subTest(gap=gap):
+                self.assertEqual(e.redact_text(text)[1], 1 if redacted else 0)
+
     def test_another_key_or_free_text_is_left_alone(self):
         for text in (
             json.dumps({"note": "data-channel/" + RAW}),
             "the data-channel/" + RAW + " words",
             "the streamUrl data-channel/" + RAW + " words",
+            "the streamUrl; data-channel/" + RAW + " words",
             json.dumps({"streamUrlNote": "data-channel/" + RAW}),
             json.dumps({"upstreamUrl": "data-channel/" + RAW}),
             "myStreamUrl: data-channel/" + RAW,

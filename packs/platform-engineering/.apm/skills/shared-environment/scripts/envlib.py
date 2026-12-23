@@ -1563,21 +1563,36 @@ def _in_url(text: str, at: int) -> bool:
     return text.find("://", max(start, stop + 1), at) != -1
 
 
-STREAM_URL_KEY = re.compile(r"(?<![A-Za-z0-9_-])streamurl[\"']?\s*[:|]\s*[\"']?$", re.I)
+# At most this many characters may sit between a `streamUrl` key and `data-channel/`.
+STREAM_URL_REACH = 2048
+WHITESPACE = " \t\r\n"
 
 
 def _in_stream_url(text: str, at: int) -> bool:
-    """True when `at` lies in a `streamUrl` value: the token holding `at` starts, within 2048
-    characters, after a key that is exactly `streamUrl` in any letter case, as a JSON or YAML key
-    (`:`) or a CLI table cell (`|`), then any whitespace and an optional opening quote."""
-    start = max(0, at - 2048)
-    stop = max(text.rfind(c, start, at) for c in URL_STOPS)
+    """True when `at` lies in a `streamUrl` value: walking back from `at`, the token holding it is
+    preceded by an optional opening quote, whitespace, a `:` (JSON or YAML) or a `|` (a CLI
+    key/value table row), whitespace, an optional closing quote and a key that is exactly
+    `streamUrl` in any letter case, with at most STREAM_URL_REACH characters between the key and
+    `at`."""
+    floor = max(0, at - STREAM_URL_REACH - 1)  # the key's last character may sit here
+    stop = max(text.rfind(c, floor, at) for c in URL_STOPS)
     if stop < 0:
         return False
-    key_end = stop
-    while key_end > start and text[key_end] in " \t\r\n":
-        key_end -= 1  # a YAML value may sit indented on the next line
-    return STREAM_URL_KEY.search(text, max(0, key_end - 64), stop + 1) is not None
+    k = stop
+    if text[k] in "\"'":
+        k -= 1
+    while k >= floor and text[k] in WHITESPACE:
+        k -= 1
+    if k < floor or text[k] not in ":|":
+        return False
+    k -= 1
+    while k >= floor and text[k] in WHITESPACE:
+        k -= 1
+    if k >= floor and text[k] in "\"'":
+        k -= 1
+    if k < max(floor, 8) or text[k - 8 : k + 1].lower() != "streamurl":
+        return False
+    return k == 8 or not (text[k - 9].isalnum() or text[k - 9] in "_-")
 
 
 SESSION_RESOURCE = re.compile(
