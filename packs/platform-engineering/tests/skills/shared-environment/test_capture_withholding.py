@@ -437,35 +437,35 @@ class VerifierTests(VerifierBase):
         self.assertEqual(checked.warnings, [])
         self.assertTrue(v.verify_capture(self.run, self.plan_path).ok)
 
-    def test_a_digest_that_differs_from_the_profiles_setting_is_refused(self):  # AC33
+    def test_a_digest_that_differs_from_the_profiles_setting_is_refused(self):
         self.make()
         self.tamper(lambda rows: rows[0].update(withhold_sha256="0" * 64))
         self.assertFalse(self.check().ok)
 
-    def test_a_digest_absent_while_the_profile_sets_a_field_is_refused(self):  # AC33
+    def test_a_digest_absent_while_the_profile_sets_a_field_is_refused(self):
         self.make()
         self.tamper(lambda rows: rows[0].pop("withhold_sha256"))
         self.assertFalse(self.check().ok)
 
-    def test_a_digest_present_while_the_profile_sets_none_is_refused(self):  # AC33
+    def test_a_digest_present_while_the_profile_sets_none_is_refused(self):
         self.make()
         # the rows no longer carry withheld, so only the digest is left to refuse
         self.tamper(lambda rows: self.call_row(rows).pop("withheld"))
         none = self.profile_file(name="none")
         self.assertFalse(v.verify_capture(self.run, self.plan_path, profile=none).ok)
 
-    def test_a_run_and_a_profile_that_both_set_nothing_agree(self):  # AC33
+    def test_a_run_and_a_profile_that_both_set_nothing_agree(self):
         _, run, _ = self.go(body(instances("x")), profile=dict(self.fx.profile))
         none = self.profile_file(name="none")
         checked = v.verify_capture(run, self.plan_path, profile=none)
         self.assertTrue(checked.ok, checked.errors)
 
-    def test_a_row_whose_paths_differ_from_the_profile_is_refused(self):  # AC34
+    def test_a_row_whose_paths_differ_from_the_profile_is_refused(self):
         self.make()
         self.tamper(lambda rows: self.call_row(rows).update(withheld=[{"path": DESC, "count": 2}]))
         self.assertFalse(self.check().ok)
 
-    def test_a_row_naming_another_path_is_refused(self):  # AC34
+    def test_a_row_naming_another_path_is_refused(self):
         self.make()
 
         def rename(rows):
@@ -474,12 +474,12 @@ class VerifierTests(VerifierBase):
         self.tamper(rename)
         self.assertFalse(self.check().ok)
 
-    def test_a_row_without_withheld_for_a_read_with_paths_is_refused(self):  # AC34
+    def test_a_row_without_withheld_for_a_read_with_paths_is_refused(self):
         self.make()
         self.tamper(lambda rows: self.call_row(rows).pop("withheld"))
         self.assertFalse(self.check().ok)
 
-    def test_a_row_carrying_withheld_for_a_read_with_no_paths_is_refused(self):  # AC34
+    def test_a_row_carrying_withheld_for_a_read_with_no_paths_is_refused(self):
         steps = [self.fx.step, dict(self.fx.step, label="vpcs", verb="describe-vpcs")]
         self.go(body(instances("x")), steps=steps)
         self.run = self.root / ("run" + str(self.count))
@@ -494,28 +494,28 @@ class VerifierTests(VerifierBase):
         self.tamper(lambda rows: [x for x in rows if x["kind"] == "call"][1].update(withheld=[]))
         self.assertFalse(self.check().ok)
 
-    def test_a_raw_tag_value_is_refused_where_the_row_counts_zero(self):  # AC35
+    def test_a_raw_tag_value_is_refused_where_the_row_counts_zero(self):
         self.make(instances(None, tags=[]), paths=(DESC, TAGS))
         doc = self.output()
         doc["Reservations"][0]["Instances"][0]["Tags"] = [{"Key": "a", "Value": "raw"}]
         self.tamper(outputs={self.call_row(self.rows(self.run))["stdout_file"]: body(doc)})
         self.assertFalse(self.check().ok)
 
-    def test_a_scalar_that_is_not_the_marker_is_refused_where_the_row_counts_zero(self):  # AC35
+    def test_a_scalar_that_is_not_the_marker_is_refused_where_the_row_counts_zero(self):
         self.make(instances(None), paths=(DESC,))
         doc = self.output()
         doc["Reservations"][0]["Instances"][0]["Description"] = "raw"
         self.tamper(outputs={self.call_row(self.rows(self.run))["stdout_file"]: body(doc)})
         self.assertFalse(self.check().ok)
 
-    def test_a_tag_list_with_one_raw_value_among_markers_is_refused(self):  # AC35
+    def test_a_tag_list_with_one_raw_value_among_markers_is_refused(self):
         self.make(instances(None, tags=self.TAG_LIST), paths=(TAGS,))
         doc = self.output()
         doc["Reservations"][0]["Instances"][0]["Tags"][1]["Value"] = "raw"
         self.tamper(outputs={self.call_row(self.rows(self.run))["stdout_file"]: body(doc)})
         self.assertFalse(self.check().ok)
 
-    def test_null_a_marker_a_tag_list_of_markers_and_an_empty_list_are_accepted(self):  # AC35
+    def test_null_a_marker_a_tag_list_of_markers_and_an_empty_list_are_accepted(self):
         self.make(instances(None, SECRET_A, tags=self.TAG_LIST))
         checked = self.check()
         self.assertTrue(checked.ok, checked.errors)
@@ -524,7 +524,7 @@ class VerifierTests(VerifierBase):
         self.make({"Reservations": [{"Instances": [{"Description": None}]}]})
         self.assertTrue(self.check().ok)
 
-    def test_a_count_that_differs_from_the_markers_found_is_refused(self):  # AC36
+    def test_a_count_that_differs_from_the_markers_found_is_refused(self):
         for delta in (1, -1):
             self.make()
 
@@ -534,12 +534,12 @@ class VerifierTests(VerifierBase):
             self.tamper(change)
             self.assertFalse(self.check().ok, delta)
 
-    def test_a_marker_the_row_does_not_count_is_refused(self):  # AC36
+    def test_a_marker_the_row_does_not_count_is_refused(self):
         self.make(instances(SECRET_A), paths=(DESC,))
         self.tamper(lambda rows: self.call_row(rows)["withheld"][0].update(count=0))
         self.assertFalse(self.check().ok)
 
-    def test_a_path_that_matched_nothing_in_a_called_read_is_a_warning(self):  # AC37
+    def test_a_path_that_matched_nothing_in_a_called_read_is_a_warning(self):
         self.make(instances(SECRET_A), paths=(DESC, TAGS))
         checked = self.check()
         self.assertTrue(checked.ok, checked.errors)
@@ -547,7 +547,7 @@ class VerifierTests(VerifierBase):
         self.assertIn(TAGS, checked.warnings[0])
         self.assertNotIn(DESC, checked.warnings[0])
 
-    def test_a_path_matched_in_any_call_of_the_run_is_no_warning(self):  # AC37
+    def test_a_path_matched_in_any_call_of_the_run_is_no_warning(self):
         steps = [self.fx.step, dict(self.fx.step, label="again")]
         outputs = [body(instances(SECRET_A)), body(instances(None))]  # counts 1, then 0
         self.go(outputs, steps=steps)
@@ -556,7 +556,7 @@ class VerifierTests(VerifierBase):
         self.assertTrue(checked.ok, checked.errors)
         self.assertEqual(checked.warnings, [])
 
-    def test_a_listed_read_the_run_never_called_gives_no_warning(self):  # AC37
+    def test_a_listed_read_the_run_never_called_gives_no_warning(self):
         both = {READ: [DESC], "iam get-role": ["Role.Description"]}
         _, run, _ = self.go(body(instances(SECRET_A)), profile=self.profile(both))
         profile = self.root / "both"
@@ -568,17 +568,17 @@ class VerifierTests(VerifierBase):
         self.assertTrue(checked.ok, checked.errors)
         self.assertEqual(checked.warnings, [])
 
-    def test_an_empty_output_with_every_path_at_zero_is_accepted(self):  # AC50
+    def test_an_empty_output_with_every_path_at_zero_is_accepted(self):
         self.make(stdout=b"", paths=(DESC, TAGS))
         checked = self.check()
         self.assertTrue(checked.ok, checked.errors)
 
-    def test_an_empty_output_whose_row_counts_a_marker_is_refused(self):  # AC50, AC36
+    def test_an_empty_output_whose_row_counts_a_marker_is_refused(self):
         self.make(stdout=b"", paths=(DESC,))
         self.tamper(lambda rows: self.call_row(rows)["withheld"][0].update(count=1))
         self.assertFalse(self.check().ok)
 
-    def test_a_non_empty_output_that_is_not_one_json_value_is_refused(self):  # AC51
+    def test_a_non_empty_output_that_is_not_one_json_value_is_refused(self):
         # every row counts 0, so a count mismatch cannot be what refuses it
         self.make(instances(None, tags=[]))
         name = self.call_row(self.rows(self.run))["stdout_file"]
@@ -586,13 +586,13 @@ class VerifierTests(VerifierBase):
             self.tamper(outputs={name: data})
             self.assertFalse(self.check().ok, data)
 
-    def test_an_output_that_cannot_be_walked_along_a_path_is_refused(self):  # AC51
+    def test_an_output_that_cannot_be_walked_along_a_path_is_refused(self):
         self.make(instances(None, tags=[]))
         name = self.call_row(self.rows(self.run))["stdout_file"]
         self.tamper(outputs={name: body({"Reservations": "x"})})
         self.assertFalse(self.check().ok)
 
-    def test_a_hop_into_text_that_is_not_json_is_refused(self):  # AC51
+    def test_a_hop_into_text_that_is_not_json_is_refused(self):
         path = "Events[].CloudTrailEvent>requestParameters.description"
         event = json.dumps({"requestParameters": {"other": SECRET_A}})
         self.make({"Events": [{"CloudTrailEvent": event}]}, paths=(path,))  # count 0
@@ -600,7 +600,7 @@ class VerifierTests(VerifierBase):
         self.tamper(outputs={name: body({"Events": [{"CloudTrailEvent": "plain"}]})})
         self.assertFalse(self.check().ok)
 
-    def test_a_marker_inside_a_hop_is_counted_and_a_raw_value_there_is_refused(self):  # AC35
+    def test_a_marker_inside_a_hop_is_counted_and_a_raw_value_there_is_refused(self):
         path = "Events[].CloudTrailEvent>requestParameters.description"
         event = json.dumps({"requestParameters": {"description": SECRET_A}})
         self.make({"Events": [{"CloudTrailEvent": event}]}, paths=(path,))

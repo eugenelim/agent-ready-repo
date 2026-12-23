@@ -112,7 +112,7 @@ An environment owner names, in the tracked profile, the fields each read must ne
 
 ### Fail closed
 
-- [ ] AC19 — For a read with withheld paths, UTF-8 non-empty stdout that is not one JSON value, whatever the exit code, is refused as `unwithholdable-output`.
+- [ ] AC19 — For a read with withheld paths, UTF-8 non-empty stdout that is not one JSON value, or holds a repeated object key at any depth (a `>` hop's string included), whatever the exit code, is refused as `unwithholdable-output`.
 - [ ] AC20 — A `>` hop over a string that parses as one JSON value neither as it is nor after unquoting is refused as `unwithholdable-output`.
 - [ ] AC21 — A `>` hop over a value that is not a string and not `null` is refused as `unwithholdable-output`.
 - [ ] AC22 — A key segment applied to a list or a non-null scalar, at any position in the path, is refused as `unwithholdable-output`.
@@ -170,7 +170,7 @@ The owner approved each default below, with Diagnostics' agreement.
 - **D2 How a read is named.** Default: the plan step's exact `"<service> <verb>"`, no wildcards; a read outside the capture allow-list is an error. Why: the error catches a typo that would withhold nothing.
 - **D3 Field-path syntax.** Default: dot-separated exact, case-sensitive keys; `[]` for every list item; `>` into a JSON string or a percent-encoded JSON string; a path ending at an object or a non-tag list withholds it whole; a tag list keeps its keys and loses its values; keys holding `.`, `[`, `]` or `>` are errors. The case risk (`Tags`, `TagSet`, `TagList`) is covered by the zero-match warning.
 - **D4 Marker.** Default: the value becomes `"<withheld>"` and the key stays.
-- **D6 What "cannot parse" means.** Default: AC19–AC23 refuse only for reads with withheld paths; an absent path, or one that meets or ends at `null`, counts 0; the verifier warns about paths that matched 0 times; a failed call with non-empty stdout is withheld or refused, never written raw.
+- **D6 What "cannot parse" means.** Default: AC19–AC23 refuse only for reads with withheld paths, and a repeated object key counts as unparseable because a parser keeps one copy and the other could hold the value; an absent path, or one that meets or ends at `null`, counts 0; the verifier warns about paths that matched 0 times; a failed call with non-empty stdout is withheld or refused, never written raw.
 - **D7 Which tools apply it.** Default: `capture.py run` only in 1.4.0; the reviewer checks with `capture_verify.py --profile`.
 - **D9 Where a bad setting is reported.** Default: `withhold_errors`, separate from `missing_required`; while it is non-empty every `capture.py run` and `capture_verify.py --profile` refuses, preflight reports it, and every other tool works. It comes only from tracked lines, so a reviewer reproduces it from the tracked profile alone.
 

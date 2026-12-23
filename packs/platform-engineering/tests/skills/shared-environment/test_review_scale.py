@@ -263,10 +263,6 @@ class ScaleTests(unittest.TestCase):
         self.assertLess(self.ratio(e.redact_text), 3)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReviewStepTextTests(unittest.TestCase):
     def test_the_review_step_passes_each_step_file_with_its_own_events(self) -> None:
         """The reviewer is told to pass each step's events file separately."""
@@ -279,3 +275,7 @@ class ReviewStepTextTests(unittest.TestCase):
             "`--events`",
             text,
         )
+
+
+if __name__ == "__main__":
+    unittest.main()

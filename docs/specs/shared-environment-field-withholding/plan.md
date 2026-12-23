@@ -76,3 +76,4 @@ Withholding is one pure step in `capture.py run`, between decode and `redact_tex
 
 - Drafted for owner decisions D1–D4, D6, D7 and D9; names file and kept tag values moved to #1818.
 - 2026-12-22: approved by the owner with defaults D1–D4, D6, D7 and D9; shaping review clean.
+- 2026-12-23: AC19 and D6 amended during implementation review to refuse a repeated object key (fail closed; a parser keeps one copy and the other could hold the withheld value).
