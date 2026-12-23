@@ -1,7 +1,7 @@
 # Plan: Shared environment per-read field withholding
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved
+- **Status:** Done
 - **Repository anchors:** `packs/AGENTS.md` (version bump, pack tests); `guides/AGENTS.md` (job pages, guide lints); the shared-environment plan's conformance constraints (Python 3.9, ruff clean, standard library only).
 
 ## Approach

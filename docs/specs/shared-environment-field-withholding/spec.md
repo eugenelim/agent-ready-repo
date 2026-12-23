@@ -1,6 +1,6 @@
 # Spec: Shared environment per-read field withholding
 
-- **Status:** Approved
+- **Status:** Shipped
 - **Owner:** eugenelim
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** ADR-0071
@@ -83,84 +83,84 @@ An environment owner names, in the tracked profile, the fields each read must ne
 
 ### Profile
 
-- [ ] AC1 — `parse_profile` returns `withhold` as a mapping from the read key `"<service> <verb>"` to a sorted, de-duplicated list of paths, built from tracked lines `- withhold_field: <service> <verb> <path>` (D1, D2).
-- [ ] AC2 — When the local profile matches the environment, a `withhold_field` line in it is listed in `ignored_local_keys` and changes nothing.
-- [ ] AC3 — `withhold_errors` lists every tracked `withhold_field` line whose read is not in the capture allow-list (D2); whose path fails the `formats.md` path grammar, including a key holding `.`, `[`, `]` or `>` (D3); or whose path is a proper segment prefix of another listed path for the same read, or has one (D3).
-- [ ] AC4 — While `withhold_errors` is not empty, `capture.py run` refuses every plan before any call, including a plan whose only read differs from every bad line's (D9).
-- [ ] AC5 — The refusal from `capture.py run` under AC4 and the output of `preflight.py` each list every `withhold_errors` entry.
-- [ ] AC6 — While `withhold_errors` is not empty, `capture_verify.py --profile` refuses (D9).
-- [ ] AC7 — Every tool except `capture.py run`, `capture_verify.py --profile` and `preflight.py`'s listing under AC5 behaves as in 1.3.x with `withhold_field` lines, valid or not (D7, D9).
-- [ ] AC47 — `withhold_errors` entries never add to `missing_required` (D9).
+- [x] AC1 — `parse_profile` returns `withhold` as a mapping from the read key `"<service> <verb>"` to a sorted, de-duplicated list of paths, built from tracked lines `- withhold_field: <service> <verb> <path>` (D1, D2).
+- [x] AC2 — When the local profile matches the environment, a `withhold_field` line in it is listed in `ignored_local_keys` and changes nothing.
+- [x] AC3 — `withhold_errors` lists every tracked `withhold_field` line whose read is not in the capture allow-list (D2); whose path fails the `formats.md` path grammar, including a key holding `.`, `[`, `]` or `>` (D3); or whose path is a proper segment prefix of another listed path for the same read, or has one (D3).
+- [x] AC4 — While `withhold_errors` is not empty, `capture.py run` refuses every plan before any call, including a plan whose only read differs from every bad line's (D9).
+- [x] AC5 — The refusal from `capture.py run` under AC4 and the output of `preflight.py` each list every `withhold_errors` entry.
+- [x] AC6 — While `withhold_errors` is not empty, `capture_verify.py --profile` refuses (D9).
+- [x] AC7 — Every tool except `capture.py run`, `capture_verify.py --profile` and `preflight.py`'s listing under AC5 behaves as in 1.3.x with `withhold_field` lines, valid or not (D7, D9).
+- [x] AC47 — `withhold_errors` entries never add to `missing_required` (D9).
 
 ### Step check
 
-- [ ] AC8 — A step whose read has withheld paths and whose args carry `--query`, or any prefix of it from `--q` up, with or without `=value`, is refused as `query-with-withholding` before any call for it.
-- [ ] AC9 — For a read with no withheld paths, a `--query` step runs and output that is not JSON is not refused by withholding, as in 1.3.x (D6).
-- [ ] AC10 — After a `query-with-withholding` or `unwithholdable-output` refusal no later step runs.
-- [ ] AC49 — A run with a `query-with-withholding` or `unwithholdable-output` refusal ends `invalid`.
+- [x] AC8 — A step whose read has withheld paths and whose args carry `--query`, or any prefix of it from `--q` up, with or without `=value`, is refused as `query-with-withholding` before any call for it.
+- [x] AC9 — For a read with no withheld paths, a `--query` step runs and output that is not JSON is not refused by withholding, as in 1.3.x (D6).
+- [x] AC10 — After a `query-with-withholding` or `unwithholdable-output` refusal no later step runs.
+- [x] AC49 — A run with a `query-with-withholding` or `unwithholdable-output` refusal ends `invalid`.
 
 ### Withholding walk
 
-- [ ] AC11 — `Reservations[].Instances[].Description` replaces that value in every instance with the marker `"<withheld>"` and keeps the key (D4).
-- [ ] AC12 — A `>` hop over a JSON string (`Events[].CloudTrailEvent>requestParameters.description`) withholds the listed value inside it (D3).
-- [ ] AC13 — A `>` hop over a percent-encoded JSON string withholds the listed value inside it (D3).
-- [ ] AC14 — A path that ends at an object, including a tag map, or at a list that is not in tag form, replaces the whole value with the marker (D3).
-- [ ] AC15 — A path that ends at a list in tag form keeps each entry's `Key` and replaces every `Value` with the marker, `count` being the number of values replaced; an empty list is kept as it is and counts 0.
-- [ ] AC16 — A listed path that is absent, meets `null` on the way, or ends at `null` counts 0, leaves the `null` as it is, and is not a refusal (D6).
-- [ ] AC17 — When every path of a call counts 0, its written output equals 1.3.x for the same stdout.
-- [ ] AC18 — Every value not at or under a listed path's end is JSON-equal to the input, a `>` hop string compared by its decoded value.
+- [x] AC11 — `Reservations[].Instances[].Description` replaces that value in every instance with the marker `"<withheld>"` and keeps the key (D4).
+- [x] AC12 — A `>` hop over a JSON string (`Events[].CloudTrailEvent>requestParameters.description`) withholds the listed value inside it (D3).
+- [x] AC13 — A `>` hop over a percent-encoded JSON string withholds the listed value inside it (D3).
+- [x] AC14 — A path that ends at an object, including a tag map, or at a list that is not in tag form, replaces the whole value with the marker (D3).
+- [x] AC15 — A path that ends at a list in tag form keeps each entry's `Key` and replaces every `Value` with the marker, `count` being the number of values replaced; an empty list is kept as it is and counts 0.
+- [x] AC16 — A listed path that is absent, meets `null` on the way, or ends at `null` counts 0, leaves the `null` as it is, and is not a refusal (D6).
+- [x] AC17 — When every path of a call counts 0, its written output equals 1.3.x for the same stdout.
+- [x] AC18 — Every value not at or under a listed path's end is JSON-equal to the input, a `>` hop string compared by its decoded value.
 
 ### Fail closed
 
-- [ ] AC19 — For a read with withheld paths, UTF-8 non-empty stdout that is not one JSON value, or holds a repeated object key at any depth (a `>` hop's string included), whatever the exit code, is refused as `unwithholdable-output`.
-- [ ] AC20 — A `>` hop over a string that parses as one JSON value neither as it is nor after unquoting is refused as `unwithholdable-output`.
-- [ ] AC21 — A `>` hop over a value that is not a string and not `null` is refused as `unwithholdable-output`.
-- [ ] AC22 — A key segment applied to a list or a non-null scalar, at any position in the path, is refused as `unwithholdable-output`.
-- [ ] AC23 — A `[]` segment applied to a value that is not a list and not `null` is refused as `unwithholdable-output`.
-- [ ] AC24 — No output file is written for a call refused as `unwithholdable-output`.
-- [ ] AC25 — `capture_verify.py` accepts a chain holding a `query-with-withholding` or `unwithholdable-output` refusal as well formed, with no error, and reports `end.status` `invalid`; the same chain with `end.status` set to `valid` is refused.
-- [ ] AC26 — For empty stdout, whatever the exit code, the call is not refused and its output file equals 1.3.x.
-- [ ] AC27 — The row for an empty-stdout call of a read with withheld paths lists every path with count 0.
-- [ ] AC28 — A call with a non-zero exit code and non-empty JSON stdout is withheld as a successful one is.
-- [ ] AC48 — For a read with withheld paths, stdout that is not UTF-8 is refused as `unredactable-output`, not `unwithholdable-output`.
+- [x] AC19 — For a read with withheld paths, UTF-8 non-empty stdout that is not one JSON value, or holds a repeated object key at any depth (a `>` hop's string included), whatever the exit code, is refused as `unwithholdable-output`.
+- [x] AC20 — A `>` hop over a string that parses as one JSON value neither as it is nor after unquoting is refused as `unwithholdable-output`.
+- [x] AC21 — A `>` hop over a value that is not a string and not `null` is refused as `unwithholdable-output`.
+- [x] AC22 — A key segment applied to a list or a non-null scalar, at any position in the path, is refused as `unwithholdable-output`.
+- [x] AC23 — A `[]` segment applied to a value that is not a list and not `null` is refused as `unwithholdable-output`.
+- [x] AC24 — No output file is written for a call refused as `unwithholdable-output`.
+- [x] AC25 — `capture_verify.py` accepts a chain holding a `query-with-withholding` or `unwithholdable-output` refusal as well formed, with no error, and reports `end.status` `invalid`; the same chain with `end.status` set to `valid` is refused.
+- [x] AC26 — For empty stdout, whatever the exit code, the call is not refused and its output file equals 1.3.x.
+- [x] AC27 — The row for an empty-stdout call of a read with withheld paths lists every path with count 0.
+- [x] AC28 — A call with a non-zero exit code and non-empty JSON stdout is withheld as a successful one is.
+- [x] AC48 — For a read with withheld paths, stdout that is not UTF-8 is refused as `unredactable-output`, not `unwithholdable-output`.
 
 ### Leaks and order
 
-- [ ] AC29 — With a fixture whose withheld values share no 4-character run with any other byte the run or seal writes, no 4-character run of a withheld value appears in: any file of the run folder, the chain included; any file of the seal folder, `SEAL.json` included; the `errors` and `warnings` the run returns; or the stdout and stderr of `capture.py run`, `capture.py seal` and `capture_verify.py --profile`.
-- [ ] AC30 — A withheld value that holds a credential becomes the marker, with no redaction token in its place, and withheld values are not counted in `redactions`.
+- [x] AC29 — With a fixture whose withheld values share no 4-character run with any other byte the run or seal writes, no 4-character run of a withheld value appears in: any file of the run folder, the chain included; any file of the seal folder, `SEAL.json` included; the `errors` and `warnings` the run returns; or the stdout and stderr of `capture.py run`, `capture.py seal` and `capture_verify.py --profile`.
+- [x] AC30 — A withheld value that holds a credential becomes the marker, with no redaction token in its place, and withheld values are not counted in `redactions`.
 
 ### Chain
 
-- [ ] AC31 — Each `call` row of a read with withheld paths carries `withheld`, a list of `{path, count}` sorted by path, one entry per path; a read without withheld paths carries no `withheld`.
-- [ ] AC32 — `begin` carries `withhold_sha256`, the SHA-256 of the canonical JSON of the `withhold` mapping, when any `withhold_field` is set, and no such field otherwise.
+- [x] AC31 — Each `call` row of a read with withheld paths carries `withheld`, a list of `{path, count}` sorted by path, one entry per path; a read without withheld paths carries no `withheld`.
+- [x] AC32 — `begin` carries `withhold_sha256`, the SHA-256 of the canonical JSON of the `withhold` mapping, when any `withhold_field` is set, and no such field otherwise.
 
 ### Verifier
 
-- [ ] AC33 — `capture_verify.py --profile P` refuses a chain whose `withhold_sha256` differs from P's, is absent while P sets `withhold_field`, or is present while P sets none.
-- [ ] AC34 — It refuses a `call` row whose `withheld` paths differ from P's paths for that row's read.
-- [ ] AC35 — It refuses an output holding, at a listed path, anything other than the marker, `null`, or a tag-form list whose every `Value` is the marker (an empty list included).
-- [ ] AC36 — It refuses a row whose `count` differs from the number of markers found at that path in its output.
-- [ ] AC37 — It lists, as a warning, each listed path of a read the run called at least once whose summed `count` across the run is 0 (D6).
-- [ ] AC50 — It accepts an empty output file whose row lists every path with count 0.
-- [ ] AC51 — It refuses a row carrying `withheld` whose output is non-empty and is not one JSON value, or cannot be walked along a listed path under AC19–AC23.
+- [x] AC33 — `capture_verify.py --profile P` refuses a chain whose `withhold_sha256` differs from P's, is absent while P sets `withhold_field`, or is present while P sets none.
+- [x] AC34 — It refuses a `call` row whose `withheld` paths differ from P's paths for that row's read.
+- [x] AC35 — It refuses an output holding, at a listed path, anything other than the marker, `null`, or a tag-form list whose every `Value` is the marker (an empty list included).
+- [x] AC36 — It refuses a row whose `count` differs from the number of markers found at that path in its output.
+- [x] AC37 — It lists, as a warning, each listed path of a read the run called at least once whose summed `count` across the run is 0 (D6).
+- [x] AC50 — It accepts an empty output file whose row lists every path with count 0.
+- [x] AC51 — It refuses a row carrying `withheld` whose output is non-empty and is not one JSON value, or cannot be walked along a listed path under AC19–AC23.
 
 ### Records and guidance
 
-- [ ] AC38 — `references/formats.md` defines once each: `withhold_field`; `withhold_errors`; the path grammar; tag form (a list whose every item is an object with string `Key` and `Value`; an empty list is in tag form; a list with any other item is withheld whole); `withheld` with its `count`; "matched" as a summed `count` above 0; `withhold_sha256`; `query-with-withholding`; `unwithholdable-output`; and the statement that `plan.json` and `argv` are written as given, outside withholding.
-- [ ] AC39 — `SKILL.md` and `references/observe.md` name `withhold_field`, and `references/review.md` names `capture_verify.py --profile` as the withholding check (D7).
-- [ ] AC40 — `references/review.md` states that `tag_coverage.py` cannot judge lanes from a capture whose `Tags` are withheld, and that a lane check needs a capture of a read whose `Tags` are not withheld.
+- [x] AC38 — `references/formats.md` defines once each: `withhold_field`; `withhold_errors`; the path grammar; tag form (a list whose every item is an object with string `Key` and `Value`; an empty list is in tag form; a list with any other item is withheld whole); `withheld` with its `count`; "matched" as a summed `count` above 0; `withhold_sha256`; `query-with-withholding`; `unwithholdable-output`; and the statement that `plan.json` and `argv` are written as given, outside withholding.
+- [x] AC39 — `SKILL.md` and `references/observe.md` name `withhold_field`, and `references/review.md` names `capture_verify.py --profile` as the withholding check (D7).
+- [x] AC40 — `references/review.md` states that `tag_coverage.py` cannot judge lanes from a capture whose `Tags` are withheld, and that a lane check needs a capture of a read whose `Tags` are not withheld.
 
 ### Published docs
 
-- [ ] AC41 — `guides/platform-engineering/how-to/operate-a-shared-environment.md` has the H2 headings `Account for Session Manager sessions` and `Withhold fields from captures`, and links `../reference/shared-environment-profile.md`.
-- [ ] AC42 — `guides/platform-engineering/reference/shared-environment-profile.md` has these H2 headings, each section naming its settings: `Lanes` (`lane`, `isolation`, `budget`, `budget_period`); `Spend cap` (`cap`, `cap_window`); `Kept session prefix` (`keep_session_prefix`); `Records bucket` (`records_bucket`); `Inventory age` (`inventory_max_age_hours`); `Session accounting` (booking `expected_events`); `Listed values file` (`--listed-values-file`); `Withheld fields` (`withhold_field`).
-- [ ] AC43 — The shared-environment entries in the pack `README.md`, `JOURNEY.md`, `web/src/content/journeys/platform-engineering.md` and `web/src/content/packs/platform-engineering.md` name session accounting and field withholding.
-- [ ] AC44 — `python3 tools/build-site.py`, `validate_guides.py`, `check-guide-index.py`, `lint-guide-titles.py`, `lint-web-journey-parity.py` and `lint-site-scope-parity.py` exit 0.
+- [x] AC41 — `guides/platform-engineering/how-to/operate-a-shared-environment.md` has the H2 headings `Account for Session Manager sessions` and `Withhold fields from captures`, and links `../reference/shared-environment-profile.md`.
+- [x] AC42 — `guides/platform-engineering/reference/shared-environment-profile.md` has these H2 headings, each section naming its settings: `Lanes` (`lane`, `isolation`, `budget`, `budget_period`); `Spend cap` (`cap`, `cap_window`); `Kept session prefix` (`keep_session_prefix`); `Records bucket` (`records_bucket`); `Inventory age` (`inventory_max_age_hours`); `Session accounting` (booking `expected_events`); `Listed values file` (`--listed-values-file`); `Withheld fields` (`withhold_field`).
+- [x] AC43 — The shared-environment entries in the pack `README.md`, `JOURNEY.md`, `web/src/content/journeys/platform-engineering.md` and `web/src/content/packs/platform-engineering.md` name session accounting and field withholding.
+- [x] AC44 — `python3 tools/build-site.py`, `validate_guides.py`, `check-guide-index.py`, `lint-guide-titles.py`, `lint-web-journey-parity.py` and `lint-site-scope-parity.py` exit 0.
 
 ### Release
 
-- [ ] AC45 — `pack.toml` and `.claude-plugin/plugin.json` carry `1.4.0`, and the roster pin passes.
-- [ ] AC46 — `python3 tools/changelog.py validate`, `make lint-ruff lint-mypy` and `make precheck` exit 0.
+- [x] AC45 — `pack.toml` and `.claude-plugin/plugin.json` carry `1.4.0`, and the roster pin passes.
+- [x] AC46 — `python3 tools/changelog.py validate`, `make lint-ruff lint-mypy` and `make precheck` exit 0.
 
 ## Decisions
 

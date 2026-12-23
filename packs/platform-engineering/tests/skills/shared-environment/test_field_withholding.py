@@ -396,14 +396,20 @@ class WalkerTests(unittest.TestCase):
             with self.assertRaises(e.UnwithholdableOutput, msg=hop):
                 e.withhold_output(doc, paths)
 
-    def test_a_consistently_encoded_hop_verifies_after_withholding(self):
-        """A hop encoded one way throughout is rewritten so the verifier reads it back."""
-        hop = quote(json.dumps({"Secret": "s3cr3t", "a": "b,c", "k\u00e4y": "v"}), safe='{}":, ')
+    def test_an_encode_uri_style_hop_is_rewritten_and_verifies(self):
+        """A hop encoded with `:` and `,` left raw, as encodeURI-style encoders write it, takes
+        the encoded branch, is rewritten, and reads back the same for the verifier."""
+        document = {"Secret": "s3cr3t", "a": "b,c", "k\u00e4y": "v", "n": {"Other": "keep-qzvk"}}
+        hop = quote(json.dumps(document), safe=":,")
+        self.assertTrue(hop.startswith("%7B"))
+        self.assertFalse(e._json_value(hop)[0])  # only readable after unquoting
         doc = json.dumps({"Doc": hop})
         out, withheld = e.withhold_output(doc, ["Doc>Secret"])
         self.assertEqual(withheld, [{"path": "Doc>Secret", "count": 1}])
         self.assertNotIn("s3cr3t", out)
         self.assertEqual(e.withheld_counts(out, ["Doc>Secret"]), withheld)
+        rewritten = json.loads(unquote(json.loads(out)["Doc"]))
+        self.assertEqual(rewritten, {**document, "Secret": e.WITHHELD_MARKER})
 
     def test_a_percent_encoded_hop_withholds_the_value_and_stays_encoded(self):
         inner = {"Statement": [{"Sid": "words and more", "Effect": "Allow"}]}
