@@ -1617,6 +1617,59 @@ class WidenedRedactionTests(unittest.TestCase):
             self.assertNotIn("ci-window", out)
 
 
+class StreamUrlValueTests(unittest.TestCase):
+    """A session ID after `data-channel/` in a `streamUrl` value is redacted whatever the URL
+    shape (#1827)."""
+
+    VALUES = (
+        "wss://ssmmessages.test-region.amazonaws.com/v1/data-channel/" + RAW + "?role=p",
+        "ssmmessages.test-region.amazonaws.com/v1/data-channel/" + RAW,
+        "data-channel/" + RAW,
+    )
+
+    def test_every_value_shape_is_redacted_and_reported(self):
+        for value in self.VALUES:
+            for text in (
+                json.dumps({"streamUrl": value}),
+                json.dumps({"StreamUrl": value}),
+                "streamUrl: " + value,
+                "StreamUrl: '" + value + "'",
+                json.dumps({"CloudTrailEvent": json.dumps({"responseElements": {"streamUrl": value}})}),
+                "||  StreamUrl  |  " + value + "  ||",
+                "streamUrl:\n" + " " * 70 + value,
+                "streamUrl:\n" + " " * 70 + '"' + value + '"',
+                "||  StreamUrl" + " " * 70 + "|  " + value + "  ||",
+                '"streamUrl" : "' + value + '"',
+            ):
+                with self.subTest(text=text[:60]):
+                    out, count = e.redact_text(text)
+                    self.assertEqual(count, 1)
+                    self.assertNotIn("alice", out)
+                    self.assertIn(SUFFIX, out)
+                    self.assertTrue(e.scan_text(text))
+
+    def test_the_reach_from_the_key_is_exact(self):
+        """At most STREAM_URL_REACH characters may sit between the key and `data-channel/`."""
+        reach = e.STREAM_URL_REACH
+        for gap, redacted in ((reach, True), (reach + 1, False)):
+            text = "streamUrl:" + " " * (gap - 1) + "data-channel/" + RAW
+            with self.subTest(gap=gap):
+                self.assertEqual(e.redact_text(text)[1], 1 if redacted else 0)
+
+    def test_another_key_or_free_text_is_left_alone(self):
+        for text in (
+            json.dumps({"note": "data-channel/" + RAW}),
+            "the data-channel/" + RAW + " words",
+            "the streamUrl data-channel/" + RAW + " words",
+            "the streamUrl; data-channel/" + RAW + " words",
+            json.dumps({"streamUrlNote": "data-channel/" + RAW}),
+            json.dumps({"upstreamUrl": "data-channel/" + RAW}),
+            "myStreamUrl: data-channel/" + RAW,
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(e.redact_text(text), (text, 0))
+
+
 class DocsTests(unittest.TestCase):
     def test_skill_names_the_tools_and_the_explain_check(self):
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")

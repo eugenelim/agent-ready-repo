@@ -1547,10 +1547,10 @@ SESSION_ID_TEXT = re.compile(
     + r"(?![A-Za-z0-9])",
     re.I,
 )
-# A `data-channel/` path labels a session ID inside a URL (a JSON or YAML `streamUrl`, a bare
-# `wss://` link); the bare words `data-channel/` in free text do not. Matching starts at the
-# segment, and `_in_url` looks back for the URL, so each input character is read a bounded number
-# of times.
+# A `data-channel/` path labels a session ID inside a URL (a bare `wss://` link) or inside any
+# `streamUrl` value, whatever its shape; the bare words `data-channel/` in free text do not.
+# Matching starts at the segment, and `_in_url` and `_in_stream_url` look back a bounded distance,
+# so each input character is read a bounded number of times.
 SESSION_STREAM = re.compile(r"data-channel/" + SESSION_PREFIX + r"(?![A-Za-z0-9])", re.I)
 URL_STOPS = " \t\r\n\"'<>"
 
@@ -1561,6 +1561,38 @@ def _in_url(text: str, at: int) -> bool:
     start = max(0, at - 2048)
     stop = max(text.rfind(c, start, at) for c in URL_STOPS)
     return text.find("://", max(start, stop + 1), at) != -1
+
+
+# At most this many characters may sit between a `streamUrl` key and `data-channel/`.
+STREAM_URL_REACH = 2048
+WHITESPACE = " \t\r\n"
+
+
+def _in_stream_url(text: str, at: int) -> bool:
+    """True when `at` lies in a `streamUrl` value: walking back from `at`, the token holding it is
+    preceded by an optional opening quote, whitespace, a `:` (JSON or YAML) or a `|` (a CLI
+    key/value table row), whitespace, an optional closing quote and a key that is exactly
+    `streamUrl` in any letter case, with at most STREAM_URL_REACH characters between the key and
+    `at`."""
+    floor = max(0, at - STREAM_URL_REACH - 1)  # the key's last character may sit here
+    stop = max(text.rfind(c, floor, at) for c in URL_STOPS)
+    if stop < 0:
+        return False
+    k = stop
+    if text[k] in "\"'":
+        k -= 1
+    while k >= floor and text[k] in WHITESPACE:
+        k -= 1
+    if k < floor or text[k] not in ":|":
+        return False
+    k -= 1
+    while k >= floor and text[k] in WHITESPACE:
+        k -= 1
+    if k >= floor and text[k] in "\"'":
+        k -= 1
+    if k < max(floor, 8) or text[k - 8 : k + 1].lower() != "streamurl":
+        return False
+    return k == 8 or not (text[k - 9].isalnum() or text[k - 9] in "_-")
 
 
 SESSION_RESOURCE = re.compile(
@@ -1770,7 +1802,11 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
                     and _issuer_role(norm, m, value)
                 )
                 or _kept_session(pattern, m, g, keep_prefix, mapping, text)
-                or (pattern is SESSION_STREAM and not _in_url(norm, m.start()))
+                or (
+                    pattern is SESSION_STREAM
+                    and not _in_url(norm, m.start())
+                    and not _in_stream_url(norm, m.start())
+                )
             ):
                 continue
             add(*m.span(g), kind, "name")
