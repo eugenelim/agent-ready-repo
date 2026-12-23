@@ -231,6 +231,9 @@ def run_capture(
             raise ValueError()
         base = None if isinstance(profile, dict) else e.safe_path(profile).parent
         profile = e.parse_profile(profile) if not isinstance(profile, dict) else profile
+        if profile.get("withhold_errors"):
+            # A bad setting could withhold less than the owner meant, so no plan runs under it.
+            return Report(errors=list(profile["withhold_errors"]))
         # A lane profile needs the user's observer binding row before any call; a named row is
         # always checked.
         if binding_row is not None or is_lane_profile(profile):

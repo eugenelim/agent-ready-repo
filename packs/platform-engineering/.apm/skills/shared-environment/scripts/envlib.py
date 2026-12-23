@@ -12,6 +12,7 @@ import re
 import stat
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 MAX_LINE = 1 << 20
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -939,6 +940,7 @@ def parse_profile(path):
                     "redact_value",
                     "lane",
                     "keep_session_prefix",
+                    "withhold_field",
                 ):
                     values.setdefault(key, []).append(value)
                 else:
@@ -952,6 +954,10 @@ def parse_profile(path):
     kept = values.pop("keep_session_prefix", [])
     values["keep_session_prefix"] = (
         kept[0] if len(kept) == 1 and KEEP_PREFIX.fullmatch(kept[0]) else None
+    )
+    # Withholding only narrows what a capture keeps, so it comes from tracked lines alone.
+    values["withhold"], values["withhold_errors"] = _withhold_settings(
+        values.pop("withhold_field", [])
     )
     for key in ("never_touch", "deadline", "redact_value"):
         values.setdefault(key, [])
@@ -1001,7 +1007,7 @@ def parse_profile(path):
                 local_values = {}
                 own_lane = None
             for key, value in local_values.items():
-                if key == "keep_session_prefix":
+                if key in ("keep_session_prefix", "withhold_field"):
                     ignored.append(key)
                 elif key in ("never_touch", "deadline"):
                     values[key] = list(
@@ -1083,6 +1089,160 @@ def parse_profile(path):
         missing.append("keep_session_prefix")
     values["missing_required"] = list(dict.fromkeys(missing))
     return values
+
+
+WITHHELD_MARKER = "<withheld>"
+# One item of a withhold path: a key (no whitespace, control character, '.', '[', ']' or '>'),
+# then any number of '[]' list steps. Only a part's first item may be '[]' steps alone.
+_WITHHOLD_ITEM = re.compile(r"([^\x00-\x20\x7f.\[\]>]*)((?:\[\])*)")
+
+
+def withhold_path_steps(path: str) -> list:
+    """Split a withhold path into steps: a key, "[]" for each list item, ">" for a string hop.
+
+    Raises ValueError for a path outside the grammar.
+    """
+    steps: list = []
+    for number, part in enumerate(path.split(">")):
+        if number:
+            steps.append(">")
+        for index, item in enumerate(part.split(".")):
+            match = _WITHHOLD_ITEM.fullmatch(item)
+            if not match or not item or (not match.group(1) and index):
+                raise ValueError("invalid input")
+            if match.group(1):
+                steps.append(match.group(1))
+            steps.extend(["[]"] * (len(match.group(2)) // 2))
+    return steps
+
+
+def _withhold_settings(lines: list) -> tuple:
+    """Read `<service> <verb> <path>` lines into ({read: sorted paths}, [error text])."""
+    import aws_adapter  # the allow-list lives there, and it imports this module
+
+    settings: dict = {}
+    errors: list = []
+    steps: dict = {}
+    for line in lines:
+        parts = line.split(None, 2)
+        if len(parts) != 3:
+            errors.append("withhold_field " + line + ": expected <service> <verb> <path>")
+            continue
+        read = parts[0] + " " + parts[1]
+        if (parts[0], parts[1]) not in aws_adapter.ALLOW:
+            errors.append("withhold_field " + line + ": the read is not one a capture may call")
+            continue
+        try:
+            steps[read, parts[2]] = withhold_path_steps(parts[2])
+        except ValueError:
+            errors.append("withhold_field " + line + ": the path is outside the path grammar")
+            continue
+        settings.setdefault(read, set()).add(parts[2])
+    for line in lines:
+        parts = line.split(None, 2)
+        if len(parts) == 3 and (parts[0] + " " + parts[1], parts[2]) in steps:
+            mine = steps[parts[0] + " " + parts[1], parts[2]]
+            if any(
+                other != mine and (other[: len(mine)] == mine or mine[: len(other)] == other)
+                for (read, _), other in steps.items()
+                if read == parts[0] + " " + parts[1]
+            ):
+                errors.append("withhold_field " + line + ": the path overlaps another path")
+    return {read: sorted(paths) for read, paths in settings.items()}, list(dict.fromkeys(errors))
+
+
+class UnwithholdableOutput(ValueError):
+    """A read's output cannot be walked along a withheld path for certain."""
+
+
+def _json_value(text: str):
+    """(True, value) when `text` is one JSON value, else (False, None). No NaN or Infinity."""
+
+    def refuse(_constant):
+        raise ValueError("invalid input")
+
+    try:
+        return True, json.loads(text, parse_constant=refuse)
+    except (ValueError, RecursionError):
+        return False, None
+
+
+def _is_tag_list(value) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(x, dict) and isinstance(x.get("Key"), str) and isinstance(x.get("Value"), str)
+        for x in value
+    )
+
+
+def _hide(value) -> tuple:
+    """Withhold the value at a path's end: tag values only for a tag list, else the whole value."""
+    if _is_tag_list(value):
+        return [dict(x, Value=WITHHELD_MARKER) for x in value], len(value)
+    return WITHHELD_MARKER, 1
+
+
+def _walk(value, steps: list) -> tuple:
+    """(new value, count) after withholding along `steps`; None is left alone, counting 0."""
+    if value is None:
+        return value, 0
+    if not steps:
+        return _hide(value)
+    head, rest = steps[0], steps[1:]
+    if head == "[]":
+        if not isinstance(value, list):
+            raise UnwithholdableOutput("a list step met a value that is not a list")
+        walked = [_walk(x, rest) for x in value]
+        return [x[0] for x in walked], sum(x[1] for x in walked)
+    if head == ">":
+        if not isinstance(value, str):
+            raise UnwithholdableOutput("a string hop met a value that is not a string")
+        parsed, document = _json_value(value)
+        quoted = False
+        if not parsed:
+            parsed, document = _json_value(unquote(value))
+            quoted = True
+        if not parsed:
+            raise UnwithholdableOutput("a string hop met a string that is not JSON")
+        walked, count = _walk(document, rest)
+        if not count:
+            return value, 0
+        text = json.dumps(walked, ensure_ascii=False, separators=(",", ":"))
+        return (quote(text, safe="") if quoted else text), count
+    if not isinstance(value, dict):
+        raise UnwithholdableOutput("a key step met a value that is not an object")
+    if head not in value:
+        return value, 0
+    walked, count = _walk(value[head], rest)
+    return {**value, head: walked} if count else value, count
+
+
+def withhold_output(text: str, paths: list) -> tuple:
+    """Replace the values at `paths` in one read's stdout with a fixed marker, in memory.
+
+    Returns (text, withheld): `withheld` lists {path, count} once per path, sorted by path, where
+    count is the number of values replaced. Text no path matched comes back as it was; any other
+    is re-emitted as indented JSON. Empty text is allowed and matches nothing. Raises
+    UnwithholdableOutput when the text is not one JSON value or a path cannot be followed, and
+    ValueError for a path outside the grammar. Its messages never hold part of the text.
+    """
+    ordered = sorted(set(paths))
+    steps = {path: withhold_path_steps(path) for path in ordered}
+    if text == "":
+        return text, [{"path": path, "count": 0} for path in ordered]
+    parsed, document = _json_value(text)
+    if not parsed:
+        raise UnwithholdableOutput("output is not one JSON value")
+    withheld = []
+    try:
+        for path in ordered:
+            document, count = _walk(document, steps[path])
+            withheld.append({"path": path, "count": count})
+        if not any(x["count"] for x in withheld):
+            return text, withheld
+        result = json.dumps(document, indent=4, ensure_ascii=False)
+    except RecursionError:
+        raise UnwithholdableOutput("output is nested too deeply") from None
+    return result + ("\n" if text.endswith("\n") else ""), withheld
 
 
 KEEP_PREFIX = re.compile(r"[a-z][a-z0-9]{1,15}-")

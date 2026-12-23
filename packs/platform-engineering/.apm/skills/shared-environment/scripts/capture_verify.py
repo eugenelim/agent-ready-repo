@@ -50,14 +50,24 @@ def check_lane_binding(begin, lane, decisions, journal):
         raise ValueError()
 
 
-def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, sealing=False):
+def verify_capture(
+    run_dir, plan=None, lane=None, decisions=None, journal=None, sealing=False, profile=None
+):
     """Verify a capture chain.
+
+    A `profile` (a path or a parsed mapping) with a bad `withhold_field` line refuses the check
+    and lists each entry.
 
     `sealing` (the observer sealing its own run) checks the chain only: a lane capture's binding
     is the reviewer's check.
     """
     r = e.Report()
     try:
+        if profile is not None:
+            settings = profile if isinstance(profile, dict) else e.parse_profile(profile)
+            if settings.get("withhold_errors"):
+                r.errors.extend(settings["withhold_errors"])
+                return r
         root = e.safe_path(run_dir)
         data = e.read_bytes(root / "chain.jsonl")
         if not data.endswith(b"\n"):
@@ -196,9 +206,12 @@ def main():
     p.add_argument("--lane")
     p.add_argument("--decisions")
     p.add_argument("--journal")
+    p.add_argument("--profile")
     p.add_argument("--json", action="store_true")
     args = p.parse_args()
-    r = verify_capture(args.run_dir, args.plan, args.lane, args.decisions, args.journal)
+    r = verify_capture(
+        args.run_dir, args.plan, args.lane, args.decisions, args.journal, profile=args.profile
+    )
     print(r.to_json())
     return int(not r.ok)
 
