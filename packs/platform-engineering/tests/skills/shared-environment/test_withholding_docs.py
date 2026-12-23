@@ -56,6 +56,8 @@ class SkillTextTests(unittest.TestCase):
         )
         self.assertIn("walks an object as a one-item list that stays an object", formats)
         self.assertIn("is withheld whole, keys included", formats)
+        self.assertIn("such as `Statement[].Resource`, refuses", formats)
+        self.assertIn("a tag map under another name, such as `TagsToAdd`", formats)
         self.assertIn("carries the stream name in `logStreamName` and again inside `arn`", formats)
         self.assertIn(
             "session accounting needs a `lookup-events` capture with none of those fields withheld",

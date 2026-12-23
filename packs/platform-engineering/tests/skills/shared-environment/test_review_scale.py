@@ -527,6 +527,22 @@ class CaptureCoverageTests(EventsFilesTests):
         steps = sm.lookup_steps(seal, e.parse_profile(self.profile))[2]
         self.assertEqual(len(steps[0][3]), 4)
 
+    def test_a_stored_output_is_read_up_to_twice_the_capture_limit(self):
+        """Withholding markers can make a stored output longer than the stdout it replaced."""
+        self.assertEqual(e.CAPTURE_FILE_LIMIT, 2 * e.CAPTURE_STDOUT_LIMIT)
+        seal = self.capture([WIN], pad=1000)
+        size = Path(self.step_files(seal)[0]).stat().st_size
+        live = sm.e
+        with mock.patch.object(live, "CAPTURE_STDOUT_LIMIT", size - 1), mock.patch.object(
+            live, "CAPTURE_FILE_LIMIT", size
+        ):
+            steps = sm.lookup_steps(seal, e.parse_profile(self.profile))[2]
+            self.assertEqual(len(steps[0][3]), 4)
+        with mock.patch.object(live, "CAPTURE_FILE_LIMIT", size - 1), self.assertRaises(
+            ValueError
+        ):
+            sm.lookup_steps(seal, e.parse_profile(self.profile))
+
     def test_usage(self):
         seal = self.capture([WIN])
         events = self.events_file([self.row("a")])
