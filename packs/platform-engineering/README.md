@@ -36,7 +36,7 @@ Ask your agent to “harden the worker image and prove the removed packages are 
 - **`reconcile-iac`** audits plan-visible drift and checks infrastructure diffs. It never applies on its own; resources outside Terraform state are outside its audit.
 - **`prepare-release-handoff`** collects existing evidence into a candidate or reports named gaps. It runs no build, test, plan or fetch.
 - **`release-loop`** drives release admission, focused review and authorized temporary deployment with a round cap, a cost budget and cleanup checks.
-- **`shared-environment`** runs live work in a long-lived shared AWS account in one bound role: owner, observer or reviewer. Each person works in their own lane, every change needs the user's direct go, and evidence is redacted and sealed write-once.
+- **`shared-environment`** runs live work in a long-lived shared AWS account in one bound role: owner, observer or reviewer. Each person works in their own lane, every change needs the user's direct go, and evidence is redacted and sealed write-once. A booked window's Session Manager sessions can be accounted for (session accounting), and a tracked profile can name fields (field withholding) that a capture replaces with a marker before anything is written.
 - **`define-slo`** writes an OpenSLO YAML document at `slos/<service>.yaml` for release error-budget checks.
 
 The **`release-lead`** agent runs the release loop. **`release-reliability-reviewer`** and **`release-security-reviewer`** check the admitted candidate against their focused checklists.

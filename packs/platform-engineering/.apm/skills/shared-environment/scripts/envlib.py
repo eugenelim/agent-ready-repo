@@ -10,10 +10,17 @@ import math
 import os
 import re
 import stat
+from bisect import bisect_left
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 MAX_LINE = 1 << 20
+# The most stdout one capture call may keep. Withholding and redaction can lengthen what is
+# stored, so a reader of a capture's outputs allows twice that before it refuses.
+CAPTURE_STDOUT_LIMIT = 64 << 20
+CAPTURE_FILE_LIMIT = 2 * CAPTURE_STDOUT_LIMIT
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{2,255}")
 
@@ -43,7 +50,7 @@ def valid_time(s):
         return False
 
 
-def load_json_line(raw):
+def load_json_line(raw, limit=MAX_LINE):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -56,7 +63,7 @@ def load_json_line(raw):
         raise ValueError()
 
     try:
-        if not isinstance(raw, bytes) or len(raw) > MAX_LINE:
+        if not isinstance(raw, bytes) or len(raw) > limit:
             raise ValueError()
         obj = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
         if not isinstance(obj, dict):
@@ -939,6 +946,7 @@ def parse_profile(path):
                     "redact_value",
                     "lane",
                     "keep_session_prefix",
+                    "withhold_field",
                 ):
                     values.setdefault(key, []).append(value)
                 else:
@@ -952,6 +960,10 @@ def parse_profile(path):
     kept = values.pop("keep_session_prefix", [])
     values["keep_session_prefix"] = (
         kept[0] if len(kept) == 1 and KEEP_PREFIX.fullmatch(kept[0]) else None
+    )
+    # Withholding only narrows what a capture keeps, so it comes from tracked lines alone.
+    values["withhold"], values["withhold_errors"] = _withhold_settings(
+        values.pop("withhold_field", [])
     )
     for key in ("never_touch", "deadline", "redact_value"):
         values.setdefault(key, [])
@@ -1001,7 +1013,7 @@ def parse_profile(path):
                 local_values = {}
                 own_lane = None
             for key, value in local_values.items():
-                if key == "keep_session_prefix":
+                if key in ("keep_session_prefix", "withhold_field"):
                     ignored.append(key)
                 elif key in ("never_touch", "deadline"):
                     values[key] = list(
@@ -1083,6 +1095,280 @@ def parse_profile(path):
         missing.append("keep_session_prefix")
     values["missing_required"] = list(dict.fromkeys(missing))
     return values
+
+
+WITHHELD_MARKER = "<withheld>"
+# One item of a withhold path: a key (no whitespace, control character, '.', '[', ']' or '>'),
+# then any number of '[]' list steps. Only a part's first item may be '[]' steps alone.
+_WITHHOLD_ITEM = re.compile(r"([^\x00-\x20\x7f.\[\]>]*)((?:\[\])*)")
+
+
+def withhold_path_steps(path: str) -> list:
+    """Split a withhold path into steps: a key, "[]" for each list item, ">" for a string hop.
+
+    Raises ValueError for a path outside the grammar.
+    """
+    steps: list = []
+    for number, part in enumerate(path.split(">")):
+        if number:
+            steps.append(">")
+        for index, item in enumerate(part.split(".")):
+            match = _WITHHOLD_ITEM.fullmatch(item)
+            if not match or not item or (not match.group(1) and index):
+                raise ValueError("invalid input")
+            if match.group(1):
+                steps.append(match.group(1))
+            steps.extend(["[]"] * (len(match.group(2)) // 2))
+    return steps
+
+
+# Tag fields: AWS returns each either as a tag list or as a tag map, and a map under a `[]` step
+# cannot be told from one item. A path may not follow the field with `[]`; ending at the field
+# withholds a map whole.
+TAG_FIELDS = frozenset({"Tags", "TagSet", "TagList", "tags"})
+
+
+def _withhold_settings(lines: list) -> tuple:
+    """Read `<service> <verb> <path>` lines into ({read: sorted paths}, [error text])."""
+    import aws_adapter  # the allow-list lives there, and it imports this module
+
+    settings: dict = {}
+    errors: list = []
+    steps: dict = {}
+    for line in lines:
+        parts = line.split(None, 2)
+        if len(parts) != 3:
+            errors.append("withhold_field " + line + ": expected <service> <verb> <path>")
+            continue
+        read = parts[0] + " " + parts[1]
+        if (parts[0], parts[1]) not in aws_adapter.ALLOW:
+            errors.append("withhold_field " + line + ": the read is not one a capture may call")
+            continue
+        try:
+            path_steps = withhold_path_steps(parts[2])
+        except ValueError:
+            errors.append("withhold_field " + line + ": the path is outside the path grammar")
+            continue
+        if any(
+            step in TAG_FIELDS and path_steps[i + 1 : i + 2] == ["[]"]
+            for i, step in enumerate(path_steps)
+        ):
+            errors.append("withhold_field " + line + ": a tag field cannot be followed by []")
+            continue
+        steps[read, parts[2]] = path_steps
+        settings.setdefault(read, set()).add(parts[2])
+    for line in lines:
+        parts = line.split(None, 2)
+        if len(parts) == 3 and (parts[0] + " " + parts[1], parts[2]) in steps:
+            # `[]` is left out of the comparison: it walks a single object too, so `A[].B` and
+            # `A.B` can name one member.
+            mine = [s for s in steps[parts[0] + " " + parts[1], parts[2]] if s != "[]"]
+            if any(
+                path != parts[2]
+                and (other[: len(mine)] == mine or mine[: len(other)] == other)
+                for (read, path), other in (
+                    (key, [s for s in value if s != "[]"]) for key, value in steps.items()
+                )
+                if read == parts[0] + " " + parts[1]
+            ):
+                errors.append("withhold_field " + line + ": the path overlaps another path")
+    return {read: sorted(paths) for read, paths in settings.items()}, list(dict.fromkeys(errors))
+
+
+class UnwithholdableOutput(ValueError):
+    """A read's output cannot be walked along a withheld path for certain."""
+
+
+def _unique_keys(pairs: list) -> dict:
+    """Build an object, refusing a repeated key: a parser that keeps the last one would hide the
+    first value from a walk that reports nothing to withhold."""
+    result: dict = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("invalid input")
+        result[key] = value
+    return result
+
+
+def _json_value(text: str):
+    """(True, value) when `text` is one JSON value, else (False, None).
+
+    No NaN or Infinity, and no object with a repeated key, at any depth.
+    """
+
+    def refuse(_constant):
+        raise ValueError("invalid input")
+
+    try:
+        return True, json.loads(text, parse_constant=refuse, object_pairs_hook=_unique_keys)
+    except (ValueError, RecursionError):
+        return False, None
+
+
+def _is_tag_list(value) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(x, dict) and isinstance(x.get("Key"), str) and isinstance(x.get("Value"), str)
+        for x in value
+    )
+
+
+def _hide(value) -> tuple:
+    """Withhold the value at a path's end: tag values only for a tag list, else the whole value."""
+    if _is_tag_list(value):
+        return [dict(x, Value=WITHHELD_MARKER) for x in value], len(value)
+    return WITHHELD_MARKER, 1
+
+
+def _confirm(value) -> tuple:
+    """Check that the value at a path's end is already withheld; (value, count) like `_hide`.
+
+    The end holds the marker, a tag list whose every `Value` is the marker, or null (handled by
+    the caller). Anything else raises UnwithholdableOutput.
+    """
+    if isinstance(value, str) and value == WITHHELD_MARKER:
+        return value, 1
+    if _is_tag_list(value) and all(x["Value"] == WITHHELD_MARKER for x in value):
+        return value, len(value)
+    raise UnwithholdableOutput("a withheld path holds something other than the marker")
+
+
+def _walk(value, steps: list, leaf=_hide) -> tuple:
+    """(new value, count) after `leaf` is applied at the end of `steps`; None is left alone and
+    counts 0."""
+    if value is None:
+        return value, 0
+    if not steps:
+        return leaf(value)
+    head, rest = steps[0], steps[1:]
+    if head == "[]":
+        if isinstance(value, dict):
+            # AWS lets a policy's `Statement` be one object; it is walked as a one-item list and
+            # stays an object. An object holding the key below its top level is refused, since
+            # it is then a map of items. A map of scalars cannot be told from one item: it counts
+            # 0 and is written as it is (see `formats.md` § `Withheld fields`).
+            # A flat object whose key holds a scalar is refused too: a map such as
+            # {"Value": ..., "owner": ...} would otherwise lose one value and seal the rest. The
+            # recheck exempts a key that already holds the marker, which the capture put there.
+            key = rest[0] if rest else None
+            flat = (
+                key in value
+                and not isinstance(value[key], (dict, list))
+                and not (leaf is _confirm and value[key] == WITHHELD_MARKER)
+                and not any(isinstance(v, (dict, list)) for v in value.values())
+            )
+            if key is None or key in ("[]", ">") or flat or _holds_key(list(value.values()), key):
+                raise UnwithholdableOutput("a list step met an object it cannot walk for certain")
+            return _walk(value, rest, leaf)
+        if not isinstance(value, list):
+            raise UnwithholdableOutput("a list step met a value that is not a list or an object")
+        walked = [_walk(x, rest, leaf) for x in value]
+        return [x[0] for x in walked], sum(x[1] for x in walked)
+    if head == ">":
+        if not isinstance(value, str):
+            raise UnwithholdableOutput("a string hop met a value that is not a string")
+        parsed, document = _json_value(value)
+        quoted = False
+        if not parsed:
+            parsed, document = _json_value(unquote(value))
+            quoted = True
+        if not parsed:
+            raise UnwithholdableOutput("a string hop met a string that is not JSON")
+        walked, count = _walk(document, rest, leaf)
+        if not count:
+            return value, 0
+        text = json.dumps(walked, ensure_ascii=False, separators=(",", ":"))
+        if not quoted:
+            return text, count
+        encoded = quote(text, safe=_raw_punctuation(value))
+        # A later path and the verifier must read the rewritten string the way this walk read
+        # the original: only after unquoting, and back to the same document. Keeping punctuation
+        # raw can break that when the original mixed raw and encoded forms of one character.
+        reread = _json_value(unquote(encoded))
+        if _json_value(encoded)[0] or not reread[0] or reread[1] != walked:
+            raise UnwithholdableOutput("a rewritten encoded string would not read back the same")
+        return encoded, count
+    if not isinstance(value, dict):
+        raise UnwithholdableOutput("a key step met a value that is not an object")
+    if head not in value:
+        return value, 0
+    walked, count = _walk(value[head], rest, leaf)
+    return {**value, head: walked} if count else value, count
+
+
+def _holds_key(value, key: str) -> bool:
+    """True when `key` names a member of an object anywhere inside `value`."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if key in item:
+                return True
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
+
+
+def _raw_punctuation(encoded: str) -> str:
+    """The ASCII punctuation a percent-encoded string carries unencoded.
+
+    Re-encoding keeps those characters raw, so the rewritten string keeps the original's
+    shape and every rule that redacts the original still matches its unwithheld parts."""
+    return "".join(
+        sorted({c for c in encoded if c.isascii() and c.isprintable() and not c.isalnum()} - {"%"})
+    )
+
+
+def withhold_output(text: str, paths: list) -> tuple:
+    """Replace the values at `paths` in one read's stdout with a fixed marker, in memory.
+
+    Returns (text, withheld): `withheld` lists {path, count} once per path, sorted by path, where
+    count is the number of values replaced. Text no path matched comes back as it was; any other
+    is re-emitted as indented JSON. Empty text is allowed and matches nothing. Raises
+    UnwithholdableOutput when the text is not one JSON value or a path cannot be followed, and
+    ValueError for a path outside the grammar. Its messages never hold part of the text.
+    """
+    ordered = sorted(set(paths))
+    steps = {path: withhold_path_steps(path) for path in ordered}
+    if text == "":
+        return text, [{"path": path, "count": 0} for path in ordered]
+    parsed, document = _json_value(text)
+    if not parsed:
+        raise UnwithholdableOutput("output is not one JSON value")
+    withheld = []
+    try:
+        for path in ordered:
+            document, count = _walk(document, steps[path])
+            withheld.append({"path": path, "count": count})
+        if not any(x["count"] for x in withheld):
+            return text, withheld
+        result = json.dumps(document, indent=4, ensure_ascii=False)
+    except RecursionError:
+        raise UnwithholdableOutput("output is nested too deeply") from None
+    return result + ("\n" if text.endswith("\n") else ""), withheld
+
+
+def withheld_counts(text: str, paths: list) -> list:
+    """Check that one read's written stdout is withheld at `paths`; return {path, count} per path.
+
+    Every value at a path's end must be the marker, null, or a tag list of markers, and `count`
+    is the number of markers found there. Empty text counts 0 everywhere. Raises
+    UnwithholdableOutput when the text is not one JSON value, a path cannot be followed, or a
+    path's end holds anything else. Its messages never hold part of the text.
+    """
+    ordered = sorted(set(paths))
+    steps = {path: withhold_path_steps(path) for path in ordered}
+    if text == "":
+        return [{"path": path, "count": 0} for path in ordered]
+    parsed, document = _json_value(text)
+    if not parsed:
+        raise UnwithholdableOutput("output is not one JSON value")
+    try:
+        return [
+            {"path": path, "count": _walk(document, steps[path], _confirm)[1]} for path in ordered
+        ]
+    except RecursionError:
+        raise UnwithholdableOutput("output is nested too deeply") from None
 
 
 KEEP_PREFIX = re.compile(r"[a-z][a-z0-9]{1,15}-")
@@ -1392,6 +1678,22 @@ def _kept_session(pattern, m, g, keep_prefix, mapping, text):
     return True
 
 
+def span_overlap_test(spans: list[tuple[int, int]]) -> Callable[[int, int], bool]:
+    """Return a test of whether ``[start, end)`` overlaps any half-open span, in O(log n) each."""
+    ordered = sorted(spans)
+    starts = [a for a, _ in ordered]
+    furthest_end: list[int] = []  # furthest_end[i]: the largest end among the first i + 1 spans
+    for _, b in ordered:
+        furthest_end.append(max(b, furthest_end[-1]) if furthest_end else b)
+
+    def overlaps(start: int, end: int) -> bool:
+        # Some span overlaps when one starts before `end` and the furthest such end passes `start`.
+        before = bisect_left(starts, end)
+        return before > 0 and furthest_end[before - 1] > start
+
+    return overlaps
+
+
 def _matches(text, listed, _raw=False, keep_prefix=None):
     keep_prefix = check_keep_prefix(keep_prefix)
     if len(text) > 64 * (1 << 20) or len(text.encode("utf-8")) > 64 * (1 << 20):
@@ -1493,9 +1795,10 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
         if "::" in norm
         else []
     )
+    overlaps_type = span_overlap_test(type_spans)
     for m in IPV6.finditer(norm):
         run = m[0]
-        if any(a < m.end() and m.start() < b for a, b in type_spans):
+        if overlaps_type(m.start(), m.end()):
             continue
         # `AWS::EC2::Instance` is an identifier: a double colon glued to a word on both sides. Skip
         # it. With a word glued on one side only the shorter-start search below still finds the

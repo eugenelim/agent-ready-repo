@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_verify
@@ -27,6 +28,8 @@ SETTLING_SECONDS = 15 * 60
 SESSION_EVENTS = ("StartSession", "ResumeSession", "TerminateSession")
 SUFFIX = re.compile(r".*-([A-Za-z0-9]{17,64})")
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
+# Percent-decodings session_match makes when looking for the withheld marker.
+MAX_DECODINGS = 16
 
 
 def _time(text):
@@ -54,7 +57,7 @@ def _stamp(moment):
     )
 
 
-def _covers(intervals, start, end):
+def covers(intervals, start, end):
     """True when closed intervals (a, b) together cover start..end with no gap.
 
     An interval that starts where the previous one ends, or one second after it, joins it:
@@ -74,16 +77,23 @@ def _covers(intervals, start, end):
     return cursor >= end
 
 
-def _steps(folder, profile_observer):
-    """The `lookup-events` steps of one verified capture: (start, end, started_at, events). Any
-    other option or a paging marker refuses."""
+def lookup_steps(folder, profile):
+    """The `lookup-events` steps of one verified capture: (start, end, started_at, events).
+
+    Any other option, a failed call or a paging marker refuses, and so does a capture taken by
+    another observer, for another environment, or in another region than the profile names:
+    `lookup-events` reads one account region, so a quiet capture of another proves nothing here.
+    A lane is not bound: every lane of the environment shares that account region.
+    Each output is read up to the capture's own output limit.
+    """
     sealed = e.verify_seal(folder)
     chain = capture_verify.verify_capture(folder, sealing=True)
     if (
         not sealed.ok
         or not chain.ok
         or chain.info["end"].get("status") != "valid"
-        or chain.info["begin"].get("observer_identity") != profile_observer
+        or chain.info["begin"].get("observer_identity") != profile["observer_identity"]
+        or chain.info["begin"].get("environment") != profile.get("environment")
     ):
         raise ValueError()
     rows, steps = chain.info["rows"], []
@@ -96,7 +106,7 @@ def _steps(folder, profile_observer):
         argv = row["argv"]
         if (
             row.get("exit_code") != 0
-            or argv[5:7] != ["cloudtrail", "lookup-events"]
+            or argv[3:7] != ["--region", profile.get("region"), "cloudtrail", "lookup-events"]
             or argv[-2:] != ["--output", "json"]
         ):
             raise ValueError()
@@ -109,7 +119,9 @@ def _steps(folder, profile_observer):
             or given["--start-time"] >= given["--end-time"]
         ):
             raise ValueError()
-        body = e.load_json_line(e.read_bytes(Path(folder) / row["stdout_file"]))
+        body = e.load_json_line(
+            e.read_bytes(Path(folder) / row["stdout_file"]), limit=e.CAPTURE_FILE_LIMIT
+        )
         if "NextToken" in body or not isinstance(body.get("Events"), list):
             raise ValueError()
         steps.append((
@@ -165,6 +177,24 @@ def _facts(event):
     issuer = ((inner.get("userIdentity") or {}).get("sessionContext") or {}).get(
         "sessionIssuer"
     ) or {}
+    # Scope rests on these fields: a withheld one could hide the booked resource, the issuer or
+    # the session, and the event would count as out of scope with nothing to show for it.
+    judged = json.dumps(
+        [ident, name, event.get("EventTime"), text, issuer, response, resources],
+        sort_keys=True,
+        default=str,
+    )
+    # The marker also counts inside percent-encoded hops, which a path may nest to any depth:
+    # decode until nothing changes, and refuse text still changing after MAX_DECODINGS.
+    for _ in range(MAX_DECODINGS + 1):
+        if e.WITHHELD_MARKER in judged:
+            raise ValueError()
+        decoded = unquote(judged)
+        if decoded == judged:
+            break
+        judged = decoded
+    else:
+        raise ValueError()
     return ident, name, when, text, issuer.get("userName"), suffix
 
 
@@ -178,7 +208,6 @@ def _has(text, token):
 def match(captures, profile, ledger_bytes, decisions_path, booking_row, start, end):
     """The deterministic report (a dict) for one booked window, or ValueError when the inputs do
     not hold together."""
-    observer = profile["observer_identity"]
     decided = e.verify_decisions(decisions_path)
     book = decided.info["bookings"].get(booking_row) if decided.ok else None
     if (
@@ -193,7 +222,7 @@ def match(captures, profile, ledger_bytes, decisions_path, booking_row, start, e
     win_start, win_end = _time(start), _time(end)
     steps, files = [], []
     for folder in captures:
-        sealed, chain, found = _steps(folder, observer)
+        sealed, chain, found = lookup_steps(folder, profile)
         steps += found
         root = Path(e.safe_path(folder))
         files += [
@@ -204,10 +233,10 @@ def match(captures, profile, ledger_bytes, decisions_path, booking_row, start, e
                 if line
             )
         ]
-    if not steps or not _covers([(a, b) for a, b, _, _ in steps], win_start, win_end):
+    if not steps or not covers([(a, b) for a, b, _, _ in steps], win_start, win_end):
         raise ValueError()
     settled = win_end + dt.timedelta(seconds=SETTLING_SECONDS)
-    if not _covers([(a, b) for a, b, began, _ in steps if began >= settled], win_start, win_end):
+    if not covers([(a, b) for a, b, began, _ in steps if began >= settled], win_start, win_end):
         raise ValueError()
     merged = {}
     for _, _, _, events in steps:

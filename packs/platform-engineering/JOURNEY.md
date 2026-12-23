@@ -42,7 +42,7 @@ skills:
     description: "Authors an OpenSLO v1 YAML document for a service. Produces the SLO artifact the release-loop PRR gate reads to populate the error-budget status field."
     humanTouches: 0
   - name: shared-environment
-    description: "Operates a shared cloud account as owner, observer or reviewer: per-person lanes, journalled changes, recorded decisions and sealed, redacted evidence."
+    description: "Operates a shared cloud account as owner, observer or reviewer: per-person lanes, journalled changes, recorded decisions, session accounting, field withholding and sealed, redacted evidence."
     humanTouches: 1
 humanGates:
   - id: approve-infrastructure-governance

@@ -647,6 +647,12 @@ jobs:
         if: "!cancelled() && steps.python.conclusion == 'success'"
         run: python -m pytest tests/roster/test_adapter_model_guide.py
 
+      # The shared-environment guide and site-page pins read `guides/` and `web/`,
+      # above the platform-engineering pack, so they are roster-owned.
+      - name: pytest shared-environment published docs (roster-owned)
+        if: "!cancelled() && steps.python.conclusion == 'success'"
+        run: python -m pytest tests/roster/test_shared_environment_docs.py
+
       # The lighter-RFC starter's repository copies (docs/rfc/, docs/GOVERNANCE.md)
       # are compared with the seeds above any one pack, so this is roster-owned
       # and is named here for attribution; the gate-catalogue-tests sibling's shard 1

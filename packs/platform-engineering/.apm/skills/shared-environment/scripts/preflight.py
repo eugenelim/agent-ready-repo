@@ -152,6 +152,7 @@ def main() -> int:
         base = e.safe_path(args.profile).parent
         profile = e.parse_profile(args.profile)
         report.errors.extend("missing required key: " + key for key in profile["missing_required"])
+        report.errors.extend(profile["withhold_errors"])
         if profile.get("local_profile_missing"):
             report.errors.append("local profile not found")
         if profile.get("local_profile_mismatch"):

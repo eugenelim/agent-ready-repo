@@ -84,7 +84,7 @@ def plan_freeze(path, out, expectations_seal=None):
     return r
 
 
-STDOUT_LIMIT = 64 << 20
+STDOUT_LIMIT = e.CAPTURE_STDOUT_LIMIT
 STDERR_LIMIT = 16 << 20
 # Only the CLI's own `Response headers:` log record is read, never the response body that follows
 # it in the same stream, and only values shaped like an AWS request ID (a UUID, or 16 to 24
@@ -179,6 +179,12 @@ def default_executor(argv, env, timeout):
         proc.stderr.close()
 
 
+def has_query_flag(args):
+    """True when any arg is `--query` or a prefix of it from `--q` up, with or without `=value`:
+    the CLI accepts a unique prefix of a long option."""
+    return any(x.startswith("--q") and "--query".startswith(x.split("=", 1)[0]) for x in args)
+
+
 def is_lane_profile(profile):
     """A profile with lanes, or one the parser marked as a lane profile because its lane lines are
     malformed."""
@@ -231,6 +237,9 @@ def run_capture(
             raise ValueError()
         base = None if isinstance(profile, dict) else e.safe_path(profile).parent
         profile = e.parse_profile(profile) if not isinstance(profile, dict) else profile
+        if profile.get("withhold_errors"):
+            # A bad setting could withhold less than the owner meant, so no plan runs under it.
+            return Report(errors=list(profile["withhold_errors"]))
         # A lane profile needs the user's observer binding row before any call; a named row is
         # always checked.
         if binding_row is not None or is_lane_profile(profile):
@@ -258,6 +267,7 @@ def run_capture(
     except (OSError, ValueError, TypeError, KeyError):
         return Report(errors=["invalid input"])
     seq, prev, calls, refused, valid = 0, "0" * 64, 0, 0, True
+    withhold = profile.get("withhold") or {}
 
     def append(kind, **fields):
         nonlocal seq, prev
@@ -303,6 +313,7 @@ def run_capture(
             environment=obj["environment"],
             observer_identity=observer,
             runner="capture/1",
+            **({"withhold_sha256": e.sha256_hex(e.canonical(withhold))} if withhold else {}),
             **({} if binding_row is None else {"binding_row": binding_row}),
             **({"lane": profile["lane"]} if is_lane_profile(profile) else {}),
         )
@@ -319,6 +330,14 @@ def run_capture(
                     refused += 1
                     append("refused", label=label, reason=reason)
                     continue
+                paths = withhold.get(step["service"] + " " + step["verb"], [])
+                if paths and has_query_flag(step["args"]):
+                    # --query reshapes the output, so a listed path could no longer be found. The
+                    # step's evidence is missing, so the run stops and cannot be valid.
+                    valid = False
+                    refused += 1
+                    append("refused", label=label, reason="query-with-withholding")
+                    break
                 argv = aws.build_argv(profile["observer_credential_ref"], profile["region"], step)
                 started = time.monotonic()
                 try:
@@ -342,8 +361,13 @@ def run_capture(
                 # folder (the plan text and argv are the owner's own words and are read, not
                 # redacted). A response that cannot be cleaned (or is not UTF-8) is withheld,
                 # recorded as refused, and the run stops.
+                reason = None
                 try:
                     text = stdout.decode("utf-8")
+                    withheld = None
+                    if paths:
+                        # first, so a withheld value never reaches the redaction pass or a count
+                        text, withheld = e.withhold_output(text, paths)
                     if e.PRIVATE_KEY.search(text):
                         # a read-only response never holds a key; cutting it would seal damaged
                         # JSON
@@ -352,10 +376,14 @@ def run_capture(
                     stdout = clean.encode("utf-8")
                     ids = request_ids(stderr)
                     stderr = b""  # dropped: nothing derived from it but the IDs, not even a hash
+                except e.UnwithholdableOutput:
+                    reason = "unwithholdable-output"
                 except (ValueError, UnicodeError):
+                    reason = "unredactable-output"
+                if reason:
                     valid = False
                     refused += 1
-                    append("refused", label=label, reason="unredactable-output")
+                    append("refused", label=label, reason=reason)
                     break
                 name = str(seq + 1) + ".json"
                 exclusive(root / "out" / name, stdout)
@@ -373,6 +401,7 @@ def run_capture(
                     bytes=len(stdout),
                     redactions=redactions,
                     request_ids=ids,
+                    **({} if withheld is None else {"withheld": withheld}),
                     step=index,
                     elapsed_ms=elapsed_ms,
                     **({"request_ids_missing": True} if code == 0 and not ids else {}),

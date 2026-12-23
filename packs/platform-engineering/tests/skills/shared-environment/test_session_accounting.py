@@ -635,6 +635,41 @@ class MatchTests(Base):
             {"matched": 2, "unmatched": 0, "void": 0, "out_of_scope": 1},
         )
 
+    def test_a_withheld_field_scope_rests_on_refuses_the_report(self):
+        """A write on the booked instance whose request names it only as the marker must not count
+        as out of scope."""
+        self.log_session(end="2000-01-02T01:30:00Z")
+        hidden = event(
+            "E9", "StopInstances", "2000-01-02T01:10:00+00:00", request={"instanceId": "<withheld>"}
+        )
+        when = "2000-01-02T01:10:00+00:00"
+        cases = (
+            (hidden, "request"),
+            (event("E9", "StopInstances", when, issuer="<withheld>"), "issuer"),
+            (event("E9", "StopInstances", when, response={"x": "<withheld>"}), "response"),
+            (event("<withheld>", "StopInstances", when), "id"),
+            (event("E9", "<withheld>", when), "name"),
+            (event("E9", "StopInstances", when, request={"k": "%3Cwithheld%3E"}), "encoded"),
+            (event("E9", "StopInstances", when, request={"k": "%253Cwithheld%253E"}), "twice"),
+            (event("E9", "StopInstances", when, request={"k": "%25253Cwithheld%25253E"}), "thrice"),
+            (event("E9", "StopInstances", when, request={"k": "%" + "25" * 20 + "3C"}), "too-deep"),
+        )
+        for extra, label in cases:
+            with self.subTest(field=label):
+                seal = self.sealed(self.events(x=extra), name="cap-" + label)
+                out, _ = self.match([seal], code=1)
+                self.assertEqual(json.loads(out), {"ok": False, "errors": ["invalid input"]})
+
+    def test_a_deeply_encoded_value_without_the_marker_is_read(self):
+        """Decoding runs until the text stops changing, so a value encoded several times over
+        without the marker is judged, not refused."""
+        self.log_session(end="2000-01-02T01:30:00Z")
+        extra = event(
+            "E9", "StopInstances", "2000-01-02T01:10:00+00:00", request={"k": "%" + "25" * 5 + "41"}
+        )
+        out, _ = self.match([self.sealed(self.events(x=extra), name="cap-deep")])
+        self.assertIn("counts", json.loads(out))
+
     def test_stdout_mode_writes_no_file_and_report_flag_matches_it(self):
         self.log_session(end="2000-01-02T01:30:00Z")
         seal = self.sealed()

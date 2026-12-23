@@ -52,6 +52,26 @@ Put a hold on the lab environment.
 
 Any session can put on a hold; your direct go in the owner session lifts it. A hold the reviewer placed to await its verdict also needs that sealed verdict, or a profile deadline that has passed. A new session can take over a role after it verifies the records and you bind it.
 
+## Account for Session Manager sessions
+
+You can have the owner prove that every event in a booked window came from a session you expected. You ask for it when you book the run:
+
+```text
+Book the run with session accounting for the two hosts, and log each Session Manager session.
+```
+
+The owner names the hosts and the expected and void events in the booking question and waits for your go. It records each session in a ledger, with only the ID's suffix, then matches the observer's sealed CloudTrail capture against the booking and the ledger. The reviewer reruns that match. Every setting is on the [profile reference](../reference/shared-environment-profile.md).
+
+## Withhold fields from captures
+
+You can keep chosen fields out of sealed evidence by listing them in the tracked profile. Add one line per field, naming the read and the path to the value:
+
+```markdown
+- withhold_field: ec2 describe-instances Reservations[].Instances[].Tags
+```
+
+When the observer captures that read, the runner replaces each listed value with `<withheld>` in memory, before anything is written, and records the path and count in the chain. It refuses the call and stops the run when it cannot find the listed path for certain, and it refuses a `--query` step for that read. The reviewer runs `capture_verify.py --profile` to recheck the run against the profile. Withheld `Tags` keep their keys but no values, so the reviewer needs a capture of a read whose `Tags` are not withheld to check lanes and the tracking tag. Withholding covers each call's output only; the plan, each call's arguments and the runner's identity check are written as given. The [profile reference](../reference/shared-environment-profile.md) has the path rules.
+
 The tools cannot find names hidden in free text or tags, and a verdict covers only the evidence that was sealed.
 
 Next: [Change infrastructure](change-infrastructure.md)

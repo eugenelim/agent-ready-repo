@@ -50,14 +50,59 @@ def check_lane_binding(begin, lane, decisions, journal):
         raise ValueError()
 
 
-def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, sealing=False):
+def _valid_withheld(value):
+    """`withheld` is a list of {path, count} with a text path and a non-negative integer count."""
+    return isinstance(value, list) and all(
+        isinstance(x, dict)
+        and set(x) == {"path", "count"}
+        and isinstance(x["path"], str)
+        and type(x["count"]) is int
+        and x["count"] >= 0
+        for x in value
+    )
+
+
+def check_withheld_row(row, data, withhold):
+    """Recheck one call row against the profile's `withhold` mapping; raise ValueError on a miss.
+
+    The row must list exactly the profile's paths for its read, and its output must hold the marker
+    (or null, or a tag list of markers) at each, counted as the row says.
+    """
+    paths = withhold.get(row["service"] + " " + row["verb"], [])
+    if "withheld" not in row:
+        if paths:
+            raise ValueError()
+        return
+    if not paths:
+        raise ValueError()
+    # the counted list names each of the profile's paths once, sorted, so equality checks the
+    # row's paths as well as its counts
+    if e.withheld_counts(data.decode("utf-8"), paths) != row["withheld"]:
+        raise ValueError()
+
+
+def verify_capture(
+    run_dir, plan=None, lane=None, decisions=None, journal=None, sealing=False, profile=None
+):
     """Verify a capture chain.
+
+    A `profile` (a path or a parsed mapping) with a bad `withhold_field` line refuses the check
+    and lists each entry. Otherwise the run is rechecked against the profile's `withhold_field`
+    setting: the chain's digest of it, each call's listed paths, and the marker and count at each
+    path in the output. A path that matched nothing in a read the run called is a warning.
 
     `sealing` (the observer sealing its own run) checks the chain only: a lane capture's binding
     is the reviewer's check.
     """
     r = e.Report()
+    withhold = None
     try:
+        if profile is not None:
+            settings = profile if isinstance(profile, dict) else e.parse_profile(profile)
+            if settings.get("withhold_errors"):
+                r.errors.extend(settings["withhold_errors"])
+                return r
+            withhold = settings.get("withhold") or {}
         root = e.safe_path(run_dir)
         data = e.read_bytes(root / "chain.jsonl")
         if not data.endswith(b"\n"):
@@ -103,6 +148,7 @@ def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, 
                         != (row.get("exit_code") == 0 and not row["request_ids"])
                     )
                     or ("purpose" in row and not isinstance(row["purpose"], str))
+                    or ("withheld" in row and not _valid_withheld(row["withheld"]))
                 ):
                     raise ValueError()
                 name = row["stdout_file"]
@@ -114,6 +160,8 @@ def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, 
                 if e.sha256_hex(data) != row["stdout_sha256"] or len(data) != row["bytes"]:
                     raise ValueError()
                 calls.append((row["service"], row["verb"]))
+                if withhold is not None:
+                    check_withheld_row(row, data, withhold)
         if (
             len(rows) < 4
             or rows[0]["kind"] != "begin"
@@ -139,7 +187,14 @@ def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, 
                 and x.get("exit_code") != 0
                 or x["kind"] == "refused"
                 and x.get("reason")
-                in ("identity-mismatch", "execution-error", "unredactable-output", "output-limit")
+                in (
+                    "identity-mismatch",
+                    "execution-error",
+                    "unredactable-output",
+                    "output-limit",
+                    "query-with-withholding",
+                    "unwithholdable-output",
+                )
                 for x in rows
             )
         )
@@ -157,6 +212,26 @@ def verify_capture(run_dir, plan=None, lane=None, decisions=None, journal=None, 
             raise ValueError()
         if not e._digest(rows[0].get("plan_sha256")):
             raise ValueError()
+        if "withhold_sha256" in rows[0] and not e._digest(rows[0]["withhold_sha256"]):
+            raise ValueError()
+        if withhold is not None:
+            expected = e.sha256_hex(e.canonical(withhold)) if withhold else None
+            if rows[0].get("withhold_sha256") != expected:
+                raise ValueError()
+            sums = {}
+            for x in rows:
+                if x["kind"] == "call":
+                    for item in x.get("withheld", ()):
+                        key = (x["service"] + " " + x["verb"], item["path"])
+                        sums[key] = sums.get(key, 0) + item["count"]
+            r.warnings.extend(
+                "withhold_field " + read + " " + path + ": matched nothing in this run"
+                for read in sorted({
+                    x["service"] + " " + x["verb"] for x in rows if x["kind"] == "call"
+                })
+                for path in withhold.get(read, [])
+                if not sums.get((read, path))
+            )
         if (
             plan is not None
             and e.sha256_hex(e.read_bytes(e.safe_path(plan))) != rows[0]["plan_sha256"]
@@ -196,9 +271,12 @@ def main():
     p.add_argument("--lane")
     p.add_argument("--decisions")
     p.add_argument("--journal")
+    p.add_argument("--profile")
     p.add_argument("--json", action="store_true")
     args = p.parse_args()
-    r = verify_capture(args.run_dir, args.plan, args.lane, args.decisions, args.journal)
+    r = verify_capture(
+        args.run_dir, args.plan, args.lane, args.decisions, args.journal, profile=args.profile
+    )
     print(r.to_json())
     return int(not r.ok)
 

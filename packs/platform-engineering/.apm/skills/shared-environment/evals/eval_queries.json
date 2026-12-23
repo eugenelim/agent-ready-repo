@@ -105,6 +105,16 @@
     "should_trigger": false
   },
   {
+    "query": "Our shared AWS sandbox captures include instance descriptions that may hold customer names; how do I keep those fields out of the evidence?",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
+    "query": "The CloudTrail extract for this run is too big for the unexplained events check; how do I review each lookup step?",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
     "query": "Review this architecture design doc for the payments service.",
     "skill": "shared-environment",
     "should_trigger": false
