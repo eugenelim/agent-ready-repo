@@ -467,6 +467,7 @@ SOURCE_IDS = [
     "test_session_accounting.py::MatchTests::test_option_and_identity_refusals",
     "test_session_accounting.py::MatchTests::test_scope_by_issuer_role_and_by_session_suffix",
     "test_session_accounting.py::MatchTests::test_settled_pass_must_cover_the_window_alone",
+    "test_session_accounting.py::MatchTests::test_steps_one_second_apart_join_and_two_seconds_do_not",
     "test_session_accounting.py::MatchTests::test_status_rules",
     "test_session_accounting.py::MatchTests::test_stdout_mode_writes_no_file_and_report_flag_matches_it",
     "test_session_accounting.py::MatchTests::test_unsealed_or_altered_captures_refuse",
@@ -521,7 +522,7 @@ def collected_ids() -> set[str]:
 
 class HarvestParityTests(unittest.TestCase):
     def test_every_source_test_is_still_collected(self) -> None:
-        self.assertEqual(len(SOURCE_IDS), 468)
+        self.assertEqual(len(SOURCE_IDS), 469)
         here = collected_ids()
         missing = [SUCCESSORS.get(i, i) for i in SOURCE_IDS if SUCCESSORS.get(i, i) not in here]
         self.assertEqual(missing, [])
