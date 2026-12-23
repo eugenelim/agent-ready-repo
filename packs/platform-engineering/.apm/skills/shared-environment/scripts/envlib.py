@@ -1547,10 +1547,10 @@ SESSION_ID_TEXT = re.compile(
     + r"(?![A-Za-z0-9])",
     re.I,
 )
-# A `data-channel/` path labels a session ID inside a URL (a JSON or YAML `streamUrl`, a bare
-# `wss://` link); the bare words `data-channel/` in free text do not. Matching starts at the
-# segment, and `_in_url` looks back for the URL, so each input character is read a bounded number
-# of times.
+# A `data-channel/` path labels a session ID inside a URL (a bare `wss://` link) or inside any
+# `streamUrl` value, whatever its shape; the bare words `data-channel/` in free text do not.
+# Matching starts at the segment, and `_in_url` and `_in_stream_url` look back a bounded distance,
+# so each input character is read a bounded number of times.
 SESSION_STREAM = re.compile(r"data-channel/" + SESSION_PREFIX + r"(?![A-Za-z0-9])", re.I)
 URL_STOPS = " \t\r\n\"'<>"
 
@@ -1561,6 +1561,19 @@ def _in_url(text: str, at: int) -> bool:
     start = max(0, at - 2048)
     stop = max(text.rfind(c, start, at) for c in URL_STOPS)
     return text.find("://", max(start, stop + 1), at) != -1
+
+
+STREAM_URL_KEY = re.compile(r"streamurl[\"']?\s*:\s*[\"']?$", re.I)
+
+
+def _in_stream_url(text: str, at: int) -> bool:
+    """True when `at` lies in a `streamUrl` value: the token holding `at` starts, within 2048
+    characters, right after a JSON or YAML `streamUrl` key and its optional opening quote."""
+    start = max(0, at - 2048)
+    stop = max(text.rfind(c, start, at) for c in URL_STOPS)
+    if stop < 0:
+        return False
+    return STREAM_URL_KEY.search(text, max(0, stop - 64), stop + 1) is not None
 
 
 SESSION_RESOURCE = re.compile(
@@ -1770,7 +1783,11 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
                     and _issuer_role(norm, m, value)
                 )
                 or _kept_session(pattern, m, g, keep_prefix, mapping, text)
-                or (pattern is SESSION_STREAM and not _in_url(norm, m.start()))
+                or (
+                    pattern is SESSION_STREAM
+                    and not _in_url(norm, m.start())
+                    and not _in_stream_url(norm, m.start())
+                )
             ):
                 continue
             add(*m.span(g), kind, "name")
