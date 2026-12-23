@@ -1635,6 +1635,8 @@ class StreamUrlValueTests(unittest.TestCase):
                 "streamUrl: " + value,
                 "StreamUrl: '" + value + "'",
                 json.dumps({"CloudTrailEvent": json.dumps({"responseElements": {"streamUrl": value}})}),
+                "||  StreamUrl  |  " + value + "  ||",
+                "streamUrl:\n" + " " * 70 + value,
             ):
                 with self.subTest(text=text[:60]):
                     out, count = e.redact_text(text)
@@ -1649,6 +1651,8 @@ class StreamUrlValueTests(unittest.TestCase):
             "the data-channel/" + RAW + " words",
             "the streamUrl data-channel/" + RAW + " words",
             json.dumps({"streamUrlNote": "data-channel/" + RAW}),
+            json.dumps({"upstreamUrl": "data-channel/" + RAW}),
+            "myStreamUrl: data-channel/" + RAW,
         ):
             with self.subTest(text=text):
                 self.assertEqual(e.redact_text(text), (text, 0))

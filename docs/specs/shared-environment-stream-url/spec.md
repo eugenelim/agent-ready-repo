@@ -18,7 +18,7 @@
 
 ## Outcome
 
-Redaction hides and reports the sign-in name of a Session Manager session ID after `data-channel/` in any `streamUrl` value, whatever the value's URL shape (issue #1827). Bare words `data-channel/` in free text stay as they are.
+Redaction hides and reports the sign-in name of a Session Manager session ID after `data-channel/` in a JSON, YAML or CLI table `streamUrl` value, whatever the value's URL shape (issue #1827). A value holding a space or angle bracket, or longer than 2048 characters before the ID, is outside this rule. Bare words `data-channel/` in free text stay as they are.
 
 ## What Changes
 
@@ -56,9 +56,9 @@ Redaction hides and reports the sign-in name of a Session Manager session ID aft
 
 ## Acceptance Criteria
 
-- [ ] AC1 — `redact_text` redacts the sign-in name and reports one finding for a session ID after `data-channel/` in a `streamUrl` value that is a `wss://` URL, a host path with no scheme, or a bare `data-channel/` path, in a JSON object, a YAML `streamUrl:` line and a JSON string escaped inside another JSON string, with the key in any letter case; `StreamUrlValueTests` passes.
-- [ ] AC2 — `data-channel/` followed by a session ID in free text, outside a URL and outside a `streamUrl` value, is left as it is, as it is under another key or after the word `streamUrl` with no `:`; the existing bare-words test and `StreamUrlValueTests::test_another_key_or_free_text_is_left_alone` pass.
-- [ ] AC3 — `references/aws.md` says the path after `data-channel/` is redacted in a URL or in any `streamUrl` value.
+- [ ] AC1 — `redact_text` redacts the sign-in name and reports one finding for a session ID after `data-channel/` in a `streamUrl` value that is a `wss://` URL, a host path with no scheme, or a bare `data-channel/` path, in a JSON object, a YAML `streamUrl:` line (also with the value indented on the next line), a CLI table row and a JSON string escaped inside another JSON string, with a key that is exactly `streamUrl` in any letter case; `StreamUrlValueTests` passes.
+- [ ] AC2 — `data-channel/` followed by a session ID in free text, outside a URL and outside a `streamUrl` value, is left as it is. So is one under another key, including a key that ends or starts with `streamUrl`, or after the word `streamUrl` with no `:`. `StreamUrlValueTests::test_another_key_or_free_text_is_left_alone` passes.
+- [ ] AC3 — `references/aws.md` says the path after `data-channel/` is redacted in a URL or in a JSON, YAML or table `streamUrl` value.
 - [ ] AC4 — `pack.toml` and `.claude-plugin/plugin.json` carry version `1.4.1`, the roster pin passes, and `python3 tools/changelog.py validate`, `make lint-ruff lint-mypy` and `make precheck` exit 0.
 
 ## Follow-ons

@@ -1563,17 +1563,21 @@ def _in_url(text: str, at: int) -> bool:
     return text.find("://", max(start, stop + 1), at) != -1
 
 
-STREAM_URL_KEY = re.compile(r"streamurl[\"']?\s*:\s*[\"']?$", re.I)
+STREAM_URL_KEY = re.compile(r"(?<![A-Za-z0-9_-])streamurl[\"']?\s*[:|]\s*[\"']?$", re.I)
 
 
 def _in_stream_url(text: str, at: int) -> bool:
     """True when `at` lies in a `streamUrl` value: the token holding `at` starts, within 2048
-    characters, right after a JSON or YAML `streamUrl` key and its optional opening quote."""
+    characters, after a key that is exactly `streamUrl` in any letter case, as a JSON or YAML key
+    (`:`) or a CLI table cell (`|`), then any whitespace and an optional opening quote."""
     start = max(0, at - 2048)
     stop = max(text.rfind(c, start, at) for c in URL_STOPS)
     if stop < 0:
         return False
-    return STREAM_URL_KEY.search(text, max(0, stop - 64), stop + 1) is not None
+    key_end = stop
+    while key_end > start and text[key_end] in " \t\r\n":
+        key_end -= 1  # a YAML value may sit indented on the next line
+    return STREAM_URL_KEY.search(text, max(0, key_end - 64), stop + 1) is not None
 
 
 SESSION_RESOURCE = re.compile(
