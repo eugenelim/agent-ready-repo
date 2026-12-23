@@ -1040,6 +1040,7 @@ CAROL = "carol=lee,q+zw-ops@qzvkpost.test"
 DAVE = "dave.o-neil_qzvy+zw"
 ERIN = "erin.mc+qa=x,y_z@qzvkpost.test"
 FRAN = "fran.k+qa=x,y_z-qzwx"  # every name character but `@`, so the session ARN keeps its role
+GINA = "gina.r+qb=w,v_u-qzxy"  # every name character but `@`, so no email rule hides a gap
 
 
 def name_runs(names: list) -> set:
@@ -1143,6 +1144,36 @@ def person_shapes() -> dict:
         "parameter-plain": (
             {"Parameters": [{"Name": "/x", "LastModifiedUser": ERIN}]},
             [ERIN],
+        ),
+        "plain-name-resources": (
+            {
+                "Events": [
+                    {
+                        "Username": GINA,
+                        "Resources": [
+                            {"ResourceType": "AWS::IAM::User", "ResourceName": GINA},
+                            {"ResourceName": GINA, "ResourceType": "AWS::STS::FederatedUser"},
+                        ],
+                    }
+                ]
+            },
+            [GINA],
+        ),
+        "federated-caller": (
+            {"UserId": f"{ACCOUNT}:{GINA}", "Account": ACCOUNT},
+            [GINA],
+        ),
+        "email-then-name-tail": (
+            {
+                "Principal": {
+                    "AWS": [
+                        # the email rule takes the role too, so this ARN names none we keep
+                        f"arn:aws:sts::{ACCOUNT}:assumed-role/qz-role/hana@qzvkpost.test-qzopsteam",
+                        user_arn("ivan@qzvkpost.test-qzopsteam"),
+                    ]
+                }
+            },
+            ["hana@qzvkpost.test-qzopsteam", "ivan@qzvkpost.test-qzopsteam"],
         ),
         "event-selector": (
             {

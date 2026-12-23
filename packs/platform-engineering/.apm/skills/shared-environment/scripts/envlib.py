@@ -1553,6 +1553,9 @@ def redact_text(text, listed=(), keep_prefix=None):
         parts, end = [], 0
         for a, b, _, replacement in hits:
             if a < end:
+                # an overlapping match widens the redaction already made, so no part of either
+                # match survives behind it (an email ending inside a longer ARN name)
+                end = max(end, b)
                 continue
             parts.extend((text[end:a], "<redacted-" + replacement + ">"))
             end = b
