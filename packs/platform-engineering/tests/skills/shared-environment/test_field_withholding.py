@@ -170,7 +170,7 @@ class ProfileTests(unittest.TestCase):
         ):
             values = self.parse("- withhold_field: ec2 describe-instances " + path)
             self.assertEqual(len(values["withhold_errors"]), 1, path)
-            self.assertIn("a tag field must end the path", values["withhold_errors"][0])
+            self.assertIn("a tag field cannot be followed by []", values["withhold_errors"][0])
             self.assertEqual(values["withhold"], {})
         ok = self.parse("- withhold_field: ec2 describe-instances Reservations[].Instances[].Tags")
         self.assertEqual(ok["withhold_errors"], [])

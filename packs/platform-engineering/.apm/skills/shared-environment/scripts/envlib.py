@@ -1123,7 +1123,8 @@ def withhold_path_steps(path: str) -> list:
 
 
 # Tag fields: AWS returns each either as a tag list or as a tag map, and a map under a `[]` step
-# cannot be told from one item. A path must end at the field, where a map is withheld whole.
+# cannot be told from one item. A path may not follow the field with `[]`; ending at the field
+# withholds a map whole.
 TAG_FIELDS = frozenset({"Tags", "TagSet", "TagList", "tags"})
 
 
@@ -1152,7 +1153,7 @@ def _withhold_settings(lines: list) -> tuple:
             step in TAG_FIELDS and path_steps[i + 1 : i + 2] == ["[]"]
             for i, step in enumerate(path_steps)
         ):
-            errors.append("withhold_field " + line + ": a tag field must end the path")
+            errors.append("withhold_field " + line + ": a tag field cannot be followed by []")
             continue
         steps[read, parts[2]] = path_steps
         settings.setdefault(read, set()).add(parts[2])

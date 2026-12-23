@@ -28,6 +28,8 @@ SETTLING_SECONDS = 15 * 60
 SESSION_EVENTS = ("StartSession", "ResumeSession", "TerminateSession")
 SUFFIX = re.compile(r".*-([A-Za-z0-9]{17,64})")
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
+# Percent-decodings session_match makes when looking for the withheld marker.
+MAX_DECODINGS = 16
 
 
 def _time(text):
@@ -182,10 +184,17 @@ def _facts(event):
         sort_keys=True,
         default=str,
     )
-    for _ in range(3):  # the marker also counts inside a percent-encoded hop, encoded up to twice
+    # The marker also counts inside percent-encoded hops, which a path may nest to any depth:
+    # decode until nothing changes, and refuse text still changing after MAX_DECODINGS.
+    for _ in range(MAX_DECODINGS + 1):
         if e.WITHHELD_MARKER in judged:
             raise ValueError()
-        judged = unquote(judged)
+        decoded = unquote(judged)
+        if decoded == judged:
+            break
+        judged = decoded
+    else:
+        raise ValueError()
     return ident, name, when, text, issuer.get("userName"), suffix
 
 
