@@ -1237,13 +1237,23 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
         if not count:
             return value, 0
         text = json.dumps(walked, ensure_ascii=False, separators=(",", ":"))
-        return (quote(text, safe="") if quoted else text), count
+        return (quote(text, safe=_raw_punctuation(value)) if quoted else text), count
     if not isinstance(value, dict):
         raise UnwithholdableOutput("a key step met a value that is not an object")
     if head not in value:
         return value, 0
     walked, count = _walk(value[head], rest, leaf)
     return {**value, head: walked} if count else value, count
+
+
+def _raw_punctuation(encoded: str) -> str:
+    """The ASCII punctuation a percent-encoded string carries unencoded.
+
+    Re-encoding keeps those characters raw, so the rewritten string keeps the original's
+    shape and every rule that redacts the original still matches its unwithheld parts."""
+    return "".join(
+        sorted({c for c in encoded if c.isascii() and c.isprintable() and not c.isalnum()} - {"%"})
+    )
 
 
 def withhold_output(text: str, paths: list) -> tuple:

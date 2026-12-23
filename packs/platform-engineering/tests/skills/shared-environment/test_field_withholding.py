@@ -360,6 +360,26 @@ class WalkerTests(unittest.TestCase):
         self.assertEqual(out["Events"][1], doc["Events"][1])  # no match: the string is untouched
         self.assertEqual(w, [{"path": path, "count": 1}])
 
+    def test_a_partly_encoded_hop_keeps_its_unwithheld_parts_redactable(self):
+        """Re-encoding keeps raw punctuation raw, so redaction still finds a sibling secret, an
+        email and a name it found before withholding."""
+        secret = "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY"
+        inner = (
+            f'"Secret": "hidden-qzvk", "Note": "aws_secret_access_key={secret} mia@qzvkpost.test '
+            f'UserName=noel.qzvk", "SecretAccessKey": "{secret}"'
+        )
+        doc = json.dumps({"Doc": "%7B" + inner + "%7D"})
+        before = e.redact_text(doc)[0]
+        out, withheld = e.withhold_output(doc, ["Doc>Secret"])
+        self.assertEqual(withheld, [{"path": "Doc>Secret", "count": 1}])
+        self.assertNotIn("hidden-qzvk", out)
+        after = e.redact_text(out)[0]
+        for raw in (secret, "mia@qzvkpost.test", "noel.qzvk", "qzvkpost", "noel"):
+            self.assertNotIn(raw, before, raw)
+            self.assertNotIn(raw, after, raw)
+            self.assertNotIn(quote(raw, safe=""), after, raw)
+        self.assertEqual(after.count("<redacted-"), before.count("<redacted-"))
+
     def test_a_percent_encoded_hop_withholds_the_value_and_stays_encoded(self):
         inner = {"Statement": [{"Sid": "words and more", "Effect": "Allow"}]}
         encoded = quote(json.dumps(inner), safe="")
