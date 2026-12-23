@@ -267,15 +267,11 @@ class ReviewStepTextTests(unittest.TestCase):
     def test_the_review_step_passes_each_step_file_with_its_own_events(self) -> None:
         """The reviewer is told to pass each step's events file separately."""
         text = (
-            Path(__file__).resolve().parents[4]
-            / "platform-engineering/.apm/skills/shared-environment/references/review.md"
+            Path(__file__).resolve().parents[3]
+            / ".apm/skills/shared-environment/references/review.md"
         ).read_text(encoding="utf-8")
         self.assertIn(
             "each `lookup-events` step's file from the capture's `out/` folder passed as its own "
             "`--events`",
             text,
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

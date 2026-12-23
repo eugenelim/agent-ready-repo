@@ -660,7 +660,3 @@ class RefusalChainTests(Fixture):
                 + "\n"
             )
             self.assertFalse(v.verify_capture(run, plan).ok, reason)
-
-
-if __name__ == "__main__":
-    unittest.main()

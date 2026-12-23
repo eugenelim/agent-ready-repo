@@ -717,6 +717,8 @@ _LOCAL_STEP_DISPOSITION: dict[str, tuple[str, str]] = {
         LOCAL("test-after-build-check"),
     "pytest adapter model guide matches contract (roster-owned)":
         LOCAL("test-after-build-check"),
+    "pytest shared-environment published docs (roster-owned)":
+        LOCAL("test-after-build-check"),
     "pytest lighter-RFC delivery adoption (roster-owned)":
         LOCAL("test-after-build-check"),
     "pytest execution-supervisor emitted-record parity (roster-owned)":
@@ -1190,6 +1192,7 @@ _GATE_MAIN_CHECKS = (
     "pytest run-grant security entry (roster-owned)",
     "pytest capture-rename guide contract (roster-owned)",
     "pytest adapter model guide matches contract (roster-owned)",
+    "pytest shared-environment published docs (roster-owned)",
     "pytest lighter-RFC delivery adoption (roster-owned)",
     "pytest execution-supervisor emitted-record parity (roster-owned)",
     "pytest catalogue specification contract loads (roster-owned)",
