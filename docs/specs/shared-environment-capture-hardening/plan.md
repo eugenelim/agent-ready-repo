@@ -11,7 +11,9 @@ Write the shape tests from the placeholder cases first, then add a rule only whe
 ## Design (LLD)
 
 - **Typed attribute.** One optional `{"S":` wrapper fragment sits between each credential rule's separator and its value, so the lengths and kinds stay the flat rules' own.
-- **Encoded ARNs.** A name part is letters, digits, `.`, `_`, `-` or an encoded `+`, `=`, `,`, `@`; `/` is `%2F` or literal. Neither slash form is a name character, so each segment ends at one place and the scan stays linear.
+- **Encoded ARNs.** A name part is a letter, digit, `.`, `_`, `-` or an escape that decodes to any name character; any other escape ends the ARN, and `/` is `%2F` or literal. Neither slash form is a name character, so each segment ends at one place and the scan stays linear.
+- **Typed wrapper.** Each whitespace run in `{ "S" :` sits between fixed characters, so any indent is read once.
+- **Resource type.** The keep for a resource reads the captured `ResourceType`, never the name.
 - **Kept positions.** A role `UserId` follows the `principalId` rule; an `AWS::STS::AssumedRole` resource name and an encoded session ARN are session positions. A plain `LastModifiedUser` is a user name and is never kept.
 
 ## Tasks

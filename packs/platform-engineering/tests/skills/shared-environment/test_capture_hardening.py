@@ -1143,6 +1143,18 @@ def person_shapes() -> dict:
     }
 
 
+def cli_typed_outputs(secret: str, token: str) -> dict:
+    """Typed secrets as the AWS CLI prints them (indent 4): a `get-item` with the secret nested in
+    a map attribute, and a `query` whose `Items` list holds it at a deeper indent."""
+    creds = {"M": {"SecretAccessKey": {"S": secret}, "SessionToken": {"S": token}}}
+    item = {"pk": {"S": "item-1"}, "creds": creds, "note": {"S": "plain text"}}
+    return {
+        "get-item": json.dumps({"Item": item}, indent=4),
+        "query": json.dumps({"Items": [item, {"pk": {"S": "item-2"}}], "Count": 2}, indent=4),
+        "batch-get-item": json.dumps({"Responses": {"t": [{"x": {"L": [item]}}]}}, indent=4),
+    }
+
+
 KEPT = ("example-role", "example-source", ROLE_ARN)
 
 
@@ -1169,6 +1181,17 @@ class TypedSecretTests(unittest.TestCase):
             self.assertIn("secret-key", [k for _, k in e.scan_text(shape % SECRET[:8])], shape)
             self.assertNotIn("secret-key", [k for _, k in e.scan_text(shape % SECRET[:7])], shape)
             self.assertNotIn(SECRET[:8], e.redact_text(shape % SECRET[:8])[0], shape)
+        for label, text in cli_typed_outputs(SECRET, token).items():
+            kinds = [k for _, k in e.scan_text(text)]
+            self.assertIn("secret-key", kinds, label)
+            self.assertIn("security-token", kinds, label)
+            out, _ = e.redact_text(text)
+            self.assertEqual(e.scan_text(out), [], label)
+            self.assertFalse(leak_runs(SECRET, token[4:]) & leak_runs(out), label)
+            self.assertIn("plain text", out, label)
+        deep = '"SecretAccessKey": {\n' + " " * 4096 + '"S"' + " " * 300 + ': "%s"}'
+        self.assertIn("secret-key", [k for _, k in e.scan_text(deep % SECRET[:8])])
+        self.assertNotIn("secret-key", [k for _, k in e.scan_text(deep % SECRET[:7])])
         short = "Q" + distinct(MIXED, 15, 23)
         for value, flagged in ((short, True), (short[:15], False)):
             shape = f'"aws_session_token": {{"S": "{value}"}}'
@@ -1200,8 +1223,14 @@ class PersonShapeTests(unittest.TestCase):
             text = json.dumps({first: values[first], second: values[second]})
             self.assertEqual(e.redact_text(text, keep_prefix="keep-"), (text, 0))
             self.assertNotIn("keep-window-1", e.redact_text(text)[0])  # no prefix kept
-            user = text.replace("AWS::STS::AssumedRole", "AWS::IAM::User")
-            self.assertNotIn("keep-window-1", e.redact_text(user, keep_prefix="keep-")[0])
+            for other in ("AWS::IAM::User", "AWS::STS::FederatedUser"):
+                user = text.replace("AWS::STS::AssumedRole", other)
+                self.assertNotIn("keep-window-1", e.redact_text(user, keep_prefix="keep-")[0])
+                # the type decides, never a name that spells it
+                named = user.replace("keep-window-1", "keep-assumedrole-alice")
+                out = e.redact_text(named, keep_prefix="keep-")[0]
+                self.assertNotIn("alice", out, named)
+                self.assertTrue(e.scan_text(named, keep_prefix="keep-"), named)
         kept = json.dumps({
             "UserId": f"{ROLE_ID}:keep-window-1",
             "Arn": session_arn("keep-window-1"),
@@ -1228,12 +1257,40 @@ class PersonShapeTests(unittest.TestCase):
         resource = json.loads(out)["Events"][0]["Resources"][0]
         self.assertTrue(resource["ResourceName"].startswith("<redacted-"))
 
+    def test_the_typed_wrapper_costs_linear_time_on_long_whitespace(self):
+        import time
+
+        for hostile in (
+            ('"SecretAccessKey": {' + " " * 2000 + '"S"' + " " * 2000) * 250,
+            '"SecretAccessKey": {' + " \n" * 1_000_000,
+            ('"session_token":{' + "\n" * 50 + "'") * 30_000,
+        ):
+            start = time.monotonic()
+            e.scan_text(hostile)
+            self.assertLess(time.monotonic() - start, 10)
+
     def test_encoded_arn_rules_stop_at_the_name_and_cost_linear_time(self):
         import time
 
         encoded = url_encoded({"Principal": {"AWS": user_arn("team/dave")}}, "")
         self.assertIn("team", e.redact_text(encoded)[0])
         self.assertNotIn("dave", e.redact_text(encoded)[0])
+        # an escape of any name character stays inside the name, and the ARN ends at the quote
+        for name in ("a%2Ealice", "a%5Falice", "a%2Dalice", "a%41lice", "a%2ealice"):
+            for arn in (
+                f"arn%3Aaws%3Aiam%3A%3A{ACCOUNT}%3Auser%2Fteam%2F{name}",
+                f"arn%3Aaws%3Asts%3A%3A{ACCOUNT}%3Aassumed-role%2Fexample-role%2F{name}",
+            ):
+                text = "%7B%22AWS%22%3A%22" + arn + "%22%7D"
+                out, _ = e.redact_text(text)
+                self.assertNotIn("lice", out, text)
+                self.assertTrue(out.endswith("%22%7D"), out)
+                self.assertTrue(e.scan_text(text), text)
+                # a kept prefix never keeps a name that holds an escape
+                kept = text.replace(name, "keep-" + name)
+                out, _ = e.redact_text(kept, keep_prefix="keep-")
+                self.assertNotIn("lice", out, kept)
+                self.assertTrue(e.scan_text(kept, keep_prefix="keep-"), kept)
         start = time.monotonic()
         hostile = "arn%3Aaws%3Aiam%3A%3A" + ACCOUNT + "%3Auser%2F" + "a%2F" * 400_000
         e.scan_text(hostile)
@@ -1262,6 +1319,15 @@ class CaptureShapeTests(unittest.TestCase):
         token = "IQoJ" + distinct(MIXED, 120, 22, "/+=0123456789")
         run = self.capture(dynamodb_item(SECRET, token).encode())
         self.assertEqual(leaks_in_run_folder(run, leak_runs(SECRET, token[4:])), {})
+
+    def test_a_cli_printed_typed_secret_never_reaches_the_run_folder(self):
+        token = "IQoJ" + distinct(MIXED, 120, 22, "/+=0123456789")
+        for label, text in cli_typed_outputs(SECRET, token).items():
+            with self.subTest(label):
+                self.setUp()
+                run = self.capture(text.encode())
+                runs = leak_runs(SECRET, token[4:])
+                self.assertEqual(leaks_in_run_folder(run, runs), {}, label)
 
     def test_no_name_of_a_real_shape_reaches_the_run_folder(self):
         for label, (document, names) in person_shapes().items():
