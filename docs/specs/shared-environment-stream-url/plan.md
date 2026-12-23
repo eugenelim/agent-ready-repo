@@ -1,7 +1,7 @@
 # Plan: Shared environment session ID in any streamUrl value
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved
+- **Status:** Done
 - **Repository anchors:** `packs/AGENTS.md` (version bump, pack tests); the shared-environment plan's conformance constraints (Python 3.9, ruff clean).
 
 ## Approach
@@ -25,3 +25,4 @@ Keep the `SESSION_STREAM` skip, and skip only when the match is neither in a URL
 ## Changelog
 
 - 2026-12-23: owner approved fixing #1827 as 1.4.1.
+- 2026-12-23: AC1–AC3 sharpened in shaping and security review: an exact `streamUrl` key, the key/value table row and an indented YAML value are covered, and the uncovered value shapes are stated.
