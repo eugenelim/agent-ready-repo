@@ -228,10 +228,13 @@ class RunRefusalTests(unittest.TestCase):
         self.assertFalse(refused.ok)
         self.assertEqual(refused.errors, entries)
         self.assertTrue(v.verify_capture(run, plan).ok)  # no profile, as in 1.3.x
-        good = self.profile_file(
-            "- withhold_field: ec2 describe-instances Reservations[].X", name="good"
+        # a profile with no setting matches a run made with none; one that sets a field does not
+        # (the chain holds no digest of it)
+        self.assertTrue(v.verify_capture(run, plan, profile=self.profile_file(name="good")).ok)
+        sets = self.profile_file(
+            "- withhold_field: ec2 describe-instances Reservations[].X", name="sets"
         )
-        self.assertTrue(v.verify_capture(run, plan, profile=good).ok)
+        self.assertFalse(v.verify_capture(run, plan, profile=sets).ok)
         out = io.StringIO()
         argv = ["x", "--run-dir", str(run), "--profile", str(bad)]
         with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
@@ -505,6 +508,21 @@ class WalkerTests(unittest.TestCase):
         ):
             with self.assertRaises(e.UnwithholdableOutput, msg=repr(text)):
                 e.withhold_output(text, ["a"])
+
+    def test_a_duplicate_object_key_is_refused_wherever_it_sits(self):
+        # json.loads keeps the last key, so a first value could survive a zero-count walk
+        inner = '{"d":"secret","d":null}'
+        for text, path in (
+            ('{"Description":"secret","Description":null}', "Description"),
+            ('{"Description":"secret","Description":null}', "Other"),
+            ('{"A":[{"x":1,"x":2}],"B":"s"}', "B"),
+            ('{"A":{"d":1,"d":1}}', "A.d"),
+            (json.dumps({"S": inner}), "S>d"),
+            (json.dumps({"S": quote(inner, safe="")}), "S>d"),
+            (json.dumps({"S": json.dumps({"T": inner})}), "S>T>d"),
+        ):
+            with self.assertRaises(e.UnwithholdableOutput, msg=text):
+                e.withhold_output(text, [path])
 
     def test_a_deeply_nested_document_is_refused_not_crashed(self):
         text = "[" * 5000 + "]" * 5000

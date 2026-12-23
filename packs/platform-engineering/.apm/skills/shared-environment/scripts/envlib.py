@@ -1155,14 +1155,28 @@ class UnwithholdableOutput(ValueError):
     """A read's output cannot be walked along a withheld path for certain."""
 
 
+def _unique_keys(pairs: list) -> dict:
+    """Build an object, refusing a repeated key: a parser that keeps the last one would hide the
+    first value from a walk that reports nothing to withhold."""
+    result: dict = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("invalid input")
+        result[key] = value
+    return result
+
+
 def _json_value(text: str):
-    """(True, value) when `text` is one JSON value, else (False, None). No NaN or Infinity."""
+    """(True, value) when `text` is one JSON value, else (False, None).
+
+    No NaN or Infinity, and no object with a repeated key, at any depth.
+    """
 
     def refuse(_constant):
         raise ValueError("invalid input")
 
     try:
-        return True, json.loads(text, parse_constant=refuse)
+        return True, json.loads(text, parse_constant=refuse, object_pairs_hook=_unique_keys)
     except (ValueError, RecursionError):
         return False, None
 
@@ -1181,17 +1195,31 @@ def _hide(value) -> tuple:
     return WITHHELD_MARKER, 1
 
 
-def _walk(value, steps: list) -> tuple:
-    """(new value, count) after withholding along `steps`; None is left alone, counting 0."""
+def _confirm(value) -> tuple:
+    """Check that the value at a path's end is already withheld; (value, count) like `_hide`.
+
+    The end holds the marker, a tag list whose every `Value` is the marker, or null (handled by
+    the caller). Anything else raises UnwithholdableOutput.
+    """
+    if isinstance(value, str) and value == WITHHELD_MARKER:
+        return value, 1
+    if _is_tag_list(value) and all(x["Value"] == WITHHELD_MARKER for x in value):
+        return value, len(value)
+    raise UnwithholdableOutput("a withheld path holds something other than the marker")
+
+
+def _walk(value, steps: list, leaf=_hide) -> tuple:
+    """(new value, count) after `leaf` is applied at the end of `steps`; None is left alone and
+    counts 0."""
     if value is None:
         return value, 0
     if not steps:
-        return _hide(value)
+        return leaf(value)
     head, rest = steps[0], steps[1:]
     if head == "[]":
         if not isinstance(value, list):
             raise UnwithholdableOutput("a list step met a value that is not a list")
-        walked = [_walk(x, rest) for x in value]
+        walked = [_walk(x, rest, leaf) for x in value]
         return [x[0] for x in walked], sum(x[1] for x in walked)
     if head == ">":
         if not isinstance(value, str):
@@ -1203,7 +1231,7 @@ def _walk(value, steps: list) -> tuple:
             quoted = True
         if not parsed:
             raise UnwithholdableOutput("a string hop met a string that is not JSON")
-        walked, count = _walk(document, rest)
+        walked, count = _walk(document, rest, leaf)
         if not count:
             return value, 0
         text = json.dumps(walked, ensure_ascii=False, separators=(",", ":"))
@@ -1212,7 +1240,7 @@ def _walk(value, steps: list) -> tuple:
         raise UnwithholdableOutput("a key step met a value that is not an object")
     if head not in value:
         return value, 0
-    walked, count = _walk(value[head], rest)
+    walked, count = _walk(value[head], rest, leaf)
     return {**value, head: walked} if count else value, count
 
 
@@ -1243,6 +1271,29 @@ def withhold_output(text: str, paths: list) -> tuple:
     except RecursionError:
         raise UnwithholdableOutput("output is nested too deeply") from None
     return result + ("\n" if text.endswith("\n") else ""), withheld
+
+
+def withheld_counts(text: str, paths: list) -> list:
+    """Check that one read's written stdout is withheld at `paths`; return {path, count} per path.
+
+    Every value at a path's end must be the marker, null, or a tag list of markers, and `count`
+    is the number of markers found there. Empty text counts 0 everywhere. Raises
+    UnwithholdableOutput when the text is not one JSON value, a path cannot be followed, or a
+    path's end holds anything else. Its messages never hold part of the text.
+    """
+    ordered = sorted(set(paths))
+    steps = {path: withhold_path_steps(path) for path in ordered}
+    if text == "":
+        return [{"path": path, "count": 0} for path in ordered]
+    parsed, document = _json_value(text)
+    if not parsed:
+        raise UnwithholdableOutput("output is not one JSON value")
+    try:
+        return [
+            {"path": path, "count": _walk(document, steps[path], _confirm)[1]} for path in ordered
+        ]
+    except RecursionError:
+        raise UnwithholdableOutput("output is nested too deeply") from None
 
 
 KEEP_PREFIX = re.compile(r"[a-z][a-z0-9]{1,15}-")
