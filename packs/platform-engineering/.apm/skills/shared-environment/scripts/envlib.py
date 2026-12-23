@@ -1225,7 +1225,7 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
             # AWS lets a policy's `Statement` be one object; it is walked as a one-item list and
             # stays an object. An object holding the key below its top level is refused, since
             # it is then a map of items. A map of scalars cannot be told from one item: it counts
-            # 0 and is written as it is (`formats.md`, Path grammar).
+            # 0 and is written as it is (see `formats.md` § `Withheld fields`).
             key = rest[0] if rest else None
             if key is None or key in ("[]", ">") or _holds_key(list(value.values()), key):
                 raise UnwithholdableOutput("a list step met an object it cannot walk for certain")

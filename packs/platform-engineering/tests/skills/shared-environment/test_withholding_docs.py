@@ -57,6 +57,12 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn("walks an object as a one-item list that stays an object", formats)
         self.assertIn("is withheld whole, keys included", formats)
         self.assertIn("carries the stream name in `logStreamName` and again inside `arn`", formats)
+        self.assertIn(
+            "session accounting needs a `lookup-events` capture with none of those fields withheld",
+            formats,
+        )
+        owner = " ".join(read(SKILL / "references" / "owner.md").split())
+        self.assertIn("can also mean the capture withholds a field the match needs", owner)
 
     def test_formats_has_the_withheld_fields_section_under_profile(self) -> None:
         formats = read(SKILL / "references" / "formats.md")
