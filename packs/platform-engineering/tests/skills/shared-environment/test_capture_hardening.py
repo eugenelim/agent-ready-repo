@@ -1044,9 +1044,9 @@ GINA = "gina.r+qb=w,v_u-qzxy"  # every name character but `@`, so no email rule 
 
 
 def name_runs(names: list) -> set:
-    """The leak runs of the names, less `test`: the reserved `.test` domain's label is a word the
-    run folder holds anyway."""
-    return leak_runs(*names) - {"test"}
+    """The leak runs of the names, less `test` and `,arn`: the reserved `.test` domain's label and
+    the joint of a comma-joined ARN list are text the run folder holds anyway."""
+    return leak_runs(*names) - {"test", ",arn"}
 
 
 def comma_lists() -> dict:
@@ -1056,10 +1056,11 @@ def comma_lists() -> dict:
 
     plain = "jules.k_qzrt"
     email = "kira@qzvkpost.test"
+    comma = "smith,arnold.qz"  # a name holding `,arn` that is not an ARN's start
     shapes = {}
-    for first_label, first in (("plain", plain), ("email", email)):
+    for first_label, first in (("plain", plain), ("email", email), ("comma", comma)):
         # the email rule takes the role of an email-shaped session too, so name none we keep
-        role = "example-role" if first == plain else "qz-role"
+        role = "qz-role" if first == email else "example-role"
         for kind, make in (
             ("session", lambda n, r=role: f"arn:aws:sts::{ACCOUNT}:assumed-role/{r}/{n}"),
             ("user", user_arn),
