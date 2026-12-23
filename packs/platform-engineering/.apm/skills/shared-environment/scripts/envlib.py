@@ -1138,20 +1138,27 @@ EMAIL = re.compile(
 )
 KEY = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
 PRINCIPAL = re.compile(r"(?:AROA|AIDA|AIPA|ANPA)[A-Z0-9]{17}")
+# A DynamoDB typed attribute wraps a value as `{"S": "<value>"}`; the credential rules take the
+# value inside it the same way as a bare one, at any indent a JSON encoder writes (newlines
+# included). Each whitespace run sits between fixed characters, so it is read once.
+TYPED_STRING = r'(?:\{\s*(?:["\x27]\s*)?S\s*(?:["\x27]\s*)?:\s*["\x27]?)?'
 SECRET = re.compile(
     r'(?:SecretAccessKey|aws_secret_access_key|secret_access_key)["\x27\s]{0,16}[:=]'
-    r'["\x27\s]{0,16}([A-Za-z0-9+/=%]{8,})',
+    r'["\x27\s]{0,16}' + TYPED_STRING + r"([A-Za-z0-9+/=%]{8,})",
     re.I,
 )
 TOKEN = re.compile(
     r'(?:X-Amz-Security-Token["\x27\s]{0,16}[:=]["\x27 \t]{0,16}|(?:session_?token|'
-    r'security_?token)["\x27\s]{0,16}[:=]["\x27 \t]{0,16})([A-Za-z0-9+/=%\s\\]{100,})|'
+    r'security_?token)["\x27\s]{0,16}[:=]["\x27 \t]{0,16})'
+    + TYPED_STRING
+    + r"([A-Za-z0-9+/=%\s\\]{100,})|"
     r"(IQoJ[A-Za-z0-9+/=%]{100,})",
     re.I,
 )
 SHORT_TOKEN = re.compile(
     r'(?:X-Amz-Security-Token|session_?token|security_?token)["\x27\s]{0,16}[:=]["\x27 \t]{0,16}'
-    r"([A-Za-z0-9+/=%]{16,})",
+    + TYPED_STRING
+    + r"([A-Za-z0-9+/=%]{16,})",
     re.I,
 )
 # A private-key header takes its whole block. With no END line within 16 KiB, everything to the end
@@ -1162,13 +1169,57 @@ PRIVATE_KEY = re.compile(
     r"[A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----|[\s\S]*)"
 )
 # Person and session names. The group is the name; already redacted text stays.
+# A `,` is a name character except before `arn:`: in a comma-joined ARN list (an SSM StringList)
+# each ARN then matches on its own instead of the first name swallowing the next `arn`.
+_NAME_CHAR = r"(?:[A-Za-z0-9+=.@_-]|,(?!arn:))"
 SESSION_ARN = re.compile(
     r'arn:aws[a-z-]{0,12}:sts::[0-9]{12}:assumed-role/[^/\s"\x27\\]{1,128}/'
-    r"([A-Za-z0-9+=,.@_-]{1,256})"
+    r"(" + _NAME_CHAR + r"{1,256})"
 )
 USER_ARN = re.compile(
     r"arn:aws[a-z-]{0,12}:(?:iam|sts)::[0-9]{12}:(?:user|federated-user)/(?:"
-    r"[A-Za-z0-9+=,.@_-]{1,128}/){0,8}([A-Za-z0-9+=,.@_-]{1,128})(?![A-Za-z0-9+=,.@_/-])"
+    + _NAME_CHAR
+    + r"{1,128}/){0,8}("
+    + _NAME_CHAR
+    + r"{1,128})(?!"
+    + _NAME_CHAR
+    + r"|/)"
+)
+# The same two ARN forms percent-encoded, as in a URL-encoded IAM policy document. A name
+# character may be encoded, and `/` may be encoded or not; neither form of `/` is a name character,
+# so each segment ends at one place.
+# An escape is part of a name when it decodes to a name character (a letter, a digit or one of
+# `+=,.@_-`), and an encoded `,` before an encoded `arn:` ends it as the plain form does; any
+# other escape, such as an encoded quote, ends the ARN.
+_ENC_PART = (
+    r"(?:[A-Za-z0-9._-]|%2C(?!arn%3A)"
+    r"|%(?:2B|3D|40|2E|5F|2D|3[0-9]|4[1-9A-F]|5[0-9A]|6[1-9A-F]|7[0-9A]))"
+)
+_ENC_SLASH = r"(?:%2F|/)"
+ENC_SESSION_ARN = re.compile(
+    r"arn%3Aaws[a-z-]{0,12}%3Asts%3A%3A[0-9]{12}%3Aassumed-role"
+    + _ENC_SLASH
+    + _ENC_PART
+    + r"{1,128}"
+    + _ENC_SLASH
+    + "("
+    + _ENC_PART
+    + r"{1,256})",
+    re.I,
+)
+ENC_USER_ARN = re.compile(
+    r"arn%3Aaws[a-z-]{0,12}%3A(?:iam|sts)%3A%3A[0-9]{12}%3A(?:user|federated-user)"
+    + _ENC_SLASH
+    + "(?:"
+    + _ENC_PART
+    + r"{1,128}"
+    + _ENC_SLASH
+    + "){0,8}("
+    + _ENC_PART
+    + r"{1,128})(?!"
+    + _ENC_PART
+    + r"|/|%2F)",
+    re.I,
 )
 PRINCIPAL_TEXT = re.compile(r"(?:AROA|AIDA|AIPA|ANPA)[A-Z0-9]{17}:([A-Za-z0-9+=,.@_-]{1,256})")
 NAME_FIELD = re.compile(
@@ -1176,12 +1227,20 @@ NAME_FIELD = re.compile(
     r'subject_?from_?web_?identity_?token)"\s*:\s*"([^"\\]{1,256})"',
     re.I,
 )
-PRINCIPAL_FIELD = re.compile(r'"principalId"\s*:\s*"[^"\\]{0,256}:([^":\\]{1,256})"', re.I)
+# The IAM user or role session that last changed an SSM parameter. An ARN value is left to the ARN
+# rules, which keep the account and role; a plain value is a user name.
+LAST_MODIFIED_USER = re.compile(r'"last_?modified_?user"\s*:\s*"([^":/\\]{1,256})"', re.I)
+# A `principalId` or a `get-caller-identity` `UserId` is `<role ID or account>:<name>`.
+PRINCIPAL_FIELD = re.compile(
+    r'"(?:principalId|UserId)"\s*:\s*"[^"\\]{0,256}:([^":\\]{1,256})"', re.I
+)
+# A CloudTrail resource that names a person: an IAM user, a federated user, or a role session
+# (`AWS::STS::AssumedRole`, whose name is the session name), in either key order.
 USER_RESOURCE = re.compile(
-    r'"ResourceType"\s*:\s*"AWS::(?:IAM::User|STS::FederatedUser)'
-    r'"\s*,\s*"ResourceName"\s*:\s*"([^"\\]{1,256})"'
-    r'|"ResourceName"\s*:\s*"([^"\\]{1,256})"\s*,\s*"ResourceType"\s*:\s*"AWS::(?:IAM::User|'
-    r'STS::FederatedUser)"',
+    r'"ResourceType"\s*:\s*"AWS::(?P<type1>IAM::User|STS::FederatedUser|STS::AssumedRole)'
+    r'"\s*,\s*"ResourceName"\s*:\s*"(?P<name1>[^"\\]{1,256})"'
+    r'|"ResourceName"\s*:\s*"(?P<name2>[^"\\]{1,256})"\s*,\s*"ResourceType"\s*:\s*"AWS::'
+    r'(?P<type2>IAM::User|STS::FederatedUser|STS::AssumedRole)"',
     re.I,
 )
 # A Session Manager session ID is `<sign-in name>-<17 to 64 letters or digits>`. An EC2 `i-` ID
@@ -1312,12 +1371,19 @@ def _kept_session(pattern, m, g, keep_prefix, mapping, text):
     elif pattern is PRINCIPAL_FIELD:
         # `AROA...:name` is a role session; `account:name` is a federated user and is not kept.
         # A later redaction pass sees the role principal already replaced.
-        if not re.match(r'"principalId"\s*:\s*"(?:AROA[A-Z0-9]{17}|<redacted-principal>):', m[0]):
+        role_principal = (
+            r'"(?:principalId|UserId)"\s*:\s*"(?:AROA[A-Z0-9]{17}|<redacted-principal>):'
+        )
+        if not re.match(role_principal, m[0], re.I):
             return False
     elif pattern is PRINCIPAL_TEXT:
         if not m[0].startswith("AROA"):  # only a role principal carries a session name
             return False
-    elif pattern is not SESSION_ARN:
+    elif pattern is USER_RESOURCE:
+        resource_type = m["type1"] or m["type2"]
+        if resource_type.lower() != "sts::assumedrole":  # only a role session names a session
+            return False
+    elif pattern not in (SESSION_ARN, ENC_SESSION_ARN):
         return False
     if mapping is not None:
         a, b = m.span(g)
@@ -1374,6 +1440,9 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
     for pattern, kind, group in (
         (SESSION_ARN, "session-name", 1),
         (USER_ARN, "user-name", 1),
+        (ENC_SESSION_ARN, "session-name", 1),
+        (ENC_USER_ARN, "user-name", 1),
+        (LAST_MODIFIED_USER, "user-name", 1),
         (PRINCIPAL_TEXT, "session-name", 1),
         (NAME_FIELD, "user-name", 2),
         (NAME_PAIR, "user-name", 2),
@@ -1386,7 +1455,10 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
         (SESSION_RESOURCE, "session-id", 0),  # the name is in either of two groups
     ):
         for m in pattern.finditer(norm):
-            g = group or m.lastindex  # USER_RESOURCE, SESSION_RESOURCE: either of two groups
+            if pattern is USER_RESOURCE:
+                g = "name1" if m["name1"] is not None else "name2"
+            else:
+                g = group or m.lastindex  # SESSION_RESOURCE: the name is in either of two groups
             value = m[g]
             if (
                 value.startswith("<redacted-")
@@ -1491,6 +1563,9 @@ def redact_text(text, listed=(), keep_prefix=None):
         parts, end = [], 0
         for a, b, _, replacement in hits:
             if a < end:
+                # an overlapping match widens the redaction already made, so no part of either
+                # match survives behind it (an email ending inside a longer ARN name)
+                end = max(end, b)
                 continue
             parts.extend((text[end:a], "<redacted-" + replacement + ">"))
             end = b

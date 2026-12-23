@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -12,15 +13,95 @@ from unittest.mock import patch
 from test_capture import SCRIPTS, CaptureTests, aws, c, v
 
 e = c.e
-KEYID = "ASIA" + "A" * 16
-TOKEN = "IQoJ" + "b" * 120
-ACCESS = "AKIA" + "C" * 16
-SECRET = "wJalrXUtnFEMI" + "x" * 8
+UPPER, MIXED = "GHJKMNPQRSTVWXYZ", "GHJKMNPQRSTVWXYZghjkmnpqrstvwxyz"
+
+
+def distinct(alphabet: str, n: int, seed: int, extra: str = "", every: int = 3) -> str:
+    """Fixed synthetic text with no hex letter, so a 4-character run cannot match a hash or a time.
+
+    Every `every`-th character cycles through `extra` in order, and the value must hold each of
+    those symbols; the rest are consonants drawn from `alphabet`.
+    """
+    rng = random.Random(seed)
+    text = "".join(
+        extra[i // every % len(extra)]
+        if extra and i % every == every - 1
+        else rng.choice(alphabet)
+        for i in range(n)
+    )
+    assert set(extra) <= set(text), (extra, n, every)  # too short to hold every symbol fails here
+    return text
+
+
+KEYID = "ASIA" + distinct(UPPER, 16, 1, "234567", every=2)
+TOKEN = "IQoJ" + distinct(MIXED, 120, 2, "/+=0123456789")
+# free text, past any plausible length cap: only the IQoJ rule takes it
+BARE_TOKEN = "IQoJ" + distinct(MIXED, 2000, 7, "/+=0123456789")
+ACCESS = "AKIA" + distinct(UPPER, 16, 3, "234567", every=2)
+SECRET = distinct(MIXED, 40, 4, "/+0123456789")  # 40 characters, the length of a real secret key
+# The email's local part opens with 5 letters, then holds each separator real addresses use
+# (. _ + -) between 6-character pieces, and every digit, so a rule that drops any of them leaves 4
+# or more characters behind. The domain is three 8-character pieces holding every digit: the first
+# two joined by '-' into one label, then a second label.
+_LOCAL = [
+    distinct(MIXED, 6, seed, digits, every=2)
+    for seed, digits in ((5, "012"), (8, "34"), (11, "56"), (12, "78"), (13, "9"))
+]
+_DOMAIN = [
+    distinct(MIXED, 8, seed, digits, every=2)
+    for seed, digits in ((6, "0123"), (9, "4567"), (10, "89"))
+]
+EMAIL = (
+    distinct(MIXED, 5, 14)
+    + ".".join(_LOCAL[:2])
+    + "_"
+    + _LOCAL[2]
+    + "+"
+    + _LOCAL[3]
+    + "-"
+    + _LOCAL[4]
+    + "@"
+    + _DOMAIN[0]
+    + "-"
+    + _DOMAIN[1]
+    + "."
+    + _DOMAIN[2]
+    + ".test"
+)
+# A leak of LEAK or more characters of a value's identifying part fails the run-folder check (a
+# fixed ASIA, AKIA or IQoJ prefix and the email's '.test' ending are not counted; its '@' is).
+# Redaction leaves none today, and 3 would risk chance matches.
+LEAK = 4
+# Text redaction cannot clear. The glued link-local runs are not public, but the IPv6 rule's
+# shorter-start search flags a substring (e80::1...) as public; each pass's replacement leaves the
+# next piece, and four copies need four passes against redact_text's limit of three. The leftover
+# is an IP, not a credential: the stop does not depend on which rule left the hit. If the IPv6
+# split or the pass limit changes, swap in another unclearable input; do not weaken the assertions.
+UNCLEARABLE = "fe80::1" * 4
+
+
+def leak_runs(*parts: str) -> set:
+    """Every LEAK-character run of each part."""
+    return {part[i : i + LEAK] for part in parts for i in range(len(part) - LEAK + 1)}
+
+
+def leaks_in_run_folder(run: Path, runs: set) -> dict:
+    """The runs found in each file of the run folder, the chain included; empty when clean."""
+    found = {}
+    for path in run.rglob("*"):
+        if path.is_file():
+            data = path.read_text()
+            hits = sorted(x for x in runs if x in data)
+            if hits:
+                found[str(path)] = hits
+    return found
 
 
 def cloudtrail_body() -> bytes:
     event = json.dumps({
-        "userIdentity": {"type": "AssumedRole", "accessKeyId": KEYID, "sessionToken": TOKEN}
+        "userIdentity": {"type": "AssumedRole", "accessKeyId": KEYID, "sessionToken": TOKEN},
+        # one rule each
+        "requestParameters": {"description": "contact " + EMAIL, "note": "pasted " + BARE_TOKEN},
     })
     return json.dumps({
         "Events": [
@@ -50,9 +131,12 @@ class InMemoryRedactionTests(CaptureTests):
         _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
         self.assertTrue(result.ok, result.errors)
         text = self.written(run)
-        for secret in (KEYID, TOKEN, ACCESS, SECRET):
-            self.assertNotIn(secret, text)
         self.assertIn("<redacted-", text)
+        # Every file in the run folder, the chain included, for every LEAK-character run of each
+        # value's identifying part (after a fixed ASIA, AKIA or IQoJ prefix; the email whole, '@'
+        # included, without '.test'), so a shortened, capped or partly kept redaction fails too.
+        parts = (KEYID[4:], TOKEN[4:], BARE_TOKEN[4:], ACCESS[4:], SECRET, EMAIL[: -len(".test")])
+        self.assertEqual(leaks_in_run_folder(run, leak_runs(*parts)), {})
         rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
         call = next(x for x in rows if x["kind"] == "call")
         self.assertGreaterEqual(call["redactions"], 3)
@@ -73,6 +157,28 @@ class InMemoryRedactionTests(CaptureTests):
         self.assertEqual(list((run / "out").iterdir()), [])
         self.assertEqual(rows[-1]["status"], "invalid")
         self.assertEqual(sum(1 for argv, _, _ in self.calls if "describe-instances" in argv), 1)
+
+    def test_text_redaction_cannot_clear_is_refused_and_stops_the_run_without_a_faked_raise(self):
+        # the real stop, not a patched one
+        self.assertRaises(ValueError, e.redact_text, UNCLEARABLE)
+        # Every 4-character run of the input that holds a ':' (no hash or time holds one of these),
+        # so any leak of 6 or more characters fails: the input's longest run without ':' is 5.
+        colon_runs = leak_runs(UNCLEARABLE) - {"1fe8", "fe80"}
+        self.plan["steps"] = [self.step, dict(self.step, label="second")]
+        body = json.dumps({
+            "Events": [{"CloudTrailEvent": json.dumps({"sourceIPAddress": UNCLEARABLE})}]
+        }).encode()
+        _, run, result = self.run_one(self.body_executor(body))
+        self.assertFalse(result.ok)
+        rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
+        self.assertEqual(
+            [x["reason"] for x in rows if x["kind"] == "refused"], ["unredactable-output"]
+        )
+        self.assertFalse([x for x in rows if x["kind"] == "call"])
+        self.assertEqual(list((run / "out").iterdir()), [])
+        self.assertEqual(rows[-1]["status"], "invalid")
+        self.assertEqual(sum(1 for argv, _, _ in self.calls if "describe-instances" in argv), 1)
+        self.assertEqual(leaks_in_run_folder(run, colon_runs), {})
 
     def test_the_verifier_reads_a_stopped_run_as_invalid_and_rejects_a_relabelled_one(self):
         with patch.object(c.e, "redact_text", side_effect=ValueError("invalid input")):
@@ -895,6 +1001,421 @@ class HeadAndFieldTests(RequestIdTests):
             self.assertFalse(v.verify_capture(tampered, None).ok, (key, bad))
 
 
+ACCOUNT = "111111111111"
+ROLE_ARN = f"arn:aws:iam::{ACCOUNT}:role/example-role"
+ROLE_ID = "AROA" + distinct(UPPER, 17, 21, "234567", every=2)  # a role ID: AROA and 17 more
+
+
+def session_arn(name: str) -> str:
+    return f"arn:aws:sts::{ACCOUNT}:assumed-role/example-role/{name}"
+
+
+def user_arn(name: str) -> str:
+    return f"arn:aws:iam::{ACCOUNT}:user/{name}"
+
+
+def url_encoded(document: dict, slash: str) -> str:
+    """A policy document percent-encoded as IAM returns it, with `/` encoded or not."""
+    from urllib.parse import quote
+
+    return quote(json.dumps(document), safe=slash)
+
+
+def dynamodb_item(secret: str, token: str) -> str:
+    return json.dumps({
+        "Item": {
+            "pk": {"S": "item-1"},
+            "secret_access_key": {"S": secret},
+            "aws_session_token": {"S": token},
+            "note": {"S": "plain text"},
+        }
+    })
+
+
+# Person names holding every IAM name character (`. _ + = , @ -`), so a name rule that
+# stops early at one of them leaves a 4-character run behind.
+ALICE = "alice.smith@qzvkpost.test"  # an email-shaped session name
+BOB = "bobby_jones+qzwx"
+CAROL = "carol=lee,q+zw-ops@qzvkpost.test"
+DAVE = "dave.o-neil_qzvy+zw"
+ERIN = "erin.mc+qa=x,y_z@qzvkpost.test"
+FRAN = "fran.k+qa=x,y_z-qzwx"  # every name character but `@`, so the session ARN keeps its role
+GINA = "gina.r+qb=w,v_u-qzxy"  # every name character but `@`, so no email rule hides a gap
+
+
+def name_runs(names: list) -> set:
+    """The leak runs of the names, less `test` and `,arn`: the reserved `.test` domain's label and
+    the joint of a comma-joined ARN list are text the run folder holds anyway."""
+    return leak_runs(*names) - {"test", ",arn"}
+
+
+def comma_lists() -> dict:
+    """Comma-joined ARN lists, as an SSM StringList holds them, plain and URL-encoded: the first
+    name, plain or email-shaped, must not swallow the next ARN's `arn` and leave its name."""
+    from urllib.parse import quote
+
+    plain = "jules.k_qzrt"
+    email = "kira@qzvkpost.test"
+    comma = "smith,arnold.qz"  # a name holding `,arn` that is not an ARN's start
+    shapes = {}
+    for first_label, first in (("plain", plain), ("email", email), ("comma", comma)):
+        # the email rule takes the role of an email-shaped session too, so name none we keep
+        role = "qz-role" if first == email else "example-role"
+        for kind, make in (
+            ("session", lambda n, r=role: f"arn:aws:sts::{ACCOUNT}:assumed-role/{r}/{n}"),
+            ("user", user_arn),
+        ):
+            value = ",".join((make(first), make(GINA)))
+            for form, text in (("", value), ("-encoded", quote(value, safe=""))):
+                shapes[f"comma-list-{kind}-{first_label}-first{form}"] = (
+                    {"Parameter": {"Name": "/x", "Type": "StringList", "Value": text}},
+                    [first, GINA],
+                )
+    return shapes
+
+
+def person_shapes() -> dict:
+    """Real output shapes that name a person, each with the names it must lose."""
+    event = json.dumps({
+        "userIdentity": {
+            "type": "AssumedRole",
+            "arn": session_arn(ALICE),
+            "principalId": f"{ROLE_ID}:{ALICE}",
+            "sessionContext": {
+                "sessionIssuer": {"type": "Role", "arn": ROLE_ARN, "userName": "example-role"},
+                "sourceIdentity": "example-source",
+            },
+        },
+        "requestParameters": {"roleSessionName": ALICE},
+    })
+    trust = {
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {"AWS": [user_arn(CAROL), session_arn(CAROL)]},
+                "Action": "sts:AssumeRole",
+            }
+        ]
+    }
+    inline = {
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Action": "s3:GetObject",
+                "Resource": user_arn(DAVE),
+                "Condition": {"StringEquals": {"aws:PrincipalArn": user_arn(DAVE)}},
+            }
+        ]
+    }
+    resource = {"ResourceType": "AWS::STS::AssumedRole", "ResourceName": ALICE}
+    reversed_resource = {"ResourceName": ALICE, "ResourceType": "AWS::STS::AssumedRole"}
+    return {
+        "cloudtrail": (
+            {"Events": [{"Username": ALICE, "Resources": [resource], "CloudTrailEvent": event}]},
+            [ALICE],
+        ),
+        "cloudtrail-reversed": (
+            {
+                "Events": [
+                    {
+                        "Username": ALICE,
+                        "Resources": [reversed_resource],
+                        "CloudTrailEvent": event,
+                    }
+                ]
+            },
+            [ALICE],
+        ),
+        "caller-identity": (
+            {"UserId": f"{ROLE_ID}:{BOB}", "Account": ACCOUNT, "Arn": session_arn(BOB)},
+            [BOB],
+        ),
+        "trust-policy": (
+            {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": trust}},
+            [CAROL],
+        ),
+        "trust-policy-encoded": (
+            {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": url_encoded(trust, "")}},
+            [CAROL],
+        ),
+        "trust-policy-encoded-slash": (
+            {"Role": {"Arn": ROLE_ARN, "AssumeRolePolicyDocument": url_encoded(trust, "/")}},
+            [CAROL],
+        ),
+        "endpoint-policy": (
+            {"VpcEndpoints": [{"VpcEndpointId": "vpce-1", "PolicyDocument": json.dumps(trust)}]},
+            [CAROL],
+        ),
+        "inline-policy": (
+            {"RoleName": "example-role", "PolicyName": "p", "PolicyDocument": inline},
+            [DAVE],
+        ),
+        "inline-policy-encoded": (
+            {
+                "RoleName": "example-role",
+                "PolicyName": "p",
+                "PolicyDocument": url_encoded(inline, ""),
+            },
+            [DAVE],
+        ),
+        "parameter-user-arn": (
+            {"Parameter": {"Name": "/x", "LastModifiedUser": user_arn(ERIN)}},
+            [ERIN],
+        ),
+        "parameter-session-arn": (
+            {"Parameter": {"Name": "/x", "LastModifiedUser": session_arn(ERIN)}},
+            [ERIN],
+        ),
+        "parameter-plain": (
+            {"Parameters": [{"Name": "/x", "LastModifiedUser": ERIN}]},
+            [ERIN],
+        ),
+        "plain-name-resources": (
+            {
+                "Events": [
+                    {
+                        "Username": GINA,
+                        "Resources": [
+                            {"ResourceType": "AWS::IAM::User", "ResourceName": GINA},
+                            {"ResourceName": GINA, "ResourceType": "AWS::STS::FederatedUser"},
+                        ],
+                    }
+                ]
+            },
+            [GINA],
+        ),
+        "federated-caller": (
+            {"UserId": f"{ACCOUNT}:{GINA}", "Account": ACCOUNT},
+            [GINA],
+        ),
+        "email-then-name-tail": (
+            {
+                "Principal": {
+                    "AWS": [
+                        # the email rule takes the role too, so this ARN names none we keep
+                        f"arn:aws:sts::{ACCOUNT}:assumed-role/qz-role/hana@qzvkpost.test-qzopsteam",
+                        user_arn("ivan@qzvkpost.test-qzopsteam"),
+                    ]
+                }
+            },
+            ["hana@qzvkpost.test-qzopsteam", "ivan@qzvkpost.test-qzopsteam"],
+        ),
+        **comma_lists(),
+        "event-selector": (
+            {
+                "AdvancedEventSelectors": [
+                    {
+                        "FieldSelectors": [
+                            {"Field": "userIdentity.arn", "Equals": [session_arn(FRAN)]}
+                        ]
+                    }
+                ]
+            },
+            [FRAN],
+        ),
+    }
+
+
+def cli_typed_outputs(secret: str, token: str) -> dict:
+    """Typed secrets as the AWS CLI prints them (indent 4): a `get-item` with the secret nested in
+    a map attribute, and a `query` whose `Items` list holds it at a deeper indent."""
+    creds = {"M": {"SecretAccessKey": {"S": secret}, "SessionToken": {"S": token}}}
+    item = {"pk": {"S": "item-1"}, "creds": creds, "note": {"S": "plain text"}}
+    return {
+        "get-item": json.dumps({"Item": item}, indent=4),
+        "query": json.dumps({"Items": [item, {"pk": {"S": "item-2"}}], "Count": 2}, indent=4),
+        "batch-get-item": json.dumps({"Responses": {"t": [{"x": {"L": [item]}}]}}, indent=4),
+    }
+
+
+KEPT = ("example-role", "example-source", ROLE_ARN)
+
+
+class TypedSecretTests(unittest.TestCase):
+    def test_a_typed_attribute_secret_is_flagged_and_redacted_at_the_flat_lengths(self):
+        token = "IQoJ" + distinct(MIXED, 120, 22, "/+=0123456789")
+        item = dynamodb_item(SECRET, token)
+        kinds = [k for _, k in e.scan_text(item)]
+        self.assertIn("secret-key", kinds)
+        self.assertIn("security-token", kinds)
+        out, count = e.redact_text(item)
+        self.assertGreaterEqual(count, 2)
+        self.assertEqual(e.scan_text(out), [])
+        for value in (SECRET, token[4:]):
+            self.assertFalse(leak_runs(value) & leak_runs(out), value)
+        typed = json.loads(out)["Item"]
+        self.assertEqual(typed["pk"], {"S": "item-1"})
+        self.assertEqual(typed["note"], {"S": "plain text"})
+        for shape in (
+            '"secret_access_key": {"S": "%s"}',
+            '"secret_access_key" : { "S" : "%s" }',
+            json.dumps({"Body": '{"secret_access_key":{"S":"%s"}}'}),  # escaped in a JSON string
+        ):
+            self.assertIn("secret-key", [k for _, k in e.scan_text(shape % SECRET[:8])], shape)
+            self.assertNotIn("secret-key", [k for _, k in e.scan_text(shape % SECRET[:7])], shape)
+            self.assertNotIn(SECRET[:8], e.redact_text(shape % SECRET[:8])[0], shape)
+        for label, text in cli_typed_outputs(SECRET, token).items():
+            kinds = [k for _, k in e.scan_text(text)]
+            self.assertIn("secret-key", kinds, label)
+            self.assertIn("security-token", kinds, label)
+            out, _ = e.redact_text(text)
+            self.assertEqual(e.scan_text(out), [], label)
+            self.assertFalse(leak_runs(SECRET, token[4:]) & leak_runs(out), label)
+            self.assertIn("plain text", out, label)
+        deep = '"SecretAccessKey": {\n' + " " * 4096 + '"S"' + " " * 300 + ': "%s"}'
+        self.assertIn("secret-key", [k for _, k in e.scan_text(deep % SECRET[:8])])
+        self.assertNotIn("secret-key", [k for _, k in e.scan_text(deep % SECRET[:7])])
+        short = "Q" + distinct(MIXED, 15, 23)
+        for value, flagged in ((short, True), (short[:15], False)):
+            shape = f'"aws_session_token": {{"S": "{value}"}}'
+            self.assertEqual(
+                "security-token" in [k for _, k in e.scan_text(shape)], flagged, value
+            )
+
+
+class PersonShapeTests(unittest.TestCase):
+    def test_real_shapes_lose_every_name_and_keep_roles_and_source_identity(self):
+        for label, (document, names) in person_shapes().items():
+            text = json.dumps(document)
+            out, count = e.redact_text(text, keep_prefix="keep-")
+            self.assertGreater(count, 0, label)
+            self.assertTrue(
+                e.scan_text(text, keep_prefix="keep-"), label
+            )  # the raw input is flagged
+            self.assertEqual(e.scan_text(out, keep_prefix="keep-"), [], label)
+            for name in names:
+                self.assertNotIn(name, out, label)
+            self.assertFalse(name_runs(names) & leak_runs(out), label)
+            for kept in KEPT:
+                if kept in text:
+                    self.assertIn(kept, out, (label, kept))
+            json.loads(out)
+
+    def test_a_session_resource_keeps_a_prefixed_session_and_redacts_a_user_resource(self):
+        for first, second in (("ResourceType", "ResourceName"), ("ResourceName", "ResourceType")):
+            values = {"ResourceType": "AWS::STS::AssumedRole", "ResourceName": "keep-window-1"}
+            text = json.dumps({first: values[first], second: values[second]})
+            self.assertEqual(e.redact_text(text, keep_prefix="keep-"), (text, 0))
+            self.assertNotIn("keep-window-1", e.redact_text(text)[0])  # no prefix kept
+            for other in ("AWS::IAM::User", "AWS::STS::FederatedUser"):
+                user = text.replace("AWS::STS::AssumedRole", other)
+                self.assertNotIn("keep-window-1", e.redact_text(user, keep_prefix="keep-")[0])
+                # the type decides, never a name that spells it
+                named = user.replace("keep-window-1", "keep-assumedrole-alice")
+                out = e.redact_text(named, keep_prefix="keep-")[0]
+                self.assertNotIn("alice", out, named)
+                self.assertTrue(e.scan_text(named, keep_prefix="keep-"), named)
+        kept = json.dumps({
+            "UserId": f"{ROLE_ID}:keep-window-1",
+            "Arn": session_arn("keep-window-1"),
+            "AssumeRolePolicyDocument": url_encoded(
+                {"Principal": {"AWS": session_arn("keep-window-1")}}, ""
+            ),
+        })
+        out, _ = e.redact_text(kept, keep_prefix="keep-")
+        self.assertEqual(out.count("keep-window-1"), 3, out)
+        # a federated user's `account:name` UserId is never a kept session
+        federated = json.dumps({"UserId": f"{ACCOUNT}:keep-window-1"})
+        self.assertNotIn("keep-window-1", e.redact_text(federated, keep_prefix="keep-")[0])
+        # a plain LastModifiedUser is a user name, never a kept session
+        plain = json.dumps({"LastModifiedUser": "keep-window-1"})
+        self.assertNotIn("keep-window-1", e.redact_text(plain, keep_prefix="keep-")[0])
+
+    def test_one_session_value_goes_in_all_three_places_of_one_event(self):
+        document, _ = person_shapes()["cloudtrail"]
+        out = e.redact_text(json.dumps(document))[0]
+        self.assertNotIn("alice", out)
+        event = json.loads(json.loads(out)["Events"][0]["CloudTrailEvent"])
+        self.assertTrue(event["requestParameters"]["roleSessionName"].startswith("<redacted-"))
+        # an email-shaped session name takes the email rule, which redacts the ARN's tail
+        self.assertIn("<redacted-", event["userIdentity"]["arn"])
+        resource = json.loads(out)["Events"][0]["Resources"][0]
+        self.assertTrue(resource["ResourceName"].startswith("<redacted-"))
+
+    def test_the_typed_wrapper_costs_linear_time_on_long_whitespace(self):
+        import time
+
+        for hostile in (
+            ('"SecretAccessKey": {' + " " * 2000 + '"S"' + " " * 2000) * 250,
+            '"SecretAccessKey": {' + " \n" * 1_000_000,
+            ('"session_token":{' + "\n" * 50 + "'") * 30_000,
+        ):
+            start = time.monotonic()
+            e.scan_text(hostile)
+            self.assertLess(time.monotonic() - start, 10)
+
+    def test_encoded_arn_rules_stop_at_the_name_and_cost_linear_time(self):
+        import time
+
+        encoded = url_encoded({"Principal": {"AWS": user_arn("team/dave")}}, "")
+        self.assertIn("team", e.redact_text(encoded)[0])
+        self.assertNotIn("dave", e.redact_text(encoded)[0])
+        # an escape of any name character stays inside the name, and the ARN ends at the quote
+        for name in ("a%2Ealice", "a%5Falice", "a%2Dalice", "a%41lice", "a%2ealice"):
+            for arn in (
+                f"arn%3Aaws%3Aiam%3A%3A{ACCOUNT}%3Auser%2Fteam%2F{name}",
+                f"arn%3Aaws%3Asts%3A%3A{ACCOUNT}%3Aassumed-role%2Fexample-role%2F{name}",
+            ):
+                text = "%7B%22AWS%22%3A%22" + arn + "%22%7D"
+                out, _ = e.redact_text(text)
+                self.assertNotIn("lice", out, text)
+                self.assertTrue(out.endswith("%22%7D"), out)
+                self.assertTrue(e.scan_text(text), text)
+                # a kept prefix never keeps a name that holds an escape
+                kept = text.replace(name, "keep-" + name)
+                out, _ = e.redact_text(kept, keep_prefix="keep-")
+                self.assertNotIn("lice", out, kept)
+                self.assertTrue(e.scan_text(kept, keep_prefix="keep-"), kept)
+        start = time.monotonic()
+        hostile = "arn%3Aaws%3Aiam%3A%3A" + ACCOUNT + "%3Auser%2F" + "a%2F" * 400_000
+        e.scan_text(hostile)
+        self.assertLess(time.monotonic() - start, 10)
+
+
+class CaptureShapeTests(unittest.TestCase):
+    """Every shape through the capture run, with the run-folder check. It borrows the capture
+    fixture's helpers rather than inheriting, so the fixture's own tests do not run again."""
+
+    setUp = CaptureTests.setUp
+    executor = CaptureTests.executor
+    frozen = CaptureTests.frozen
+    run_one = CaptureTests.run_one
+    body_executor = InMemoryRedactionTests.body_executor
+    written = InMemoryRedactionTests.written
+
+    def capture(self, body: bytes, prefix=None):
+        if prefix is not None:
+            self.profile["keep_session_prefix"] = prefix
+        _, run, result = self.run_one(self.body_executor(body))
+        self.assertTrue(result.ok, result.errors)
+        return run
+
+    def test_a_typed_secret_never_reaches_the_run_folder(self):
+        token = "IQoJ" + distinct(MIXED, 120, 22, "/+=0123456789")
+        run = self.capture(dynamodb_item(SECRET, token).encode())
+        self.assertEqual(leaks_in_run_folder(run, leak_runs(SECRET, token[4:])), {})
+
+    def test_a_cli_printed_typed_secret_never_reaches_the_run_folder(self):
+        token = "IQoJ" + distinct(MIXED, 120, 22, "/+=0123456789")
+        for label, text in cli_typed_outputs(SECRET, token).items():
+            with self.subTest(label):
+                self.setUp()
+                run = self.capture(text.encode())
+                runs = leak_runs(SECRET, token[4:])
+                self.assertEqual(leaks_in_run_folder(run, runs), {}, label)
+
+    def test_no_name_of_a_real_shape_reaches_the_run_folder(self):
+        for label, (document, names) in person_shapes().items():
+            with self.subTest(label):
+                self.setUp()
+                run = self.capture(json.dumps(document).encode(), prefix="keep-")
+                self.assertEqual(leaks_in_run_folder(run, name_runs(names)), {}, label)
+                text = self.written(run)
+                for kept in KEPT:
+                    if kept in json.dumps(document):
+                        self.assertIn(kept, text, (label, kept))
+
+
 class ScanGapTests(unittest.TestCase):
     def test_private_key_header_and_short_secrets(self):
         header = "-----BEGIN " + "RSA PRIVATE KEY-----"
@@ -907,7 +1428,10 @@ class ScanGapTests(unittest.TestCase):
         )
         body = header + "\nMIIBOgIBAAJBAK\n-----END " + "RSA PRIVATE KEY-----"
         self.assertNotIn("MIIBOg", e.redact_text("x\n" + body + "\ny")[0])
-        self.assertIn("secret-key", [k for _, k in e.scan_text(f'"SecretAccessKey": "{SECRET}"')])
+        flagged = [k for _, k in e.scan_text(f'"SecretAccessKey": "{SECRET[:8]}"')]
+        self.assertIn("secret-key", flagged)  # the shortest secret taken
+        short = [k for _, k in e.scan_text(f'"SecretAccessKey": "{SECRET[:7]}"')]
+        self.assertNotIn("secret-key", short)
         self.assertIn(
             "security-token", [k for _, k in e.scan_text("session_token=%s" % ("Q" * 20))]
         )
