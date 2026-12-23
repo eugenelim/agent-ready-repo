@@ -47,6 +47,48 @@ def principal_strings(value: object) -> list[str]:
     return []
 
 
+MAX_EVENTS_FILES = 64
+
+
+def read_events(path: str) -> list:
+    """Return the event rows of one events file, read under the per-file size limit."""
+    raw = e.read_bytes(e.safe_path(path))
+    events = e.load_json_line(b'{"data":' + raw + b"}")["data"]
+    if isinstance(events, dict):
+        events = events.get("Records", events.get("Events"))
+    if not isinstance(events, list):
+        raise ValueError()
+    return events
+
+
+def unique_events(events: list) -> list[tuple[dict, dict, str]]:
+    """Pair each row with its inner event and ID, keeping the first of equal rows by ID.
+
+    Rows sharing an ID that differ as parsed JSON raise ``ValueError``.
+    """
+    seen: dict[str, str] = {}
+    result = []
+    for row in events:
+        if not isinstance(row, dict):
+            raise ValueError()
+        inner = (
+            e.load_json_line(row["CloudTrailEvent"].encode("utf-8"))
+            if "CloudTrailEvent" in row
+            else {}
+        )
+        identity = row.get("eventID", row.get("EventId", inner.get("eventID")))
+        if not isinstance(identity, str):
+            raise ValueError()
+        canonical = json.dumps(row, sort_keys=True)
+        if identity in seen:
+            if seen[identity] != canonical:
+                raise ValueError()
+            continue
+        seen[identity] = canonical
+        result.append((row, inner, identity))
+    return result
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -54,11 +96,13 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.error = lambda message: p.exit(2, json.dumps("invalid usage") + "\n")
     p.add_argument("--json", action="store_true")
-    p.add_argument("--events", required=True)
+    p.add_argument("--events", required=True, action="append")
     p.add_argument("--journal", required=True)
     p.add_argument("--observer-tag")
     p.add_argument("--profile")
     args = p.parse_args()
+    if len(args.events) > MAX_EVENTS_FILES:
+        p.error("")
     try:
         profile = e.parse_profile(args.profile) if args.profile else {}
         if "lane" in profile.get("missing_required", ()):
@@ -100,27 +144,13 @@ def main() -> int:
                 target = by_explain if row["kind"] == "explain" else known
                 target.update(row.get("event_ids", []))
                 target.update(row.get("request_ids", []))
-        raw = e.read_bytes(e.safe_path(args.events))
-        events = e.load_json_line(b'{"data":' + raw + b"}")["data"]
-        if isinstance(events, dict):
-            events = events.get("Records", events.get("Events"))
-        if not isinstance(events, list):
-            raise ValueError()
+        events = [row for path in args.events for row in read_events(path)]
         findings, explain_only, observers = [], [], 0
-        for row in events:
-            if not isinstance(row, dict):
-                raise ValueError()
-            inner = (
-                e.load_json_line(row["CloudTrailEvent"].encode("utf-8"))
-                if "CloudTrailEvent" in row
-                else {}
-            )
-            identity = row.get("eventID", row.get("EventId", inner.get("eventID")))
+        for row, inner, identity in unique_events(events):
             name = row.get("eventName", row.get("EventName", inner.get("eventName")))
             request = row.get("requestID", inner.get("requestID"))
             if (
-                not isinstance(identity, str)
-                or not isinstance(name, str)
+                not isinstance(name, str)
                 or request is not None
                 and not isinstance(request, str)
             ):

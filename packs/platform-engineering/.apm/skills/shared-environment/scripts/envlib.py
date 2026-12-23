@@ -10,6 +10,8 @@ import math
 import os
 import re
 import stat
+from bisect import bisect_left
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -1603,6 +1605,22 @@ def _kept_session(pattern, m, g, keep_prefix, mapping, text):
     return True
 
 
+def span_overlap_test(spans: list[tuple[int, int]]) -> Callable[[int, int], bool]:
+    """Return a test of whether ``[start, end)`` overlaps any half-open span, in O(log n) each."""
+    ordered = sorted(spans)
+    starts = [a for a, _ in ordered]
+    furthest_end: list[int] = []  # furthest_end[i]: the largest end among the first i + 1 spans
+    for _, b in ordered:
+        furthest_end.append(max(b, furthest_end[-1]) if furthest_end else b)
+
+    def overlaps(start: int, end: int) -> bool:
+        # Some span overlaps when one starts before `end` and the furthest such end passes `start`.
+        before = bisect_left(starts, end)
+        return before > 0 and furthest_end[before - 1] > start
+
+    return overlaps
+
+
 def _matches(text, listed, _raw=False, keep_prefix=None):
     keep_prefix = check_keep_prefix(keep_prefix)
     if len(text) > 64 * (1 << 20) or len(text.encode("utf-8")) > 64 * (1 << 20):
@@ -1704,9 +1722,10 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
         if "::" in norm
         else []
     )
+    overlaps_type = span_overlap_test(type_spans)
     for m in IPV6.finditer(norm):
         run = m[0]
-        if any(a < m.end() and m.start() < b for a, b in type_spans):
+        if overlaps_type(m.start(), m.end()):
             continue
         # `AWS::EC2::Instance` is an identifier: a double colon glued to a word on both sides. Skip
         # it. With a word glued on one side only the shorter-start search below still finds the
