@@ -61,3 +61,4 @@ Two independent changes that ride the 1.4.0 release with field withholding.
 - Drafted for the 1.4.0 release.
 - 2026-12-23: approved by the owner after three shaping-review rounds (10, 4, 2 findings, all resolved).
 - 2026-12-23: T4 and T5 added with the spec amendment.
+- 2026-12-23: AC20 amended to read stored outputs up to twice the capture output limit, after Diagnostics' review.

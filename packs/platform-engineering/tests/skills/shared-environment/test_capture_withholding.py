@@ -431,7 +431,8 @@ class VerifierBase(Fixture):
 
 class SingleObjectListTests(VerifierBase):
     def test_a_single_object_at_a_list_step_is_withheld_and_verifies(self):
-        doc = {"Reservations": [{"Instances": {"InstanceId": "i-0", "Description": SECRET_A}}]}
+        instance = {"InstanceId": "i-0", "State": {"Name": "running"}, "Description": SECRET_A}
+        doc = {"Reservations": [{"Instances": instance}]}
         run = self.make(doc=doc, paths=(DESC,))
         row = self.call_row(self.rows(run))
         self.assertEqual(row["withheld"], [{"path": DESC, "count": 1}])
@@ -439,6 +440,13 @@ class SingleObjectListTests(VerifierBase):
         checked = self.check()
         self.assertTrue(checked.ok, checked.errors)
         self.assertEqual(checked.warnings, [])
+
+    def test_a_flat_object_holding_the_key_refuses_the_run(self):
+        doc = {"Reservations": [{"Instances": {"InstanceId": "i-0", "Description": SECRET_A}}]}
+        _, run, result = self.go(body(doc), paths=(DESC,))
+        self.assertFalse(result.ok)
+        self.assertIn("unwithholdable-output", [r.get("reason") for r in self.rows(run)])
+        self.assertNotIn(SECRET_A, "".join(p.read_text() for p in run.rglob("*") if p.is_file()))
 
 
 class VerifierTests(VerifierBase):

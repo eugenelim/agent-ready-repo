@@ -152,6 +152,29 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(near["withhold_errors"]), 2)  # A and A.B; AB is not under A
         self.assertTrue(all("AB" not in x for x in near["withhold_errors"]))
 
+    def test_a_list_step_does_not_hide_an_overlap(self):
+        """`A[].B` walks a single object too, so it names the same member as `A.B`."""
+        for first, second in (("A.B.C", "A[].B"), ("A[].B", "A.B"), ("A[].B[].C", "A.B")):
+            values = self.parse(
+                "- withhold_field: ec2 describe-instances " + first,
+                "- withhold_field: ec2 describe-instances " + second,
+            )
+            self.assertEqual(len(values["withhold_errors"]), 2, (first, second))
+
+    def test_a_tag_field_must_end_the_path(self):
+        for path in (
+            "Reservations[].Instances[].Tags[].Value",
+            "Buckets[].TagSet[].Value",
+            "Roles[].TagList[]",
+            "functions[].tags[].Value",
+        ):
+            values = self.parse("- withhold_field: ec2 describe-instances " + path)
+            self.assertEqual(len(values["withhold_errors"]), 1, path)
+            self.assertIn("a tag field must end the path", values["withhold_errors"][0])
+            self.assertEqual(values["withhold"], {})
+        ok = self.parse("- withhold_field: ec2 describe-instances Reservations[].Instances[].Tags")
+        self.assertEqual(ok["withhold_errors"], [])
+
     def test_overlap_is_only_within_one_read(self):
         values = self.parse(
             "- withhold_field: ec2 describe-instances A",
@@ -648,6 +671,12 @@ class WalkerTests(unittest.TestCase):
             ({"A": {"x": [{"B": "SECRET"}]}}, "A[].B"),
             # the key is present at the top level and again below it
             ({"X": {"Value": "a", "k2": {"Value": "SECRET"}}}, "X[].Value"),
+            # the key two levels down
+            ({"A": {"x": {"y": {"B": "SECRET"}}}}, "A[].B"),
+            # a flat object holding the key: a map that would lose one value and keep the rest
+            ({"X": {"Value": "v", "owner": "SECRET"}}, "X[].Value"),
+            # the marker as a tagger's own value does not exempt the map at capture
+            ({"X": {"Value": "<withheld>", "owner": "SECRET"}}, "X[].Value"),
         ):
             with self.subTest(path=path, doc=doc), self.assertRaises(e.UnwithholdableOutput):
                 e.withhold_output(text_of(doc), [path])
@@ -740,6 +769,15 @@ class TagCoverageMarkerTests(unittest.TestCase):
     @staticmethod
     def row(ident, tags):
         return {"id": ident, "type": "instance", "tags": tags}
+
+    def test_a_withheld_id_or_type_is_invalid_input(self):
+        for row in (
+            {"id": MARKER, "type": "instance", "tags": {}},
+            {"id": "i-1", "type": MARKER, "tags": {}},
+        ):
+            with self.subTest(row=row):
+                code, report = self.run_tool([row], "--tag", "track=run-1")
+                self.assertEqual((code, report["errors"]), (1, ["invalid input"]))
 
     def test_the_marker_is_refused_as_a_required_value(self):
         rows = [self.row("i-1", {"track": MARKER})]

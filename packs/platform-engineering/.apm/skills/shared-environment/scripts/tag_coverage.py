@@ -48,9 +48,9 @@ def main() -> int:
         missing, withheld = [], []
         for row in rows:
             if not isinstance(row, dict) or not all(
-                isinstance(row.get(k), str) for k in ("id", "type")
+                isinstance(row.get(k), str) and row[k] != e.WITHHELD_MARKER for k in ("id", "type")
             ):
-                raise ValueError()
+                raise ValueError()  # a withheld ID or type cannot be checked against the journal
             tags = row.get("tags", {})
             if tags == e.WITHHELD_MARKER:
                 withheld.append({"id": row["id"], "type": row["type"]})

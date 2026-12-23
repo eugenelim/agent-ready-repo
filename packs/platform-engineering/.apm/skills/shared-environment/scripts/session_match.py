@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_verify
@@ -117,7 +118,7 @@ def lookup_steps(folder, profile):
         ):
             raise ValueError()
         body = e.load_json_line(
-            e.read_bytes(Path(folder) / row["stdout_file"]), limit=e.CAPTURE_STDOUT_LIMIT
+            e.read_bytes(Path(folder) / row["stdout_file"]), limit=e.CAPTURE_FILE_LIMIT
         )
         if "NextToken" in body or not isinstance(body.get("Events"), list):
             raise ValueError()
@@ -176,9 +177,15 @@ def _facts(event):
     ) or {}
     # Scope rests on these fields: a withheld one could hide the booked resource, the issuer or
     # the session, and the event would count as out of scope with nothing to show for it.
-    judged = [ident, name, event.get("EventTime"), text, issuer, response, resources]
-    if e.WITHHELD_MARKER in json.dumps(judged, sort_keys=True, default=str):
-        raise ValueError()
+    judged = json.dumps(
+        [ident, name, event.get("EventTime"), text, issuer, response, resources],
+        sort_keys=True,
+        default=str,
+    )
+    for _ in range(3):  # the marker also counts inside a percent-encoded hop, encoded up to twice
+        if e.WITHHELD_MARKER in judged:
+            raise ValueError()
+        judged = unquote(judged)
     return ident, name, when, text, issuer.get("userName"), suffix
 
 

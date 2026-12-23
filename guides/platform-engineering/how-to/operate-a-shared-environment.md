@@ -70,7 +70,7 @@ You can keep chosen fields out of sealed evidence by listing them in the tracked
 - withhold_field: ec2 describe-instances Reservations[].Instances[].Tags
 ```
 
-When the observer captures that read, the runner replaces each listed value with `<withheld>` in memory, before anything is written, and records the path and count in the chain. It refuses the call and stops the run when it cannot find the listed path for certain, and it refuses a `--query` step for that read. The reviewer runs `capture_verify.py --profile` to recheck the run against the profile. Withheld `Tags` keep their keys but no values, so the reviewer needs a capture of a read whose `Tags` are not withheld to check lanes. Withholding covers each call's output only; the plan and each call's arguments are written as given. The [profile reference](../reference/shared-environment-profile.md) has the path rules.
+When the observer captures that read, the runner replaces each listed value with `<withheld>` in memory, before anything is written, and records the path and count in the chain. It refuses the call and stops the run when it cannot find the listed path for certain, and it refuses a `--query` step for that read. The reviewer runs `capture_verify.py --profile` to recheck the run against the profile. Withheld `Tags` keep their keys but no values, so the reviewer needs a capture of a read whose `Tags` are not withheld to check lanes and the tracking tag. Withholding covers each call's output only; the plan, each call's arguments and the runner's identity check are written as given. The [profile reference](../reference/shared-environment-profile.md) has the path rules.
 
 The tools cannot find names hidden in free text or tags, and a verdict covers only the evidence that was sealed.
 

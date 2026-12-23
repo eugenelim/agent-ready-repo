@@ -642,9 +642,17 @@ class MatchTests(Base):
         hidden = event(
             "E9", "StopInstances", "2000-01-02T01:10:00+00:00", request={"instanceId": "<withheld>"}
         )
-        for extra, label in ((hidden, "request"), (event(
-            "E9", "StopInstances", "2000-01-02T01:10:00+00:00", issuer="<withheld>"
-        ), "issuer")):
+        when = "2000-01-02T01:10:00+00:00"
+        cases = (
+            (hidden, "request"),
+            (event("E9", "StopInstances", when, issuer="<withheld>"), "issuer"),
+            (event("E9", "StopInstances", when, response={"x": "<withheld>"}), "response"),
+            (event("<withheld>", "StopInstances", when), "id"),
+            (event("E9", "<withheld>", when), "name"),
+            (event("E9", "StopInstances", when, request={"k": "%3Cwithheld%3E"}), "encoded"),
+            (event("E9", "StopInstances", when, request={"k": "%253Cwithheld%253E"}), "twice"),
+        )
+        for extra, label in cases:
             with self.subTest(field=label):
                 seal = self.sealed(self.events(x=extra), name="cap-" + label)
                 out, _ = self.match([seal], code=1)

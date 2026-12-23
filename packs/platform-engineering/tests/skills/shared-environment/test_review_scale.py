@@ -387,6 +387,11 @@ class CaptureCoverageTests(EventsFilesTests):
             argv += ["--end", end]
         return self.run_main([], *argv, *extra)
 
+    def found(self, result):
+        """A report, not a refusal: the fixture events give two findings."""
+        code, out = result
+        self.assertEqual((code, json.loads(out)["errors"]), (1, ["unexplained events"]))
+
     def refused(self, result):
         code, out = result
         self.assertEqual((code, json.loads(out)["errors"]), (1, ["invalid input"]))
@@ -421,7 +426,7 @@ class CaptureCoverageTests(EventsFilesTests):
             ("2000-01-02T00:00:00Z", "2000-01-02T02:59:59Z"),
             ("2000-01-02T03:00:00Z", "2000-01-02T06:00:00Z"),
         ])
-        self.assertEqual(self.sweep([joined])[0], 1)
+        self.found(self.sweep([joined]))
         gap = self.capture([
             ("2000-01-02T00:00:00Z", "2000-01-02T02:59:59Z"),
             ("2000-01-02T03:00:01Z", "2000-01-02T06:00:00Z"),
@@ -443,7 +448,7 @@ class CaptureCoverageTests(EventsFilesTests):
         outside = self.capture([("2000-01-01T00:00:00Z", "2000-01-01T23:59:59Z")])
         self.refused(self.sweep([self.capture([WIN]), outside]))
         touching = self.capture([("2000-01-01T00:00:00Z", "2000-01-02T00:00:00Z")])
-        self.assertEqual(self.sweep([self.capture([WIN]), touching])[0], 1)
+        self.found(self.sweep([self.capture([WIN]), touching]))
 
     def test_paged_or_filtered_steps_are_refused(self):
         self.refused(self.sweep([self.capture([WIN], page=True)]))
@@ -543,6 +548,49 @@ class CaptureCoverageTests(EventsFilesTests):
                 self.assertEqual((code, out, json.loads(self.stderr)), (2, "", "invalid usage"))
         code, _ = self.run_main([], *[x for _ in range(64) for x in ("--capture", seal)], *profile, *window)
         self.assertEqual(code, 1)
+
+
+class WindowBoundaryTests(unittest.TestCase):
+    """`capture_events` at the exact edges of AC17–AC19, with the capture reader stubbed."""
+
+    START, END = "2000-01-02T00:00:00Z", "2000-01-02T06:00:00Z"
+
+    def events(self, *steps):
+        """Run `capture_events` over steps of (start, end, began-offset-seconds-after-end)."""
+        sm_live = sys.modules["session_match"]
+        end = sm_live._time(self.END)
+        made = [
+            (
+                sm_live._time(a),
+                sm_live._time(b),
+                end + dt.timedelta(seconds=late),
+                [{"eventID": "x"}],
+            )
+            for a, b, late in steps
+        ]
+        sealed = types.SimpleNamespace(info={"seal_sha256": "0" * 64})
+        with mock.patch.object(sm_live, "lookup_steps", return_value=(sealed, None, made)):
+            return ue.capture_events(["c"], self.START, self.END, {})
+
+    def test_a_repeat_begun_exactly_at_the_settling_delay_counts(self):
+        settle = 15 * 60
+        self.assertEqual(len(self.events((self.START, self.END, settle))[0]), 1)
+        with self.assertRaises(ValueError):
+            self.events((self.START, self.END, settle - 1))
+
+    def test_a_step_touching_either_edge_is_inside_and_one_beyond_is_outside(self):
+        whole = (self.START, self.END, 3600)
+        for edge in (
+            ("2000-01-01T00:00:00Z", self.START, 3600),
+            (self.END, "2000-01-03T00:00:00Z", 3600),
+        ):
+            self.assertEqual(len(self.events(whole, edge)[0]), 2)
+        for beyond in (
+            ("2000-01-01T00:00:00Z", "2000-01-01T23:59:59Z", 3600),
+            ("2000-01-02T06:00:01Z", "2000-01-03T00:00:00Z", 3600),
+        ):
+            with self.assertRaises(ValueError):
+                self.events(whole, beyond)
 
 
 class ReviewStepTextTests(unittest.TestCase):

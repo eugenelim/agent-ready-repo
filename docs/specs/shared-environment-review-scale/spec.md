@@ -81,7 +81,7 @@ The baseline for "unchanged" is the parent commit of this change.
 - [x] AC17 — When the steps leave any second of `--start`..`--end` unread (bounds inclusive, a step joining the previous one when it starts at most one second after that step's end, and the first step starting at or before `--start`), the call prints `invalid input` and exits 1; leaving out any one step of a covering set of three is refused.
 - [x] AC18 — When the steps that began at least 15 minutes after `--end` do not by themselves cover the window under AC17's rule, the call prints `invalid input` and exits 1.
 - [x] AC19 — A step whose interval holds no second of `--start`..`--end` makes the call print `invalid input` and exit 1.
-- [x] AC20 — A capture step output larger than 1 MiB and within the capture's output limit is read, by `unexplained_events.py` and by `session_match.py`.
+- [x] AC20 — A capture step output larger than 1 MiB and within the capture's output limit is read, by `unexplained_events.py` and by `session_match.py`; both read a stored output of up to twice that limit, the room withholding markers can add.
 - [x] AC21 — The best-of-5 ratio of AC10 holds for `scan_text` and for `redact_text` on 2 MB against 1 MB of repeated `ResourceName` / `AWS::` type pairs.
 - [x] AC22 — A capture-mode report carries `info.capture_seals`, each capture's `seal_sha256` in argument order.
 - [x] AC23 — An event whose name, source, event ID or request ID is the withheld marker makes the call print `invalid input` and exit 1.

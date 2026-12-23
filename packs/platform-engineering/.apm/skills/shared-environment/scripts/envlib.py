@@ -17,8 +17,10 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 MAX_LINE = 1 << 20
-# The most stdout one capture call may keep; a reader of a capture's outputs loads up to this.
+# The most stdout one capture call may keep. Withholding and redaction can lengthen what is
+# stored, so a reader of a capture's outputs allows twice that before it refuses.
 CAPTURE_STDOUT_LIMIT = 64 << 20
+CAPTURE_FILE_LIMIT = 2 * CAPTURE_STDOUT_LIMIT
 HEX = re.compile(r"[0-9a-f]{64}")
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{2,255}")
 
@@ -1120,6 +1122,11 @@ def withhold_path_steps(path: str) -> list:
     return steps
 
 
+# Tag fields: AWS returns each either as a tag list or as a tag map, and a map under a `[]` step
+# cannot be told from one item. A path must end at the field, where a map is withheld whole.
+TAG_FIELDS = frozenset({"Tags", "TagSet", "TagList", "tags"})
+
+
 def _withhold_settings(lines: list) -> tuple:
     """Read `<service> <verb> <path>` lines into ({read: sorted paths}, [error text])."""
     import aws_adapter  # the allow-list lives there, and it imports this module
@@ -1137,18 +1144,30 @@ def _withhold_settings(lines: list) -> tuple:
             errors.append("withhold_field " + line + ": the read is not one a capture may call")
             continue
         try:
-            steps[read, parts[2]] = withhold_path_steps(parts[2])
+            path_steps = withhold_path_steps(parts[2])
         except ValueError:
             errors.append("withhold_field " + line + ": the path is outside the path grammar")
             continue
+        if any(
+            step in TAG_FIELDS and path_steps[i + 1 : i + 2] == ["[]"]
+            for i, step in enumerate(path_steps)
+        ):
+            errors.append("withhold_field " + line + ": a tag field must end the path")
+            continue
+        steps[read, parts[2]] = path_steps
         settings.setdefault(read, set()).add(parts[2])
     for line in lines:
         parts = line.split(None, 2)
         if len(parts) == 3 and (parts[0] + " " + parts[1], parts[2]) in steps:
-            mine = steps[parts[0] + " " + parts[1], parts[2]]
+            # `[]` is left out of the comparison: it walks a single object too, so `A[].B` and
+            # `A.B` can name one member.
+            mine = [s for s in steps[parts[0] + " " + parts[1], parts[2]] if s != "[]"]
             if any(
-                other != mine and (other[: len(mine)] == mine or mine[: len(other)] == other)
-                for (read, _), other in steps.items()
+                path != parts[2]
+                and (other[: len(mine)] == mine or mine[: len(other)] == other)
+                for (read, path), other in (
+                    (key, [s for s in value if s != "[]"]) for key, value in steps.items()
+                )
                 if read == parts[0] + " " + parts[1]
             ):
                 errors.append("withhold_field " + line + ": the path overlaps another path")
@@ -1226,8 +1245,17 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
             # stays an object. An object holding the key below its top level is refused, since
             # it is then a map of items. A map of scalars cannot be told from one item: it counts
             # 0 and is written as it is (see `formats.md` § `Withheld fields`).
+            # A flat object whose key holds a scalar is refused too: a map such as
+            # {"Value": ..., "owner": ...} would otherwise lose one value and seal the rest. The
+            # recheck exempts a key that already holds the marker, which the capture put there.
             key = rest[0] if rest else None
-            if key is None or key in ("[]", ">") or _holds_key(list(value.values()), key):
+            flat = (
+                key in value
+                and not isinstance(value[key], (dict, list))
+                and not (leaf is _confirm and value[key] == WITHHELD_MARKER)
+                and not any(isinstance(v, (dict, list)) for v in value.values())
+            )
+            if key is None or key in ("[]", ">") or flat or _holds_key(list(value.values()), key):
                 raise UnwithholdableOutput("a list step met an object it cannot walk for certain")
             return _walk(value, rest, leaf)
         if not isinstance(value, list):
