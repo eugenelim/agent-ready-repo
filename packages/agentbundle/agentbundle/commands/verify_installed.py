@@ -25,6 +25,8 @@ from pathlib import Path
 CHANGED, MISSING, UNVERIFIABLE = "changed", "missing", "unverifiable"
 DEFAULT_SCOPES = ["user", "repo", "local"]
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+# A state file larger than this is refused rather than read into memory.
+STATE_FILE_LIMIT = 64 << 20
 
 
 class _Refusal(Exception):
@@ -50,10 +52,14 @@ def _load(base: Path, state_path: Path):
     except OSError as exc:
         raise _Refusal(f"cannot read state file {state_path}: {exc}") from exc
     try:
-        text = read_confined_regular_file(base, state_path).decode("utf-8")
-        return parse_state_text(text, state_path)
-    except (UnsafeContentError, ConfigError, OSError, UnicodeDecodeError, ValueError) as exc:
+        raw = read_confined_regular_file(base, state_path, max_bytes=STATE_FILE_LIMIT)
+        return parse_state_text(raw.decode("utf-8"), state_path)
+    except (UnsafeContentError, ConfigError, OSError, UnicodeDecodeError) as exc:
         raise _Refusal(f"cannot read state file {state_path}: {exc}") from exc
+    except Exception as exc:  # noqa: BLE001 - a malformed state file must refuse (exit 2)
+        # The state parser can fail in shapes it does not wrap (a TypeError from a
+        # wrongly typed value, a RecursionError from deep nesting); a gate refuses all of them.
+        raise _Refusal(f"state file {state_path} is not valid: {type(exc).__name__}") from exc
 
 
 def _classify(base: Path, relpath: str, recorded: object) -> str | None:

@@ -81,7 +81,7 @@ Each listed file has one status:
 | --- | --- |
 | `changed` | The file's SHA-256 differs from the recorded one. |
 | `missing` | No file exists at the recorded path. |
-| `unverifiable` | The entry records no SHA, or the path leaves the scope's root, passes through a symlink, is not a regular file, or has more than one hard link. |
+| `unverifiable` | The entry records no SHA or a malformed one (not 64 lowercase hex digits), or the path leaves the scope's root, passes through a symlink, is not a regular file, or has more than one hard link. |
 
 | Exit | Meaning |
 | --- | --- |
@@ -94,7 +94,7 @@ Each listed file has one status:
 | `--pack NAME` | Check only this pack; repeat it for several. |
 | `--scope {local,repo,user}` | Check one scope, which must have a state file. Default: every scope that has one. |
 | `--root DIR` | The repository root holding the repo and local state files (default `.`). |
-| `--format {table,json}` | `table` prints one `STATUS SCOPE PACK ADAPTER PATH` line per listed file and a summary; `json` prints `ok`, `checked` and `files`. |
+| `--format {table,json}` | `table` prints a header line, one `STATUS SCOPE PACK ADAPTER PATH` line per listed file, then a summary; `json` prints `ok`, `checked` and `files`. |
 
 Scope `--pack` to the packs whose files must stay as installed: locally edited files are normal elsewhere, and `upgrade` keeps them.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -137,7 +138,7 @@ def test_pack_filter_limits_the_check(tmp_path, capsys):
     )
     (tmp_path / "p.md").write_bytes(b"p\n")
     code, doc = _json(capsys, tmp_path, "--pack", "platform-engineering")
-    assert (code, doc["checked"], doc["files"]) == (0, 1, [])
+    assert (code, doc["ok"], doc["checked"], doc["files"]) == (0, True, 1, [])
     code, doc = _json(capsys, tmp_path, "--pack", "platform-engineering", "--pack", "core")
     assert code == 1
     assert doc["files"][0]["pack"] == "core"
@@ -298,8 +299,29 @@ def test_the_command_writes_nothing(tmp_path, capsys):
     assert after == before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows reports a path under a file as absent, not as unreadable")
 def test_a_state_path_that_cannot_be_examined_is_a_read_error(tmp_path, capsys):
     """An lstat failure other than absence says the file cannot be read, not that there is none."""
     root = tmp_path / "not-a-directory"
     root.write_bytes(b"x\n")
     assert "cannot read state file" in _refused(capsys, root, "--scope", "repo")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        'schema-version = "0.4"\n[pack.p.adapters.claude-code]\nprimitives = 5\n',
+        'schema-version = "0.4"\nx = ' + "[" * 5000 + "]" * 5000 + "\n",
+    ],
+)
+def test_a_malformed_state_file_refuses_rather_than_crashing(tmp_path, capsys, body):
+    (tmp_path / REPO_STATE).write_text(body, encoding="utf-8")
+    assert REPO_STATE in _refused(capsys, tmp_path)
+
+
+def test_an_oversized_state_file_is_refused(tmp_path, capsys, monkeypatch):
+    from agentbundle.commands import verify_installed
+
+    _install(tmp_path, {"r.md": b"r\n"})
+    monkeypatch.setattr(verify_installed, "STATE_FILE_LIMIT", 16)
+    assert REPO_STATE in _refused(capsys, tmp_path)

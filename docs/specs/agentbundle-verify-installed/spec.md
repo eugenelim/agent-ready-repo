@@ -73,7 +73,7 @@
 - [x] AC9 — When the selection has `checked` 0, the command exits 2 with an error saying nothing was verified.
 - [x] AC10 — A state path that is a symlink, a directory or another non-regular entry, a hard-linked state file, or a state file that cannot be examined or read, is not UTF-8 or is not valid, exits 2 with an error naming the file; the state file is read through a confined, no-follow, single-link read.
 - [x] AC11 — On exit 2, the error goes to stderr and stdout is empty, in both formats.
-- [x] AC12 — Table output prints one `STATUS SCOPE PACK ADAPTER PATH` line per listed entry, then `<checked> files checked, <listed> listed`.
+- [x] AC12 — Table output prints a header line when anything is listed, one `STATUS SCOPE PACK ADAPTER PATH` line per listed entry, then `<checked> files checked, <listed> listed`.
 - [x] AC13 — In table output and on stderr, every value taken from a state file is escaped, so a control, format or separator character cannot start a new line or reorder text.
 - [x] AC14 — `--format json` prints one object with `ok` (true exactly when the exit code is 0), `checked` and a `files` list of `{status, scope, pack, adapter, path}`, with values unescaped.
 - [x] AC15 — The command writes no file, makes no network call, and leaves every state file byte-identical.
