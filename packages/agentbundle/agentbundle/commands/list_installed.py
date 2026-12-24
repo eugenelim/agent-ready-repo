@@ -475,7 +475,6 @@ def run(args: argparse.Namespace) -> int:
     """Entry point for ``agentbundle list-installed``."""
     import sys
 
-    from agentbundle import scope as scope_mod
     from agentbundle.config import ConfigError, canonicalize_source, load_state
 
     # Read format/filter args at the very top -- before the empty-result check
@@ -500,19 +499,9 @@ def run(args: argparse.Namespace) -> int:
     # Gather (scope, root, State) read-only
     repo_root = Path(args.root).resolve()
     scope_states: list[tuple[str, Path, State]] = []
-    for sc in scopes:
-        if sc == "repo":
-            base, state_path = repo_root, repo_root / ".agentbundle-state.toml"
-        elif sc == "local":
-            # Per-clone state file, never committed.
-            base = repo_root
-            state_path = repo_root / ".agentbundle-local-state.toml"
-        else:  # user
-            try:
-                base = scope_mod.resolve_user_root()
-            except scope_mod.UserScopeUnresolvable:
-                continue
-            state_path = base / ".agentbundle" / "state.toml"
+    from agentbundle.commands._common import state_locations
+
+    for sc, base, state_path in state_locations(repo_root, scopes):
         try:
             state = load_state(state_path)
         except ConfigError as exc:

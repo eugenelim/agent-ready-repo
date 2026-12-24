@@ -14,6 +14,14 @@ python -m pip install agentbundle
 
 Requires Python 3.11+. Runs on macOS, Linux, and Windows.
 
+## What's new in 0.63.0
+
+Run `agentbundle verify-installed --pack <name>` in CI to fail when an
+installed file no longer matches the SHA-256 its state file recorded. It works
+offline, names each changed, missing or unverifiable file, and refuses rather
+than passes when nothing could be checked. It trusts the state file in the
+checkout, so require review of state-file changes too.
+
 ## What's new in 0.62.2
 
 Packs install for Google Antigravity CLI with `--adapter antigravity`. Skills

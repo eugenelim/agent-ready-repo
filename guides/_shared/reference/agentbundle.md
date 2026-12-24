@@ -67,6 +67,39 @@ The `STATUS` is computed against the resolved catalogue: `up-to-date`, `upgrade-
 | `--no-check` / `--offline` | Skip the catalogue check entirely (no network): print only `PACK ADAPTER SCOPE INSTALLED`. |
 | `--check-drift`       | Add a `DRIFT` column counting installed files edited locally since install (on-disk SHA differs from the recorded one). |
 
+## Check installed files in CI
+
+`agentbundle verify-installed` compares every installed file against the SHA-256 that the scope's state file recorded at install. It is offline and read-only: it writes nothing and resolves no catalogue.
+
+```bash
+agentbundle verify-installed --pack platform-engineering
+```
+
+Each listed file has one status:
+
+| Status | Meaning |
+| --- | --- |
+| `changed` | The file's SHA-256 differs from the recorded one. |
+| `missing` | No file exists at the recorded path. |
+| `unverifiable` | The entry records no SHA, or the path leaves the scope's root, passes through a symlink, is not a regular file, or has more than one hard link. |
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | At least one file was checked and none is listed. |
+| `1` | At least one file is listed. |
+| `2` | Nothing could be checked: a `--pack` that is not installed, a `--scope` without a state file, a selection that records no files, or a state file that is a link, not a regular file, or unreadable. The error goes to stderr and stdout is empty. |
+
+| Flag | Effect |
+| --- | --- |
+| `--pack NAME` | Check only this pack; repeat it for several. |
+| `--scope {local,repo,user}` | Check one scope, which must have a state file. Default: every scope that has one. |
+| `--root DIR` | The repository root holding the repo and local state files (default `.`). |
+| `--format {table,json}` | `table` prints one `STATUS SCOPE PACK ADAPTER PATH` line per listed file and a summary; `json` prints `ok`, `checked` and `files`. |
+
+Scope `--pack` to the packs whose files must stay as installed: locally edited files are normal elsewhere, and `upgrade` keeps them.
+
+**The check trusts the state file in the checkout.** An edit that also rewrites or removes the file's recorded entry passes, and a file the state file does not record is never checked. For an integrity guarantee, require review of every change to `.agentbundle-state.toml`, for example with a code owner.
+
 ## Preview before applying
 
 Both `agentbundle install` and `agentbundle upgrade` accept `--dry-run`: it runs the full read-only pre-flight, prints a per-file plan to stdout (one `<action> <tier> <target>` line each — `create` / `overwrite` / `companion`, with Tier-2 lines naming the `.upstream.<ext>` companion), and exits 0 without writing anything. Diagnostics and pre-flight failures go to stderr.

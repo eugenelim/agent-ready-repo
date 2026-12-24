@@ -337,6 +337,32 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sp.set_defaults(func=_lazy("list_installed"))
 
+    # --- verify-installed --- (offline drift gate over recorded file SHAs)
+    sp = subparsers.add_parser(
+        "verify-installed",
+        help=(
+            "Check installed files against the SHA-256 recorded in each scope's "
+            "state file. Offline and read-only; exits 1 when a file changed, is "
+            "missing or cannot be verified, and 2 when nothing could be checked."
+        ),
+    )
+    sp.add_argument(
+        "--root", default=".", help="Repository root holding the repo and local state files."
+    )
+    sp.add_argument(
+        "--scope",
+        choices=tuple(sorted(LEGAL_SCOPES)),
+        help="Check one scope; it must have a state file. Default: every scope that has one.",
+    )
+    sp.add_argument(
+        "--pack",
+        action="append",
+        metavar="NAME",
+        help="Check only this pack (repeatable); a pack not installed is an error.",
+    )
+    sp.add_argument("--format", choices=["table", "json"], default="table")
+    sp.set_defaults(func=_lazy("verify_installed"))
+
     # --- show --- (catalogue query; walks a pack's .apm/ tree live)
     sp = subparsers.add_parser(
         "show",
