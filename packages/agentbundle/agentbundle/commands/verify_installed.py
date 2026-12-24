@@ -53,13 +53,36 @@ def _load(base: Path, state_path: Path):
         raise _Refusal(f"cannot read state file {state_path}: {exc}") from exc
     try:
         raw = read_confined_regular_file(base, state_path, max_bytes=STATE_FILE_LIMIT)
-        return parse_state_text(raw.decode("utf-8"), state_path)
+        text = raw.decode("utf-8")
+        state = parse_state_text(text, state_path)
+        _refuse_dropped_file_entries(text, state_path)
+        return state
+    except _Refusal:
+        raise
     except (UnsafeContentError, ConfigError, OSError, UnicodeDecodeError) as exc:
         raise _Refusal(f"cannot read state file {state_path}: {exc}") from exc
     except Exception as exc:  # noqa: BLE001 - a malformed state file must refuse (exit 2)
         # The state parser can fail in shapes it does not wrap (a TypeError from a
         # wrongly typed value, a RecursionError from deep nesting); a gate refuses all of them.
         raise _Refusal(f"state file {state_path} is not valid: {type(exc).__name__}") from exc
+
+
+def _refuse_dropped_file_entries(text: str, state_path: Path) -> None:
+    """Refuse a file entry the state parser would drop because it is not a table.
+
+    The shared parser keeps only table-valued ``files`` entries, so a corrupted
+    entry would vanish from the check instead of failing it.
+    """
+    import tomllib
+
+    for pack_body in tomllib.loads(text).get("pack", {}).values():
+        for adapter_body in pack_body.get("adapters", {}).values():
+            for relpath, entry in (adapter_body.get("files") or {}).items():
+                if not isinstance(entry, dict):
+                    raise _Refusal(
+                        f"state file {state_path} is not valid: "
+                        f"the entry for {relpath} is not a table"
+                    )
 
 
 def _classify(base: Path, relpath: str, recorded: object) -> str | None:

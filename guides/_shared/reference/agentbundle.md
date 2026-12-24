@@ -87,7 +87,7 @@ Each listed file has one status:
 | --- | --- |
 | `0` | At least one file was checked and none is listed. |
 | `1` | At least one file is listed. |
-| `2` | Nothing could be checked: a `--pack` that is not installed, a `--scope` without a state file, a selection that records no files, or a state file that is a link, not a regular file, or unreadable. The error goes to stderr and stdout is empty. |
+| `2` | Nothing could be checked: a `--pack` that is not installed, a `--scope` without a state file, a selection that records no files, or a state file that is a link, not a regular file, unreadable, too large, or not valid (including a file entry that is not a table). The error goes to stderr and stdout is empty. |
 
 | Flag | Effect |
 | --- | --- |

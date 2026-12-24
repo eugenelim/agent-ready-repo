@@ -319,6 +319,19 @@ def test_a_malformed_state_file_refuses_rather_than_crashing(tmp_path, capsys, b
     assert REPO_STATE in _refused(capsys, tmp_path)
 
 
+@pytest.mark.parametrize("entry", ['"<sha>"', "5"])
+def test_a_file_entry_that_is_not_a_table_refuses_beside_a_matching_one(tmp_path, capsys, entry):
+    """A corrupted entry must not drop out of the check while a good one passes."""
+    (tmp_path / "ok.md").write_bytes(b"ok\n")
+    sha = sha256_bytes(b"ok\n")
+    body = (
+        'schema-version = "0.4"\n[pack.p.adapters.claude-code]\ninstalled-version = "1"\n'
+        f'[pack.p.adapters.claude-code.files]\n"ok.md" = {{ sha = "{sha}" }}\n"bad.md" = {entry.replace("<sha>", sha)}\n'
+    )
+    (tmp_path / REPO_STATE).write_text(body, encoding="utf-8")
+    assert "bad.md" in _refused(capsys, tmp_path)
+
+
 def test_an_oversized_state_file_is_refused(tmp_path, capsys, monkeypatch):
     from agentbundle.commands import verify_installed
 
