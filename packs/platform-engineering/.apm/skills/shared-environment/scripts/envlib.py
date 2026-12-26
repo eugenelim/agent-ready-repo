@@ -519,6 +519,8 @@ def verify_journal(path, **kwargs):
 
 
 SESSION_KINDS = ("user", "owner", "copy")
+# The agent writes a booking may name in `expected_writes`: the only writes a host basis clears.
+AGENT_WRITES = ("UpdateInstanceInformation", "RegisterManagedInstance")
 
 
 def token_in(text, token):
@@ -544,9 +546,11 @@ def _check_expected_events(ev, question):
             and all(_text(t) and len(t) <= 200 and t == t.strip() for t in x)
         )
 
+    base = {"resources", "expected", "voids", "session_kinds"}
+    optional = {"session_callers", "expected_writes"}
     if not (
         isinstance(ev, dict)
-        and set(ev) == {"resources", "expected", "voids", "session_kinds"}
+        and base <= set(ev) <= base | optional
         and names(ev["resources"], False)
         and names(ev["expected"], False)
         and names(ev["voids"], True)
@@ -555,9 +559,20 @@ def _check_expected_events(ev, question):
         and len(set(ev["session_kinds"])) == len(ev["session_kinds"])
         and all(k in SESSION_KINDS for k in ev["session_kinds"])
         and not set(ev["voids"]) & set(ev["expected"])
+        and ("session_callers" not in ev or names(ev["session_callers"], False))
     ):
         raise ValueError()
-    if not all(token_in(question, t) for t in ev["resources"] + ev["expected"] + ev["voids"]):
+    writes = ev.get("expected_writes", [])
+    if "expected_writes" in ev and not (
+        names(writes, False)
+        and len(set(writes)) == len(writes)
+        and set(writes) <= set(AGENT_WRITES)
+        and not set(writes) & (set(ev["expected"]) | set(ev["voids"]))
+    ):
+        raise ValueError()
+    callers = ev.get("session_callers", [])
+    listed = ev["resources"] + ev["expected"] + ev["voids"] + writes + callers
+    if not all(token_in(question, t) for t in listed):
         raise ValueError()
 
 
@@ -743,6 +758,61 @@ def decisions_context(path, lane=None):
     if not report.ok:
         raise ValueError("invalid decisions")
     return report.info["rows"], report.info["bindings"]
+
+
+def seal_names_with_digest(seal, digest: str) -> list[str]:
+    """The file names in ``seal`` whose SHA256SUMS line carries ``digest`` (`<digest>  <name>`)."""
+    lines = read_bytes(Path(seal) / "SHA256SUMS").decode("utf-8").split("\n")
+    return [
+        name for text in lines if text for found, name in [text.split("  ", 1)] if found == digest
+    ]
+
+
+def check_explain(row, open_before, journal_bytes, decisions_path, seals_root):
+    """Every condition an `explain` line is appended under; ``(report, seal_path)`` or ValueError.
+
+    ``open_before`` is true when a `before` is still open at the line's position in the journal,
+    and ``journal_bytes`` are the journal lines before that line. Read-only: the append check and
+    the reviewer's rebuild both run it.
+    """
+    if open_before:
+        raise ValueError()
+    d = verify_decisions(decisions_path)
+    n = row["decision_row"]
+    book = d.info["bookings"].get(n) if d.ok else None
+    if book is None or "expected_events" not in book or d.info["rows"][n] >= book["starts_utc"]:
+        raise ValueError()
+    for raw in journal_bytes.splitlines():
+        prior = json.loads(raw)
+        if (
+            prior.get("kind") == "before"
+            and prior.get("window") == book["window"]
+            and prior["utc"] <= d.info["rows"][n]
+        ):
+            raise ValueError()
+    seal = safe_path(seals_root) / "session-reports" / row["report_seal"]
+    if seal.parent.name != "session-reports" or not seal.is_dir() or seal.is_symlink():
+        raise ValueError()
+    if not verify_seal(seal).ok:
+        raise ValueError()
+    named = seal_names_with_digest(seal, row["report_sha256"])
+    if len(named) != 1:
+        raise ValueError()
+    body = read_bytes(seal / named[0])
+    report = load_json_line(body)
+    created = load_json_line(read_bytes(seal / "SEAL.json")).get("created_utc")
+    if (
+        sha256_hex(body) != row["report_sha256"]
+        or created <= report["window"]["end"]
+        or report["booking_row"] != n
+        or report["counts"]["unmatched"]
+        or report["counts"]["void"]
+        or sorted(set(row["event_ids"]))
+        != sorted(x["event_id"] for x in report["events"] if x["status"] == "matched")
+        or len(set(row["event_ids"])) != len(row["event_ids"])
+    ):
+        raise ValueError()
+    return report, seal
 
 
 def verify_seal(directory, live=None):

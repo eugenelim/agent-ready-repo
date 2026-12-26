@@ -115,6 +115,11 @@
     "should_trigger": true
   },
   {
+    "query": "In my review of the lab run, unexplained events lists Session Manager and agent writes nobody journalled; how do I clear them with a rebuilt session report?",
+    "skill": "shared-environment",
+    "should_trigger": true
+  },
+  {
     "query": "Review this architecture design doc for the payments service.",
     "skill": "shared-environment",
     "should_trigger": false

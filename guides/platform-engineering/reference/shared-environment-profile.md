@@ -39,7 +39,7 @@ A lane profile needs `cap_window: booking`.
 
 ## Session accounting
 
-- `expected_events`: a field of a booking row, not a profile line. It holds `resources`, `expected` and `voids` (each entry a whole word of the booking question) and `session_kinds` (`user`, `owner`, `copy`). `session_match.py` reports each CloudTrail event in the window as matched, unmatched, void or out of scope, and exits 1 if any is unmatched or void. The session ledger stores only the suffix of each session ID.
+- `expected_events`: a field of a booking row, not a profile line. It holds `resources`, `expected` and `voids` (each entry a whole word of the booking question) and `session_kinds` (`user`, `owner`, `copy`). Two optional lists clear writes nobody journalled: `session_callers` (role names whose Session Manager sessions may clear writes) and `expected_writes` (a subset of `UpdateInstanceInformation`, `RegisterManagedInstance`). `session_match.py` reports each CloudTrail event in the window as matched, unmatched, void or out of scope, and exits 1 if any is unmatched or void. The session ledger stores only the suffix of each session ID.
 
 ## Listed values file
 

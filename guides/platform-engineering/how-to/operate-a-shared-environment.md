@@ -60,7 +60,7 @@ You can have the owner prove that every event in a booked window came from a ses
 Book the run with session accounting for the two hosts, and log each Session Manager session.
 ```
 
-The owner names the hosts and the expected and void events in the booking question and waits for your go. It records each session in a ledger, with only the ID's suffix, then matches the observer's sealed CloudTrail capture against the booking and the ledger. The reviewer reruns that match. Every setting is on the [profile reference](../reference/shared-environment-profile.md).
+The owner names the hosts and the expected and void events in the booking question and waits for your go. It records each session in a ledger, with only the ID's suffix, then matches the observer's sealed CloudTrail capture against the booking and the ledger. The reviewer reruns that match, and `unexplained_events.py --rebuild` clears the session and agent writes it explains. Every setting is on the [profile reference](../reference/shared-environment-profile.md).
 
 ## Withhold fields from captures
 

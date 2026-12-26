@@ -125,57 +125,15 @@ def _free_modify(row, checked, profile, data) -> bool:
 
 def _check_explain(row, checked, profile, data):
     """An `explain` line stands only on a sealed session-match report that the tool made for this
-    booking and that found nothing unmatched.
-
-    The append check confirms only the sealed report's own fields; the match itself rests on the
-    reviewer's rerun. Only a booking recorded before its window opened can be explained.
-    """
-    if checked.info["in_doubt"]:
-        raise ValueError()
-    d = e.verify_decisions(profile["decisions_path"])
-    n = row["decision_row"]
-    book = d.info["bookings"].get(n) if d.ok else None
-    if book is None or "expected_events" not in book or d.info["rows"][n] >= book["starts_utc"]:
-        raise ValueError()
-    for raw in data.splitlines():
-        prior = json.loads(raw)
-        if (
-            prior.get("kind") == "before"
-            and prior.get("window") == book["window"]
-            and prior["utc"] <= d.info["rows"][n]
-        ):
-            raise ValueError()
-    seal = (
-        e.safe_path(os.path.expanduser(profile["seals_dir"]))  # noqa: PTH111
-        / "session-reports"
-        / row["report_seal"]
+    booking and that found nothing unmatched; `envlib.check_explain` holds every condition, which
+    `unexplained_events.py --rebuild` runs again on the same line."""
+    e.check_explain(
+        row,
+        bool(checked.info["in_doubt"]),
+        data,
+        profile["decisions_path"],
+        profile["seals_dir"],
     )
-    if seal.parent.name != "session-reports" or not seal.is_dir() or seal.is_symlink():
-        raise ValueError()
-    checked_seal = e.verify_seal(seal)
-    if not checked_seal.ok:
-        raise ValueError()
-    named = [
-        line.split("  ", 1)[1]
-        for line in e.read_bytes(seal / "SHA256SUMS").decode("utf-8").split("\n")
-        if line.startswith(row["report_sha256"] + "  ")
-    ]
-    if len(named) != 1:
-        raise ValueError()
-    body = e.read_bytes(seal / named[0])
-    report = e.load_json_line(body)
-    created = e.load_json_line(e.read_bytes(seal / "SEAL.json")).get("created_utc")
-    if (
-        e.sha256_hex(body) != row["report_sha256"]
-        or created <= report["window"]["end"]
-        or report["booking_row"] != n
-        or report["counts"]["unmatched"]
-        or report["counts"]["void"]
-        or sorted(set(row["event_ids"]))
-        != sorted(x["event_id"] for x in report["events"] if x["status"] == "matched")
-        or len(set(row["event_ids"])) != len(row["event_ids"])
-    ):
-        raise ValueError()
 
 
 def _check_inventory_age(profile) -> None:

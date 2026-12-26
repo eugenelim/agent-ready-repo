@@ -120,6 +120,69 @@ def unique_events(events: list) -> list[tuple[dict, dict, str]]:
     return result
 
 
+def rebuild_cleared(
+    row: dict,
+    *,
+    args_start: str,
+    args_end: str,
+    folders: list,
+    profile: dict,
+    decisions: Path,
+    journal_before: bytes,
+    open_before: bool,
+) -> dict[str, dict]:
+    """Recheck one `explain` line and, for a format-2 report inside the review window, rebuild it.
+
+    Returns ``{event_id: entry}`` for each event the rebuilt report matched with basis `session` or
+    `host`; any failed condition raises ``ValueError``.
+    """
+    report, seal = e.check_explain(
+        row, open_before, journal_before, decisions, profile["seals_dir"]
+    )
+    window = report["window"]
+    if report.get("format") != 2:
+        return {}
+    if not (e.valid_time(window["start"]) and e.valid_time(window["end"])):
+        raise ValueError()
+    if window["start"] < args_start or window["end"] > args_end:
+        return {}
+    empty = e.sha256_hex(b"")
+    if report["ledger_sha256"] == empty:
+        ledger = b""
+    else:
+        # A missing ledger name raises IndexError here, which the caller refuses on.
+        names = e.seal_names_with_digest(seal, report["ledger_sha256"])
+        ledger = e.read_bytes(seal / names[0])
+    by_base = {Path(e.safe_path(folder)).name: folder for folder in folders}
+    if len(by_base) != len(folders):
+        raise ValueError()
+    wanted = sorted({item["file"].split("/")[0] for item in report["files"]})
+    if not wanted:
+        raise ValueError()
+    # A capture the report names but the run did not pass raises KeyError here: refused likewise.
+    rebuilt = session_match.match(
+        [by_base[name] for name in wanted],
+        profile,
+        ledger,
+        decisions,
+        report["booking_row"],
+        window["start"],
+        window["end"],
+    )
+    if e.sha256_hex(session_match.report_bytes(rebuilt)) != row["report_sha256"]:
+        raise ValueError()
+    return {
+        x["event_id"]: {
+            "event_id": x["event_id"],
+            "event_name": x["name"],
+            "basis": x["basis"],
+            "report_sha256": row["report_sha256"],
+        }
+        for x in rebuilt["events"]
+        if x["status"] == "matched" and x["basis"] in ("session", "host")
+    }
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -134,7 +197,10 @@ def main() -> int:
     p.add_argument("--journal", required=True)
     p.add_argument("--observer-tag")
     p.add_argument("--profile")
+    p.add_argument("--rebuild", action="store_true")
     args = p.parse_args()
+    if args.rebuild and args.capture is None:
+        p.error("")
     if args.capture is not None:
         # A capture is read against a window; loose events files carry none.
         bad = (
@@ -158,42 +224,53 @@ def main() -> int:
         if "lane" in profile.get("missing_required", ()):
             raise ValueError()  # a lane profile with no valid lane checks nothing about the lane
         data = e.read_bytes(e.safe_path(args.journal))
-        rows = bindings = None
+        rows = bindings = decisions = None
         if profile.get("decisions_path"):
             path = Path(profile["decisions_path"])
             if not path.is_absolute():
                 path = e.safe_path(args.profile).parent / path
+            decisions = path
             rows, bindings = e.decisions_context(path, lane=profile.get("lane"))
-        checked = e.verify_journal(
-            args.journal,
-            environment=profile.get("environment"),
-            lane=profile.get("lane"),
-            never_touch=profile.get("never_touch", ()),
-            decision_rows=rows,
-            bindings=bindings,
-        )
-        if (
-            not checked.ok
-            or not e.verify_journal_bytes(
-                data,
-                environment=profile.get("environment"),
-                lane=profile.get("lane"),
-                never_touch=profile.get("never_touch", ()),
-                decision_rows=rows,
-                bindings=bindings,
-            ).ok
+        judged = {
+            "environment": profile.get("environment"),
+            "lane": profile.get("lane"),
+            "never_touch": profile.get("never_touch", ()),
+            "decision_rows": rows,
+            "bindings": bindings,
+        }
+        checked = e.verify_journal(args.journal, **judged)
+        if not checked.ok or not e.verify_journal_bytes(data, **judged).ok:
+            raise ValueError()
+        if args.rebuild and (
+            decisions is None
+            or not isinstance(profile.get("observer_identity"), str)
+            or profile.get("local_profile_mismatch")
         ):
             raise ValueError()
-        # An `explain` line rests on a report this tool does not recheck, so its IDs are kept
-        # apart: a read it covers is listed, never silently cleared, and a write still needs its
-        # own `after` or `resolve`.
-        known, by_explain = set(), set()
+        # An `explain` line's IDs are kept apart from the journalled ones: a read it covers is
+        # listed, never silently cleared. A write is cleared only under `--rebuild`, after the
+        # line's conditions are rechecked and its report rebuilt from the captures.
+        known, by_explain, cleared, offset = set(), set(), {}, 0
         for raw in data.split(b"\n")[:-1]:
             row = e.load_json_line(raw)
             if row["kind"] in ("after", "resolve", "explain"):
                 target = by_explain if row["kind"] == "explain" else known
                 target.update(row.get("event_ids", []))
                 target.update(row.get("request_ids", []))
+            if row["kind"] == "explain" and args.rebuild:
+                before = data[:offset]
+                for ident, entry in rebuild_cleared(
+                    row,
+                    args_start=args.start,
+                    args_end=args.end,
+                    folders=args.capture,
+                    profile=profile,
+                    decisions=decisions,
+                    journal_before=before,
+                    open_before=bool(e.verify_journal_bytes(before, **judged).info["in_doubt"]),
+                ).items():
+                    cleared.setdefault(ident, entry)  # the first line in journal order wins
+            offset += len(raw) + 1
         seals = None
         if args.capture is not None:
             if not isinstance(profile.get("observer_identity"), str) or profile.get(
@@ -203,7 +280,7 @@ def main() -> int:
             events, seals = capture_events(args.capture, args.start, args.end, profile)
         else:
             events = [row for path in args.events for row in read_events(path)]
-        findings, explain_only, observers = [], [], 0
+        findings, explain_only, explain_writes, observers = [], [], [], 0
         for row, inner, identity in unique_events(events):
             name = row.get("eventName", row.get("EventName", inner.get("eventName")))
             request = row.get("requestID", inner.get("requestID"))
@@ -272,7 +349,11 @@ def main() -> int:
                 })  # a lane uses roles: even a journalled one is a finding
             elif identity not in known and request not in known and (sensitive or not readonly):
                 if not readonly:
-                    findings.append({"event_id": identity, "event_name": name})
+                    entry = cleared.get(identity)
+                    if entry is not None and entry["event_name"] == name:
+                        explain_writes.append(entry)
+                    else:
+                        findings.append({"event_id": identity, "event_name": name})
                 elif identity in by_explain or request in by_explain:
                     explain_only.append({"event_id": identity, "event_name": name})
                 else:
@@ -283,6 +364,7 @@ def main() -> int:
                 "findings": findings,
                 "explain_only": explain_only,
                 "observer_events": observers,
+                **({"explain_writes": explain_writes} if args.rebuild else {}),
                 **({} if seals is None else {"capture_seals": seals}),
             },
         )
