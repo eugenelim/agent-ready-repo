@@ -128,5 +128,10 @@
     "query": "What log level does our staging environment config set?",
     "skill": "shared-environment",
     "should_trigger": false
+  },
+  {
+    "query": "The unexplained-events sweep keeps reporting KMS CreateGrant events after we launch an encrypted instance in our shared AWS sandbox; how should the owner journal them?",
+    "skill": "shared-environment",
+    "should_trigger": true
   }
 ]

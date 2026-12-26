@@ -1,5 +1,5 @@
 {
   "name": "platform-engineering",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Container image pipelines, Terraform authoring, release preparation, protected GitHub Actions execution and journalled work in shared cloud environments, with reviewed plans and human production decisions."
 }
