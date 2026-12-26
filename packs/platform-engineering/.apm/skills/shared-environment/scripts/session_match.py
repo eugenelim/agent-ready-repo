@@ -9,6 +9,7 @@ digits) is the only part of an ID it uses.
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime as dt
 import json
 import os
@@ -25,7 +26,21 @@ import session_log
 # The settling delay: `references/aws.md` (LookupEvents) is its one home; this is the number it
 # names, in seconds.
 SETTLING_SECONDS = 15 * 60
-SESSION_EVENTS = ("StartSession", "ResumeSession", "TerminateSession")
+SESSION_EVENTS = (
+    "StartSession",
+    "ResumeSession",
+    "TerminateSession",
+    "CreateDataChannel",
+    "OpenDataChannel",
+)
+# The session events whose own CloudTrail caller must be a booked role.
+CALLER_EVENTS = ("StartSession", "ResumeSession", "TerminateSession")
+Fact = collections.namedtuple(
+    "Fact", "ident name when text caller suffix detail"
+)  # one event's facts; see `_facts`
+HOST_SOURCE = "ssm.amazonaws.com"
+HOST_ISSUER = "AWS::EC2::Instance"
+INSTANCE_ARN = re.compile(r"arn:[a-z-]+:ec2:([a-z0-9-]+):[0-9]{12}:instance/(i-[0-9a-f]+)")
 SUFFIX = re.compile(r".*-([A-Za-z0-9]{17,64})")
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 # Percent-decodings session_match makes when looking for the withheld marker.
@@ -147,8 +162,25 @@ def _suffix(*values):
     return None
 
 
-def _facts(event):
-    """(id, name, time, searchable text, issuer role name, session suffix) of one event."""
+def issued_to_instance(in_scope_of, region):
+    """The EC2 instance ID that `userIdentity.inScopeOf` says AWS issued the credentials to, or
+    None. One rule serves the host basis and the CreateDataChannel rule: the issuer type must be an
+    EC2 instance and the credentials must name an instance ARN in the profile's region."""
+    if not isinstance(in_scope_of, dict) or in_scope_of.get("issuerType") != HOST_ISSUER:
+        return None
+    issued = in_scope_of.get("credentialsIssuedTo")
+    found = INSTANCE_ARN.fullmatch(issued) if isinstance(issued, str) else None
+    return found[2] if found and found[1] == region else None
+
+
+def _facts(event, scanned_scope=()):
+    """(id, name, time, searchable text, issuer role name, session suffix, detail) of one event.
+
+    `detail` holds what the basis rules read: the issuer `type`, whether the identity shows
+    instance credentials, the StartSession `target`, the `inScopeOf` value and the event source.
+    An event named in `scanned_scope`, or a caller session event, has its `inScopeOf` scanned for
+    the withheld marker too.
+    """
     inner = _inner(event)
     ident, name = event.get("EventId"), event.get("EventName")
     if not isinstance(ident, str) or not isinstance(name, str):
@@ -177,10 +209,24 @@ def _facts(event):
     issuer = ((inner.get("userIdentity") or {}).get("sessionContext") or {}).get(
         "sessionIssuer"
     ) or {}
+    user = inner.get("userIdentity")
+    user = user if isinstance(user, dict) else {}
+    context = user.get("sessionContext")
+    context = context if isinstance(context, dict) else {}
+    scope_of = user.get("inScopeOf")
+    scanned = name in scanned_scope or name in CALLER_EVENTS or name == "CreateDataChannel"
+    detail = {
+        "type": issuer.get("type") if isinstance(issuer, dict) else None,
+        "instance_credentials": "inScopeOf" in user or "ec2RoleDelivery" in context,
+        "target": request.get("target") if isinstance(request, dict) else None,
+        "in_scope_of": scope_of,
+        "source": inner.get("eventSource"),
+    }
     # Scope rests on these fields: a withheld one could hide the booked resource, the issuer or
     # the session, and the event would count as out of scope with nothing to show for it.
     judged = json.dumps(
-        [ident, name, event.get("EventTime"), text, issuer, response, resources],
+        [ident, name, event.get("EventTime"), text, issuer, response, resources]
+        + ([scope_of] if scanned else []),
         sort_keys=True,
         default=str,
     )
@@ -195,7 +241,7 @@ def _facts(event):
         judged = decoded
     else:
         raise ValueError()
-    return ident, name, when, text, issuer.get("userName"), suffix
+    return Fact(ident, name, when, text, issuer.get("userName"), suffix, detail)
 
 
 def _has(text, token):
@@ -247,43 +293,90 @@ def match(captures, profile, ledger_bytes, decisions_path, booking_row, start, e
                 raise ValueError()
     ledger = session_log.read_ledger(ledger_bytes)
     by_suffix = {row["id_suffix"]: row for row in ledger}
-    facts = sorted((_facts(ev) for ev in merged.values()), key=lambda f: (f[2], f[0]))
+    writes = declared.get("expected_writes", [])
+    facts = sorted(
+        (_facts(ev, writes) for ev in merged.values()), key=lambda f: (f[2], f[0])
+    )
     inside = [f for f in facts if win_start <= f[2] <= win_end]
     resources = declared["resources"]
     in_scope = {f[0] for f in inside if any(_has(f[3], r) for r in resources) or f[4] in resources}
     started = {f[5] for f in inside if f[0] in in_scope and f[1] == "StartSession" and f[5]}
     in_scope |= {f[0] for f in inside if f[5] and f[5] in started}
-    listed, counts = [], {"matched": 0, "unmatched": 0, "void": 0, "out_of_scope": 0}
-    for ident, name, when, _, _, suffix in inside:
+    callers, region = declared.get("session_callers", []), profile.get("region")
+    verdicts = []
+    for fact in inside:
+        ident, name, when, _, _, suffix, detail = fact
         if ident not in in_scope:
-            counts["out_of_scope"] += 1
             continue
+        basis = None
         if name in declared["voids"]:
             status = "void"
         elif name in SESSION_EVENTS:
             line = by_suffix.get(suffix)
-            status = (
-                "matched"
-                if line
+            matched = (
+                line
                 and line["kind"] in declared["session_kinds"]
                 and "end_utc" in line
                 and _time(line["start_utc"]) <= when <= _time(line["end_utc"])
-                else "unmatched"
             )
+            status, basis = ("matched", "ledger") if matched else ("unmatched", None)
+        elif name in writes:
+            host = (
+                detail["source"] == HOST_SOURCE
+                and issued_to_instance(detail["in_scope_of"], region) in resources
+            )
+            status, basis = ("matched", "host") if host else ("unmatched", None)
+        elif name in declared["expected"]:
+            status, basis = "matched", "expected"
         else:
-            status = "matched" if name in declared["expected"] else "unmatched"
+            status = "unmatched"
+        verdicts.append([fact, status, basis])
+    # The session basis, in two passes. The ledger only narrows the span: a caller's own CloudTrail
+    # identity, and a StartSession aimed at a booked instance, make the basis `session`.
+    caller_ok = {
+        v[0].ident
+        for v in verdicts
+        if v[2] == "ledger"
+        and v[0].name in CALLER_EVENTS
+        and v[0].detail["type"] == "Role"
+        and v[0].caller in callers
+        and not v[0].detail["instance_credentials"]
+    }
+    called = {
+        v[0].suffix: v[0].detail["target"]
+        for v in verdicts
+        if v[0].name == "StartSession"
+        and v[0].ident in caller_ok
+        and v[0].detail["target"] in resources
+    }
+    for v in verdicts:
+        fact = v[0]
+        if v[2] != "ledger" or fact.suffix not in called:
+            continue
+        if fact.name in CALLER_EVENTS:
+            earned = fact.ident in caller_ok
+        elif fact.name == "CreateDataChannel":
+            earned = issued_to_instance(fact.detail["in_scope_of"], region) == called[fact.suffix]
+        else:
+            earned = True
+        if earned:
+            v[2] = "session"
+    listed, counts = [], {"matched": 0, "unmatched": 0, "void": 0, "out_of_scope": 0}
+    counts["out_of_scope"] += len(inside) - len(verdicts)
+    for fact, status, basis in verdicts:
         counts[status] += 1
         listed.append({
-            "event_id": ident,
-            "name": name,
-            "time": _stamp(when),
+            "event_id": fact.ident,
+            "name": fact.name,
+            "time": _stamp(fact.when),
             "status": status,
-            "id_suffix": suffix,
+            "basis": basis,
+            "id_suffix": fact.suffix,
         })
     counts["out_of_scope"] += sum(1 for f in facts if f not in inside)
     lines = e._lines(e.read_bytes(decisions_path))
     return {
-        "format": 1,
+        "format": 2,
         "booking_row": booking_row,
         "booking_row_sha256": e.sha256_hex(lines[booking_row]),
         "window": {"start": start, "end": end},

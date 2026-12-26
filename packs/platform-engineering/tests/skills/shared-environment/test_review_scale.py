@@ -379,13 +379,13 @@ class CaptureCoverageTests(EventsFilesTests):
         self.assertTrue(cap.seal_capture(run, seal).ok)
         return str(seal)
 
-    def sweep(self, seals, start=WIN[0], end=WIN[1], *extra):
+    def sweep(self, seals, start=WIN[0], end=WIN[1], *extra, **kw):
         argv = [x for s in seals for x in ("--capture", s)] + ["--profile", str(self.profile)]
         if start is not None:
             argv += ["--start", start]
         if end is not None:
             argv += ["--end", end]
-        return self.run_main([], *argv, *extra)
+        return self.run_main([], *argv, *extra, **kw)
 
     def found(self, result):
         """A report, not a refusal: the fixture events give two findings."""
@@ -413,6 +413,27 @@ class CaptureCoverageTests(EventsFilesTests):
         self.assertEqual((code, report), (files[0], json.loads(files[1])))
         ids = [f["event_id"] for f in report["info"]["findings"]]
         self.assertEqual((code, ids), (1, ["a", "c"]))
+
+    def test_capture_output_with_an_explain_line_and_no_rebuild_is_unchanged(self):
+        seals = [self.capture(THIRDS[:2]), self.capture(THIRDS[2:])]
+        explain = {"kind": "explain", "event_ids": ["a", "c"], "request_ids": []}
+        code, out = self.sweep(seals, journal_rows=[explain])
+        report = json.loads(out)
+        self.assertEqual(len(report["info"].pop("capture_seals")), 2)  # clock-dependent digests
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            report,
+            {
+                "errors": ["unexplained events"],
+                "info": {
+                    "explain_only": [{"event_id": "c", "event_name": "GetSecretValue"}],
+                    "findings": [{"event_id": "a", "event_name": "CreateThing"}],
+                    "observer_events": 0,
+                },
+                "ok": False,
+                "warnings": [],
+            },
+        )
 
     def test_each_missing_step_of_three_is_refused(self):
         seals = [self.capture([third]) for third in THIRDS]
