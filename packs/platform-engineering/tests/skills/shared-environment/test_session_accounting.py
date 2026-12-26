@@ -2592,6 +2592,23 @@ class DocsTests(unittest.TestCase):
                     self.assertIn(word, text)
         self.assertIn("--rebuild", (refs / "aws.md").read_text(encoding="utf-8"))
 
+    def test_docs_route_ec2_invoked_grants_to_the_launch_after(self):
+        """An EC2-invoked KMS grant is cited on the launch's `after` and checked by its own rule."""
+        refs = SKILL / "references"
+        owner = (refs / "owner.md").read_text(encoding="utf-8")
+        step = owner.split("6. `journal_append.py --kind after", 1)[1].split("\n7. ", 1)[0]
+        self.assertIn("CreateGrant", step)
+        aws = (refs / "aws.md").read_text(encoding="utf-8")
+        gotchas = aws.split("## API gotchas", 1)[1].split("\n## ", 1)[0]
+        for word in ("CreateGrant", "ec2-frontend-api.amazonaws.com", "aws:ebs:id"):
+            with self.subTest(word=word):
+                self.assertIn(word, gotchas)
+        review = (refs / "review.md").read_text(encoding="utf-8")
+        section = review.split("### EC2-invoked KMS grants", 1)[1].split("\n### ", 1)[0]
+        for word in ("invokedBy", "aws:ebs:id", "Attachments[].InstanceId", "any other `after`"):
+            with self.subTest(word=word):
+                self.assertIn(word, section)
+
     def test_formats_withheld_fields_names_in_scope_of(self):
         formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
         section = formats.split("### Withheld fields", 1)[1].split("\n## ", 1)[0]
