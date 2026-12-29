@@ -124,3 +124,24 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn(
             "inventory.json", (SKILL / "references" / "aws.md").read_text(encoding="utf-8")
         )
+
+
+class AddressDetectionDocsTests(unittest.TestCase):
+    def test_formats_lists_the_public_rule_and_every_remaining_limit(self) -> None:
+        """The detector's public rule and its limits have one home, so a clean scan is not read as proof."""
+        formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
+        section = formats.split("### Public-address detection", 1)[1].split("\n## ", 1)[0]
+        for phrase in (
+            "2000::/3",
+            "2001:20::/28",
+            "192.0.0.9",
+            "one layer of JSON `\\u` escapes is decoded",
+            "base64",
+            "percent-encoding",
+            "HTML character references",
+            "ff00::/8",
+            "x::5db8:d822",
+            "not proof",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, section)

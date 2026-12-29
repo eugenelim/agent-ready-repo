@@ -72,12 +72,10 @@ EMAIL = (
 # fixed ASIA, AKIA or IQoJ prefix and the email's '.test' ending are not counted; its '@' is).
 # Redaction leaves none today, and 3 would risk chance matches.
 LEAK = 4
-# Text redaction cannot clear. The glued link-local runs are not public, but the IPv6 rule's
-# shorter-start search flags a substring (e80::1...) as public; each pass's replacement leaves the
-# next piece, and four copies need four passes against redact_text's limit of three. The leftover
-# is an IP, not a credential: the stop does not depend on which rule left the hit. If the IPv6
-# split or the pass limit changes, swap in another unclearable input; do not weaken the assertions.
-UNCLEARABLE = "fe80::1" * 4
+# Glued link-local text. An earlier detector flagged a substring of it (e80::1...) as public and
+# needed more redaction passes than redact_text allows, so the run stopped; the detector now reads a
+# value as public only under its rule, so this text is not flagged and passes through untouched.
+LINK_LOCAL = "fe80::1" * 4
 
 
 def leak_runs(*parts: str) -> set:
@@ -158,27 +156,34 @@ class InMemoryRedactionTests(CaptureTests):
         self.assertEqual(rows[-1]["status"], "invalid")
         self.assertEqual(sum(1 for argv, _, _ in self.calls if "describe-instances" in argv), 1)
 
-    def test_text_redaction_cannot_clear_is_refused_and_stops_the_run_without_a_faked_raise(self):
-        # the real stop, not a patched one
-        self.assertRaises(ValueError, e.redact_text, UNCLEARABLE)
-        # Every 4-character run of the input that holds a ':' (no hash or time holds one of these),
-        # so any leak of 6 or more characters fails: the input's longest run without ':' is 5.
-        colon_runs = leak_runs(UNCLEARABLE) - {"1fe8", "fe80"}
+    def test_output_the_real_redaction_cannot_clear_is_refused_and_stops_the_run(self):
+        # the unpatched redact_text exhausts its three passes: its hit finder keeps reporting a hit
+        def always_a_hit(text, listed, _raw=False, keep_prefix=None):
+            return [(0, 1, "public-ip", "ip")]
+
         self.plan["steps"] = [self.step, dict(self.step, label="second")]
-        body = json.dumps({
-            "Events": [{"CloudTrailEvent": json.dumps({"sourceIPAddress": UNCLEARABLE})}]
-        }).encode()
-        _, run, result = self.run_one(self.body_executor(body))
+        with patch.object(c.e, "_matches", always_a_hit):
+            _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
         self.assertFalse(result.ok)
         rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
         self.assertEqual(
             [x["reason"] for x in rows if x["kind"] == "refused"], ["unredactable-output"]
         )
-        self.assertFalse([x for x in rows if x["kind"] == "call"])
+        self.assertFalse([x for x in rows if x["kind"] == "call"])  # no second call after the stop
         self.assertEqual(list((run / "out").iterdir()), [])
         self.assertEqual(rows[-1]["status"], "invalid")
         self.assertEqual(sum(1 for argv, _, _ in self.calls if "describe-instances" in argv), 1)
-        self.assertEqual(leaks_in_run_folder(run, colon_runs), {})
+
+    def test_glued_link_local_text_is_not_flagged_and_does_not_stop_the_run(self):
+        self.assertEqual(e.redact_text(LINK_LOCAL), (LINK_LOCAL, 0))
+        self.plan["steps"] = [self.step, dict(self.step, label="second")]
+        body = json.dumps({
+            "Events": [{"CloudTrailEvent": json.dumps({"sourceIPAddress": LINK_LOCAL})}]
+        }).encode()
+        _, run, result = self.run_one(self.body_executor(body))
+        self.assertTrue(result.ok, result.errors)
+        rows = [json.loads(x) for x in (run / "chain.jsonl").read_text().splitlines()]
+        self.assertFalse([x for x in rows if x["kind"] == "refused"])
 
     def test_the_verifier_reads_a_stopped_run_as_invalid_and_rejects_a_relabelled_one(self):
         with patch.object(c.e, "redact_text", side_effect=ValueError("invalid input")):

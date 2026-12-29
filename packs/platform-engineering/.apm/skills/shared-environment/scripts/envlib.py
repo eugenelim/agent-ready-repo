@@ -10,8 +10,7 @@ import math
 import os
 import re
 import stat
-from bisect import bisect_left
-from collections.abc import Callable
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -1681,15 +1680,15 @@ SESSION_ID_ARN = re.compile(
 NAME_PAIR = re.compile(
     r'\b(role_?session_?name|session_?name|user_?name)\s*=\s*([^\s&;,"\x27]{1,256})', re.I
 )
-# CloudTrail and CloudFormation type names (AWS::IAM::AccessKey): `::` followed by hex letters is
-# not an address there.
-AWS_TYPE = re.compile(r"AWS::[A-Za-z0-9]+::[A-Za-z0-9]+(?:::[A-Za-z0-9]+)*")
-# The front of an ARN (arn:aws:iam::aws:, arn:aws:s3:::, arn:aws:sns:us-east-1::): its empty region
-# or account leaves a `::` that is not an address. Only this prefix is exempt, never the resource
-# part.
-ARN_PREFIX = re.compile(r"\barn:aws[a-z-]{0,12}:[a-z0-9-]{1,40}:[a-z0-9-]{0,30}:[a-z0-9-]{0,30}:")
-IPV4 = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
+# IPv4 starts are found with a lookahead so matches may overlap (`10.8.8.8.8` holds `8.8.8.8`)
+# and a digit glued on the left is covered by the next start.
+IPV4_START = re.compile(r"(?=((?:[0-9]{1,3}\.){3}[0-9]{1,3}))")
 IPV6 = re.compile(r"[0-9A-Fa-f:.]+")
+# Where an IPv6 value that can be public begins: a 2000::/3 group, a zero group (the embedded IPv4
+# forms), `::`, or the NAT64 prefix `64:ff9b:` (with up to two zeros in front of the `64`).
+IPV6_START = re.compile(r"(?i)(?=([23][0-9a-f]{3}:|0{1,4}:|::|0{0,2}64:ff9b:))")
+ANY_START = re.compile(r"(?=[0-9A-Fa-f:])")
+DOTTED = re.compile(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}")
 DNS = re.compile(r"ec2-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})-([0-9]{1,3})\.[A-Za-z0-9.-]{1,253}")
 
 
@@ -1780,20 +1779,91 @@ def _kept_session(pattern, m, g, keep_prefix, mapping, text):
     return True
 
 
-def span_overlap_test(spans: list[tuple[int, int]]) -> Callable[[int, int], bool]:
-    """Return a test of whether ``[start, end)`` overlaps any half-open span, in O(log n) each."""
-    ordered = sorted(spans)
-    starts = [a for a, _ in ordered]
-    furthest_end: list[int] = []  # furthest_end[i]: the largest end among the first i + 1 spans
-    for _, b in ordered:
-        furthest_end.append(max(b, furthest_end[-1]) if furthest_end else b)
+_V4_EXTRA = frozenset(ipaddress.IPv4Address(x) for x in ("192.0.0.9", "192.0.0.10"))
+# Every prefix whose low 32 bits are an IPv4 address: NAT64 (two prefixes) and IPv4-translated.
+_V4_IN_LOW_BITS = tuple(
+    ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::ffff:0:0:0/96")
+)
+_NOT_PUBLIC6 = tuple(
+    ipaddress.ip_network(n) for n in ("2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20")
+)
+_KEPT6 = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "2001:1::1/128",
+        "2001:1::2/128",
+        "2001:3::/32",
+        "2001:4:112::/48",
+        "2001:20::/28",
+        "2001:30::/28",
+    )
+)
+_GLOBAL_UNICAST6 = ipaddress.ip_network("2000::/3")
+_HEX = frozenset("0123456789abcdefABCDEF")
+# The longest textual IPv6 address: eight groups of four digits and seven colons is 39 characters,
+# and an IPv4-mapped tail `0000:0000:0000:0000:0000:ffff:255.255.255.255` is 45.
+MAX_IPV6_TEXT = 45
 
-    def overlaps(start: int, end: int) -> bool:
-        # Some span overlaps when one starts before `end` and the furthest such end passes `start`.
-        before = bisect_left(starts, end)
-        return before > 0 and furthest_end[before - 1] > start
 
-    return overlaps
+def _public4(address: ipaddress.IPv4Address) -> bool:
+    """Whether an IPv4 address is public: global, plus two addresses whose status changed within
+    the 3.11 patch releases."""
+    return address.is_global or address in _V4_EXTRA
+
+
+def _public6(address: ipaddress.IPv6Address) -> bool:
+    """Whether an IPv6 address is public: it carries a public IPv4 address, or it is in 2000::/3
+    outside the blocks the IANA keeps non-global. Never relies on ``is_global`` for IPv6."""
+    number = int(address)
+    inside = [address.ipv4_mapped, address.sixtofour, *(address.teredo or ())]
+    if any(address in net for net in _V4_IN_LOW_BITS) or ((number >> 32) == 0 and number > 1):
+        inside.append(ipaddress.IPv4Address(number & 0xFFFFFFFF))
+    if any(x is not None and _public4(x) for x in inside):
+        return True
+    if address not in _GLOBAL_UNICAST6:
+        return False
+    return any(address in n for n in _KEPT6) or not any(address in n for n in _NOT_PUBLIC6)
+
+
+def _ipv6_ends(run: str, start: int) -> list[int]:
+    """Ends of syntactically complete IPv6 candidates beginning at ``start`` in a hex, colon and
+    dot run, at most ``MAX_IPV6_TEXT`` characters long: each group end, the one-to-four-digit cuts
+    of a group glued to more hex, and a dotted IPv4 tail with each last-octet length. At most 15
+    ends."""
+    out: list[int] = []
+    i, groups, double, n = start, 0, False, len(run)
+    if run.startswith("::", i):
+        double = True
+        i += 2
+        out.append(i)
+    while i < n and groups < 8:
+        j = i
+        while j < n and j - i < 4 and run[j] in _HEX:
+            j += 1
+        if j == i:
+            break
+        dotted = DOTTED.match(run, i)
+        if dotted and (groups <= 6 if double else groups == 6):
+            head = i + dotted[0].rfind(".") + 1  # where the last octet begins
+            out.extend(head + k for k in (1, 2, 3) if head + k <= dotted.end())
+        glued = j < n and run[j] in _HEX
+        if double or groups + 1 == 8:
+            out.extend(range(i + 1, j + 1) if glued else (j,))
+        groups += 1
+        i = j
+        if glued:
+            break
+        if run.startswith("::", i):
+            if double:
+                break
+            double = True
+            i += 2
+            out.append(i)
+        elif i + 1 < n and run[i] == ":" and run[i + 1] in _HEX:
+            i += 1
+        else:
+            break
+    return [end for end in out if end - start <= MAX_IPV6_TEXT]
 
 
 def _matches(text, listed, _raw=False, keep_prefix=None):
@@ -1888,57 +1958,51 @@ def _matches(text, listed, _raw=False, keep_prefix=None):
             return None
         if address in addresses:
             return "listed-ip"
-        if address.is_global:
-            return "public-ipv6" if address.version == 6 else "public-ip"
-        return None
+        if address.version == 6:
+            return "public-ipv6" if _public6(address) else None
+        return "public-ip" if _public4(address) else None
 
-    for m in IPV4.finditer(norm):
-        kind = classify(m[0].strip("."))
-        if kind:
-            add(m.start(), m.end(), kind, "ip")
-    type_spans = (
-        [m.span() for p in (AWS_TYPE, ARN_PREFIX) for m in p.finditer(norm)]
-        if "::" in norm
-        else []
-    )
-    overlaps_type = span_overlap_test(type_spans)
+    for m in IPV4_START.finditer(norm):
+        value = m[1]
+        # a glued digit can sit past the last octet's third digit: try one or two fewer. A leading
+        # zero is read as decimal, so each candidate drops its octets' leading zeros.
+        last = len(value) - value.rfind(".") - 1
+        for k in range(min(last, 3)):
+            length = len(value) - k
+            candidate = ".".join(str(int(octet)) for octet in value[:length].split("."))
+            kind = classify(candidate)
+            if kind:
+                add(m.start(), m.start() + length, kind, "ip")
+                break
+    # a listed IPv6 address may be written in any form, so every position can start it
+    ipv6_start = ANY_START if any(x.version == 6 for x in addresses) else IPV6_START
     for m in IPV6.finditer(norm):
         run = m[0]
-        if overlaps_type(m.start(), m.end()):
-            continue
-        # `AWS::EC2::Instance` is an identifier: a double colon glued to a word on both sides. Skip
-        # it. With a word glued on one side only the shorter-start search below still finds the
-        # address, so `label::2600:1f18::1` and `2600:1f18::Zone` are flagged (an address is never
-        # missed to spare an identifier).
-        glued_start = run.startswith("::") and m.start() > 0 and norm[m.start() - 1].isalnum()
-        glued_end = run.endswith("::") and m.end() < len(norm) and norm[m.end()].isalnum()
-        if glued_start and glued_end:
-            continue
         if run.count(":") < 2:
             continue
-        # Neighbouring hex text or colons can glue onto an address; try shorter starts and ends.
-        starts = range(min(len(run), 48)) if len(run) <= 200 else range(1)
-        found = None
-        for s in starts:
-            for cut in range(3):
-                value = run[s : len(run) - cut].strip(".")
-                if value.count(":") >= 2 and classify(value):
-                    found = (s, len(run) - cut, classify(value))
+        for start in ipv6_start.finditer(run):
+            at = start.start()
+            for end in sorted(set(_ipv6_ends(run, at)), reverse=True):
+                kind = classify(run[at:end])
+                if kind:
+                    add(m.start() + at, m.start() + end, kind, "ip")
                     break
-            if found:
-                break
-        if found:
-            add(m.start() + found[0], m.start() + found[1], found[2], "ip")
+    # One sort of the hits so far, then one bisect per occurrence: a listed address inside an
+    # earlier hit needs no hit of its own.
+    spans = sorted((h[0], h[1]) for h in hits)
+    span_starts = [a for a, _ in spans]
+    furthest: list[int] = []  # furthest[i]: the largest end among the first i + 1 spans
+    for _, b in spans:
+        furthest.append(max(b, furthest[-1]) if furthest else b)
     for address in addresses:
         needle = str(address)
         at = norm.find(needle)
         while at != -1:
             end = at + len(needle)
-            if not any(
-                h[0] <= (mapping[at][0] if mapping else at)
-                and (mapping[end - 1][1] if mapping else end) <= h[1]
-                for h in hits
-            ):
+            raw_start = mapping[at][0] if mapping else at
+            raw_end = mapping[end - 1][1] if mapping else end
+            before = bisect_right(span_starts, raw_start)
+            if not (before and furthest[before - 1] >= raw_end):
                 add(at, end, "listed-ip", "ip")
             at = norm.find(needle, end)
     for m in DNS.finditer(norm):

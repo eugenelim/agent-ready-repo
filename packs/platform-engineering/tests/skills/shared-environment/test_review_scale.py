@@ -1,5 +1,5 @@
 """Review at scale: several events files or sealed captures in one sweep, the captures' window
-coverage, and a linear type-span overlap test. Synthetic only."""
+coverage, and the type-and-ARN text scan. Synthetic only."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import datetime as dt
 import importlib.util
 import io
 import json
-import random
 import sys
 import tempfile
 import time
@@ -44,11 +43,6 @@ THIRDS = (
     ("2000-01-02T02:00:00Z", "2000-01-02T03:59:59Z"),
     ("2000-01-02T04:00:00Z", "2000-01-02T06:00:00Z"),
 )
-
-
-def old_overlap(spans, start, end):
-    """The linear-scan overlap test the bisect version replaced, kept as an oracle."""
-    return any(a < end and start < b for a, b in spans)
 
 
 class EventsFilesTests(unittest.TestCase):
@@ -215,42 +209,22 @@ class EventsFilesTests(unittest.TestCase):
         )
 
 
-class TypeSpanOverlapTests(unittest.TestCase):
-    def test_matches_linear_scan_oracle(self):
-        rng = random.Random(20260101)
-        for _ in range(1000):
-            spans = []
-            for _ in range(rng.randint(1, 8)):
-                a = rng.randint(0, 31)
-                spans.append((a, rng.randint(a + 1, 32)))
-            overlaps = e.span_overlap_test(spans)
-            for s in range(32):
-                for end in range(s + 1, 33):
-                    self.assertEqual(overlaps(s, end), old_overlap(spans, s, end), (spans, s, end))
-
-    def test_empty_and_touching_spans(self):
-        self.assertFalse(e.span_overlap_test([])(0, 5))
-        overlaps = e.span_overlap_test([(5, 10)])
-        self.assertFalse(overlaps(0, 5))  # half-open: touching is not overlapping
-        self.assertFalse(overlaps(10, 12))
-        self.assertTrue(overlaps(0, 6))
-        self.assertTrue(overlaps(9, 12))
-
+class TypeAndArnTextTests(unittest.TestCase):
     def test_type_and_arn_text_matches_the_baseline_output(self):
         text = (
             "AWS::EC2::Instance arn:aws:iam::111111111111:role/r label::2600:1f18::1 "
             "2600:1f18::Zone fe80::1 arn:aws:sts::111111111111:assumed-role/r/n1,arn:aws:s3:::b "
             "2001:db8::1"
         )
-        # Recorded from the linear-scan implementation this one replaced.
+        # Recorded from the detector that reads `::` text as an address only when it is public.
         self.assertEqual(
             e.redact_text(text),
             (
-                "AWS::EC2::Instance arn:aws:iam::111111111111:role/r label::<redacted-ip> "
-                "<redacted-ip>Zone f<redacted-ip> "
+                "AWS::EC2::Instance arn:aws:iam::111111111111:role/r label<redacted-ip> "
+                "<redacted-ip>Zone fe80::1 "
                 "arn:aws:sts::111111111111:assumed-role/r/<redacted-name>,arn:aws:s3:::b "
-                "2<redacted-ip>",
-                5,
+                "2001:db8::1",
+                3,
             ),
         )
         self.assertEqual(e.scan_text(text), [(1, "public-ipv6"), (1, "session-name")])
