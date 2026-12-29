@@ -1,7 +1,10 @@
 """Contract tests for envlib and envappend. The caller runs these tests."""
 
 import importlib.util
+import ipaddress
 import os
+import random
+import re
 import sys
 import tempfile
 import threading
@@ -750,3 +753,407 @@ class Contract(unittest.TestCase):
     def test_redact_leaves_no_hits(self):
         text = "fixture@example.invalid 52.94.10.20 AKIA" + "A" * 16
         self.assertFalse(e.scan_text(e.redact_text(text)[0]))
+
+
+def cased_variants(text):
+    """The text in lower, upper and mixed case, each with and without a `%zone` suffix."""
+    mixed = "".join(c.upper() if i % 2 else c.lower() for i, c in enumerate(text))
+    return [v + z for v in (text.lower(), text.upper(), mixed) for z in ("", "%eth0")]
+
+
+# Made-up public values glued to other text (AC1).
+GLUED_V6 = [
+    "2600:1f18::1.abc",
+    "2600:1f18::abcdef0",
+    "2600:1f18::1xyz",
+    "2600:1f18:0:0:0:0:0:1:beef",
+    "abcdef2600:1f18::1",
+    "qq2600:1f18::1",
+    "::2600:1f18::1",
+    "::2600:1f18:0:0:0:0:0:1",
+    "AWS::EC2::Instance2600:1f18::1",
+]
+# Made-up values that carry a public IPv4 address in hex form, or sit in a kept 2001::/23 block.
+EMBEDDED_V6 = [
+    "::ffff:808:808",
+    "::ffff:0:808:808",
+    "::808:808",
+    "2002:808:808::1",
+    "2001:0:808:808:0:0:0:1",  # Teredo, public server
+    "2001:0:a00:1:0:0:f7f7:f7f7",  # Teredo, private server, public client (8.8.8.8)
+    "64:ff9b::808:808",
+    "64:ff9b:1::808:808",
+    "::ffff:808:808:1bb",
+    "2001:1::1",
+    "2001:1::2",
+    "2001:3::",
+    "2001:4:112::",
+    "2001:20::",
+    "2001:30::",
+]
+GLUED_V4 = ["9251.2.3.4", "981.2.3.4", "51.2.3.499", "51.2.3.4999", "051.2.3.4", "10.8.8.8.8"]
+NOT_FLAGGED = [
+    "fe80::1",
+    "foo::bar",
+    "AWS::EC2::Instance",
+    "2001:db8::1",
+    "cafe:babe::1",
+    "ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89",
+]
+
+
+def hit_kinds(text, listed=()):
+    return {kind for _, kind in e.scan_text(text, listed)}
+
+
+class DetectorTests(unittest.TestCase):
+    def assert_flagged(self, text, kind):
+        with self.subTest(text=text):
+            self.assertIn(kind, hit_kinds(text))
+
+    def test_glued_public_ipv6(self):
+        for base in GLUED_V6:
+            for text in cased_variants(base):
+                self.assert_flagged(text, "public-ipv6")
+
+    def test_ipv6_with_public_ipv4_inside(self):
+        for base in EMBEDDED_V6:
+            for text in cased_variants(base):
+                self.assert_flagged(text, "public-ipv6")
+
+    def test_ordinary_text_is_not_flagged(self):
+        for text in NOT_FLAGGED:
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_glued_and_overlapping_ipv4(self):
+        for text in GLUED_V4:
+            self.assert_flagged(text, "public-ip")
+
+    def test_redaction_leaves_nothing(self):
+        for base in GLUED_V6 + EMBEDDED_V6:
+            for text in cased_variants(base):
+                with self.subTest(text=text):
+                    self.assertEqual(e.scan_text(e.redact_text(text)[0]), [])
+        for text in GLUED_V4:
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(e.redact_text(text)[0]), [])
+
+    def test_existing_pins_keep_their_kind(self):
+        for text, kind, listed in (
+            ("52.94.10.20.", "public-ip", ()),
+            ("2606:4700:4700::1111", "public-ipv6", ()),
+            ("2001:0db8:0:0::1", "listed-ip", ["2001:db8::1"]),
+            ("192.0.2.1", "listed-ip", ["192.0.2.1"]),
+            ("FD00:0:0::1", "listed-ip", ["fd00::1"]),
+            ("2600:1f18::1", "listed-ip", ["2600:1f18::1"]),
+            ("ec2-52-94-10-20.compute.example", "ec2-dns", ()),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(kind, hit_kinds(text, listed))
+
+    # AC9: each remaining limit, pinned at today's behaviour.
+    def test_limit_encodings_are_not_decoded(self):
+        for text in (
+            "NTIuOTQuMTAuMjA=",  # base64 of a public IPv4 address
+            "52%2E94%2E10%2E20",
+            "52&#46;94&#46;10&#46;20",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_second_layer_of_json_unicode_escapes_is_not_decoded(self):
+        # Only a second layer whose backslash is written as `\u005c` hides; a doubled backslash is decoded.
+        self.assertEqual(e.scan_text(r"2600\u005cu003a1f18\u005cu003a\u005cu003a1"), [])
+        self.assertIn("public-ipv6", hit_kinds(r"2600\\u003a1f18\\u003a\\u003a1"))
+
+    def test_limit_ip6_arpa_name_is_not_read_as_ipv6(self):
+        name = "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.1.f.1.0.0.6.2.ip6.arpa"
+        self.assertNotIn("public-ipv6", hit_kinds(name))
+
+    def test_limit_other_address_spellings_are_not_read(self):
+        for text in (
+            "134744072",  # whole-number IPv4
+            "0x08080808",  # hex IPv4
+            "8.8.2056",  # shortened IPv4
+            "010.010.010.010",  # leading zeros read as decimal, so private
+            "2600-1f18--1",  # IPv6 with hyphens
+            "2600\uff1a1f18\uff1a\uff1a1",  # IPv6 with full-width colons
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_typical_link_local_value_is_partly_flagged(self):
+        # `::` starts a candidate, and `::8ff:fe12` reads as an IPv4-compatible public address.
+        self.assertIn("public-ipv6", hit_kinds("fe80::8ff:fe12:3456"))
+        self.assertEqual(e.redact_text("fe80::8ff:fe12:3456")[0], "fe8<redacted-ip>:3456")
+        self.assertEqual(e.redact_text("fe80::1c2b:3cff:fe4d:5e6f")[0], "fe8<redacted-ip>:fe4d:5e6f")
+        for text in ("fe80::1", "fe80::1:2"):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_non_public_ipv6_is_not_flagged(self):
+        for text in ("ff02::1", "ff05::1:3", "fd12:abcd::1", "fe80::1", "2001:2::1", "2001:db8::1"):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_hex_text_that_parses_as_public_is_flagged(self):
+        for text in ("x::5db8:d822", "2600:1f18::", "key=2a00:1450:4001:81b::"):
+            self.assert_flagged(text, "public-ipv6")
+
+    def test_public_ipv6_with_a_dotted_ipv4_tail(self):
+        self.assert_flagged("2600:1f18::8.8.8.8", "public-ipv6")
+
+    def test_redact_text_refuses_when_three_passes_cannot_clear(self):
+        def always_a_hit(text, listed, _raw=False, keep_prefix=None):
+            return [(0, 1, "public-ip", "ip")]
+
+        with (
+            patch.object(e, "_matches", always_a_hit),
+            self.assertRaisesRegex(ValueError, "^invalid input$"),
+        ):
+            e.redact_text("abc")
+
+    def test_listed_address_only_the_occurrence_loop_catches(self):
+        # the address sits in a group longer than the pass's ends reach, so only the plain search
+        # for the listed text finds it
+        for text, tail in (("2001:db8::1f1", "f1"), ('9::":2001:db8::1a', "a")):
+            with self.subTest(text=text):
+                hits = [h[:3] for h in e._matches(text, ["2001:db8::1"])]
+                start = text.index("2001")
+                self.assertEqual(hits, [(start, start + 11, "listed-ip")])
+                redacted, count = e.redact_text(text, ["2001:db8::1"])
+                self.assertNotIn("2001:db8", redacted)
+                self.assertTrue(redacted.endswith("<redacted-ip>" + tail))
+                self.assertEqual(count, 1)
+
+    def test_listed_address_inside_an_existing_hit_adds_no_hit(self):
+        # `2600:1f18::1` is listed and sits inside the public value `2600:1f18::1f1`
+        hits = [h[:3] for h in e._matches("2600:1f18::1f1", ["2600:1f18::1"])]
+        self.assertEqual(hits, [(0, 14, "public-ipv6")])
+
+    def test_ipv6_6to4_with_a_private_ipv4_is_not_flagged(self):
+        for text in ("2002:a00:1::1", "2002:c0a8:1::1", "2002:7f00:1::1"):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_longest_textual_ipv6_is_flagged_whole(self):
+        value = "0000:0000:0000:0000:0000:ffff:208.208.208.208"
+        self.assertEqual(len(value), e.MAX_IPV6_TEXT)
+        self.assertIn((0, len(value), "public-ipv6"), [h[:3] for h in e._matches(value, [])])
+
+    def test_one_layer_of_json_unicode_escapes_is_decoded_and_flagged(self):
+        self.assert_flagged(r"2600\u003a1f18::1", "public-ipv6")
+        self.assert_flagged(r"\u0038.8.8.8", "public-ip")
+
+
+V4_DOCS = ("192.0.2.", "198.51.100.", "203.0.113.")
+CORPUS_TOKENS = [
+    "c000", "c633", "cb00", "0064:ff9b::", "64:ff9b:1::", "0064:ff9b:", "2001:20::", "2001:30::",
+    "2001:3::", "2001:4:112::", "2001:1::", "2001:2::", "2001:db8::", "2001:0:a00:1:0:0:",
+    "2001:0:808:808::", "f7f7", "192.0.0.", "192.0.0.9", "192.0.0.10", "10.8.8.8", "9", "8", "170",
+    "051", "AWS::EC2::Instance", "x", "-", "g", "foo::bar", "5db8", "d822", "2600", "1f18", "::",
+    ":", "ffff", "808", "64", "ff9b", "0", "00", "a", "2a", "1", "abc", "2002", "2001", "1bb", "fe80",
+    "db8", "3fff", "4136", "e378", "8000", "63bf", "fdd2", "8.8.8.8", ".", "%eth0", "%en0",
+    # one whole value per branch of the public rule, public and private
+    "2002:808:808::1", "2002:a00:1::1", "2002:c0a8:1::1", "::ffff:0:808:808", "::ffff:0:a00:1",
+    "::ffff:808:808", "::ffff:a00:1", "::808:808", "::a00:1", "64:ff9b::808:808", "64:ff9b::a00:1",
+    "64:ff9b:1::808:808", "64:ff9b:1::a00:1", "2001:0:808:808:0:0:0:1", "2001:0:a00:1:0:0:0:1",
+    "2001:0:a00:1:0:0:f7f7:f7f7", "2001:1::1", "2001:1::2", "2001:3::", "2001:4:112::",
+    "2001:20::", "2001:30::", "2001:2:0:1::1", "2001:db8::1", "3fff::1", "3fff:fff::1", "2600:1f18::1",
+    *V4_DOCS,
+]  # fmt: skip
+
+# The public rule below is written from the spec Outcome, on 128-bit integers, not from the
+# detector's helpers. A prefix is (text of the first address, length in bits).
+_KEPT_BLOCKS = (
+    ("2001:1::1", 128), ("2001:1::2", 128), ("2001:3::", 32), ("2001:4:112::", 48),
+    ("2001:20::", 28), ("2001:30::", 28),
+)  # fmt: skip
+_EXCLUDED_BLOCKS = (
+    ("excluded-2001", "2001::", 23), ("excluded-db8", "2001:db8::", 32),
+    ("excluded-2002", "2002::", 16), ("excluded-3fff", "3fff::", 20),
+)  # fmt: skip
+_HEXCHARS = frozenset("0123456789abcdefABCDEF")
+_LOW32 = (1 << 32) - 1
+
+
+def _inside(number, prefix, bits):
+    return number >> (128 - bits) == int(ipaddress.IPv6Address(prefix)) >> (128 - bits)
+
+
+def oracle_v4_public(value):
+    try:
+        # a leading zero is read as decimal (AC4)
+        address = ipaddress.IPv4Address(".".join(str(int(o)) for o in value.split(".")))
+    except ValueError:
+        return False
+    return address.is_global or int(address) in (0xC0000009, 0xC000000A)  # 192.0.0.9, 192.0.0.10
+
+
+def oracle_v6(value):
+    """(public, branch) for IPv6 text, or None when it does not parse."""
+    try:
+        n = int(ipaddress.IPv6Address(value))
+    except ValueError:
+        return None
+    carried = []  # (branch, the IPv4 address it carries)
+    if n >> 32 == 0xFFFF:
+        carried.append(("mapped", n & _LOW32))
+    if n >> 32 == 0xFFFF0000:
+        carried.append(("translated", n & _LOW32))
+    if n >> 32 == 0:
+        carried.append(("compat", n & _LOW32))
+    if n >> 112 == 0x2002:
+        carried.append(("6to4", (n >> 80) & _LOW32))
+    if n >> 96 == 0x20010000:
+        carried += [("teredo-server", (n >> 64) & _LOW32), ("teredo-client", ~n & _LOW32)]
+    if n >> 32 == 0x64FF9B << 64:
+        carried.append(("nat64-96", n & _LOW32))
+    if n >> 80 == 0x64FF9B0001:
+        carried.append(("nat64-48", n & _LOW32))
+    for branch, v4 in carried:
+        if oracle_v4_public(str(ipaddress.IPv4Address(v4))):
+            return True, branch + "-public"
+    if carried:
+        return False, carried[0][0] + "-private"
+    if not _inside(n, "2000::", 3):
+        return False, "outside-2000"
+    if any(_inside(n, prefix, bits) for prefix, bits in _KEPT_BLOCKS):
+        return True, "kept-2001"
+    for branch, prefix, bits in _EXCLUDED_BLOCKS:
+        if _inside(n, prefix, bits):
+            return False, branch
+    return True, "global"
+
+
+def oracle_spans(run, branches=None):
+    """Every (start, end) of a substring that reads as a public address under the spec rule. When
+    ``branches`` is a set, it collects the rule branch of every IPv6 substring that parses."""
+    found = []
+    n = len(run)
+    for start in range(n):
+        for end in range(start + 2, min(n, start + e.MAX_IPV6_TEXT) + 1):
+            sub = run[start:end]
+            if end - start <= 15 and re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}", sub):
+                # digits glued to an IPv4 address are cut at any length (AC4)
+                if oracle_v4_public(sub):
+                    found.append((start, end))
+                continue
+            if end < n and run[end] in _HEXCHARS and run[end - 1] in _HEXCHARS:
+                # an end inside a hex group counts only when the whole group is over four digits
+                lo, hi = end, end
+                while hi < n and run[hi] in _HEXCHARS:
+                    hi += 1
+                while lo > 0 and run[lo - 1] in _HEXCHARS:
+                    lo -= 1
+                if hi - lo <= 4:
+                    continue
+            if sub.count(":") >= 2 and re.fullmatch(r"[0-9A-Fa-f:.]+", sub):
+                verdict = oracle_v6(sub)
+                if verdict is not None and branches is not None:
+                    branches.add(verdict[1])
+                if verdict and verdict[0]:
+                    found.append((start, end))
+    return found
+
+
+def corpus(count, seed):
+    rng = random.Random(seed)
+    runs = []
+    for _ in range(count):
+        run = "".join(rng.choice(CORPUS_TOKENS) for _ in range(rng.randint(1, 9)))
+        runs.append(run.upper() if rng.random() < 0.3 else run)
+    return runs
+
+
+CORPUS_RUNS, CORPUS_SEED = 2400, 20261229
+EVERY_RULE_BRANCH = (
+    "6to4-public", "6to4-private", "translated-public", "compat-public", "mapped-public",
+    "nat64-96-public", "nat64-48-public", "teredo-server-public", "teredo-client-public",
+    "kept-2001", "excluded-2001", "excluded-db8", "excluded-3fff", "global",
+)  # fmt: skip
+MIN_RUNS_PER_BRANCH = 25
+
+
+class DetectorOracleTests(unittest.TestCase):
+    def test_hits_agree_with_brute_force_oracle(self):
+        with_oracle_hit = 0
+        runs_per_branch = dict.fromkeys(EVERY_RULE_BRANCH, 0)
+        for run in corpus(CORPUS_RUNS, CORPUS_SEED):
+            hits = [
+                (a, b)
+                for a, b, kind, _ in e._matches(run, [])
+                if kind in ("public-ip", "public-ipv6")
+            ]
+            branches = set()
+            expected = oracle_spans(run, branches)
+            for branch in branches & runs_per_branch.keys():
+                runs_per_branch[branch] += 1
+            with_oracle_hit += bool(expected)
+            covered = {i for a, b in hits for i in range(a, b)}
+            for a, b in expected:
+                sub = run[a:b].split("%")[0].rstrip(".")
+                missing = [i for i in range(a, a + len(sub)) if i not in covered]
+                self.assertFalse(missing, (run, run[a:b]))
+            for a, b in hits:
+                self.assertTrue(any(x < b and a < y for x, y in expected), (run, run[a:b]))
+        self.assertGreater(with_oracle_hit, 400)
+        thin = {k: v for k, v in runs_per_branch.items() if v < MIN_RUNS_PER_BRANCH}
+        self.assertEqual(thin, {}, "rule branches the corpus barely reaches")
+
+
+class ParseCostTests(unittest.TestCase):
+    def count_parses(self, text):
+        real = ipaddress.ip_address
+        calls = {"v6": 0, "v4": 0}
+
+        def counting(value):
+            self.assertLessEqual(len(str(value)), e.MAX_IPV6_TEXT)
+            calls["v6" if ":" in str(value) else "v4"] += 1
+            return real(value)
+
+        with patch.object(e.ipaddress, "ip_address", counting):
+            e._matches(text, [])
+        return calls
+
+    def test_parse_attempts_are_bounded_per_character(self):
+        v6_runs = (":", "::", "::1", "::f:", "0:", "2aaa:", "::ffff:", "2600:1f18::1.")
+        for unit in v6_runs:
+            text = unit * (100_000 // len(unit))
+            calls = self.count_parses(text)
+            with self.subTest(unit=unit):
+                self.assertLessEqual(calls["v6"], 15 * len(text))
+                self.assertLessEqual(calls["v4"], 4 * len(text))
+        for unit in ("1.", "0.0.0.0"):
+            text = unit * (100_000 // len(unit))
+            calls = self.count_parses(text)
+            with self.subTest(unit=unit):
+                self.assertLessEqual(calls["v4"], 4 * len(text))
+                self.assertLessEqual(calls["v6"], 15 * len(text))
+
+    def test_corpus_stays_within_the_bounds(self):
+        for run in corpus(CORPUS_RUNS, CORPUS_SEED):
+            calls = self.count_parses(run)
+            self.assertLessEqual(calls["v6"], 15 * len(run))
+            self.assertLessEqual(calls["v4"], 4 * len(run))
+
+    def test_listed_address_coverage_is_one_bisect_per_occurrence(self):
+        # dense hits plus a listed IPv4 and IPv6 address: checking each occurrence against every
+        # hit would be quadratic, so the check must be one bisect over the hits sorted once
+        unit = "8.8.8.8 2600:1f18::1 192.0.2.1 2001:db8::1 "
+        text = unit * 2000
+        listed = ["192.0.2.1", "2001:db8::1"]
+        occurrences = text.count("192.0.2.1") + text.count("2001:db8::1")
+        real = e.bisect_right
+        calls = []
+
+        def counting(spans, value):
+            calls.append(len(spans))
+            return real(spans, value)
+
+        with patch.object(e, "bisect_right", counting):
+            hits = e._matches(text, listed)
+        self.assertGreater(len(hits), 2 * occurrences)
+        self.assertEqual(len(calls), occurrences)
+        self.assertLessEqual(max(calls), len(hits))

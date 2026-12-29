@@ -490,6 +490,11 @@ SUCCESSORS = {
     "test_capture_hardening.py::NameRedactionTests::test_lab_sessions_issuer_role_and_role_arns_are_kept": (
         "test_capture_hardening.py::NameRedactionTests::test_issuer_role_and_role_arns_are_kept"
     ),
+    # Glued link-local text is no longer flagged, so the stop is reached by a hit finder that
+    # keeps reporting a hit.
+    "test_capture_hardening.py::InMemoryRedactionTests::test_text_redaction_cannot_clear_is_refused_and_stops_the_run_without_a_faked_raise": (
+        "test_capture_hardening.py::InMemoryRedactionTests::test_output_the_real_redaction_cannot_clear_is_refused_and_stops_the_run"
+    ),
     # The review check is a named section here, not a numbered step.
     "test_session_accounting.py::DocsTests::test_skill_names_the_tools_and_step_7d": (
         "test_session_accounting.py::DocsTests::test_skill_names_the_tools_and_the_explain_check"
