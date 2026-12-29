@@ -650,6 +650,7 @@ $(PYTHON) -m pytest \
 $(PYTHON) -m pytest packs/platform-engineering/tests/skills/generate-iac/ -q
 $(PYTHON) -m pytest packs/platform-engineering/tests/skills/release-loop/ -q
 $(PYTHON) -m pytest packs/platform-engineering/tests/skills/prepare-release-handoff/ -q
+$(PYTHON) -m pytest packs/platform-engineering/tests/skills/shared-environment/ -q
 $(PYTHON) -m pytest packs/credential-brokers/tests/pack/ -q
 $(PYTHON) -c "import httpx"
 $(PYTHON) -m pytest packs/atlassian/tests/pack/ -q

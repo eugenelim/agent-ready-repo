@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "taken_at": "2026-08-28",
-  "population_size": 138,
+  "population_size": 139,
   "entries": [
     {
       "pack": "_example",
@@ -1181,6 +1181,15 @@
       "families": [
         "state-status-lifecycle",
         "composed-workflow-or-skill-family"
+      ],
+      "exception": null
+    },
+    {
+      "pack": "platform-engineering",
+      "skill": "shared-environment",
+      "families": [
+        "explicit-multi-mode",
+        "deterministic-script-backed"
       ],
       "exception": null
     },

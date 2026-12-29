@@ -525,6 +525,7 @@ PINNED_DISPATCH_BODY = (
     "python -m pytest packs/platform-engineering/tests/skills/generate-iac/ -q",
     "python -m pytest packs/platform-engineering/tests/skills/release-loop/ -q",
     "python -m pytest packs/platform-engineering/tests/skills/prepare-release-handoff/ -q",
+    "python -m pytest packs/platform-engineering/tests/skills/shared-environment/ -q",
     "python -m pytest packs/architect/tests/skills/architect-assess/ -q",
     "python -m pytest packs/architect/tests/skills/architect-design/ -q",
     "python -m pytest packs/core/tests/pack/ -q",

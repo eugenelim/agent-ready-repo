@@ -16,10 +16,13 @@ These guides help you author reviewed infrastructure and validate releases befor
 
 - [Change infrastructure](how-to/change-infrastructure.md) — Turn a plain-language request into reviewed Terraform or OpenTofu, and keep your environment in sync.
 
+- [Operate a shared environment](how-to/operate-a-shared-environment.md) — Run owner, observer and reviewer work in a shared AWS lab or sandbox account, with a journal, recorded decisions and sealed evidence.
+
 ## Infrastructure reference and explanation
 
 - [Authoring gate](reference/authoring-gate.md) — Commands, record fields, stop codes and limits for governance and review.
 - [Plan bundle](reference/plan-bundle.md) — Fields, commands, limits and validation outcomes for reviewed saved plans.
+- [Shared environment profile](reference/shared-environment-profile.md) — Profile settings for lanes, spend caps, session names, records, inventory age, session accounting, listed values and withheld fields.
 
 - [Deciding before generating](explanation/deciding-before-generating.md) — Why decisions are recorded before infrastructure is generated.
 - [Infrastructure in the release loop](explanation/infrastructure-in-the-release-loop.md) — Infrastructure as the release loop with a different payload.

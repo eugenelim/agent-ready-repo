@@ -185,6 +185,7 @@ export default defineConfig({
                 { label: 'Release a change', slug: 'guides/platform-engineering/how-to/run-a-release' },
                 { label: 'Build a container image', slug: 'guides/platform-engineering/how-to/build-a-container-image' },
                 { label: 'Change infrastructure', slug: 'guides/platform-engineering/how-to/change-infrastructure' },
+                { label: 'Operate a shared environment', slug: 'guides/platform-engineering/how-to/operate-a-shared-environment' },
                 { label: 'Measure delivery', slug: 'guides/atlassian/how-to/measure-flow-and-dora-metrics' },
               ],
             },

@@ -482,8 +482,16 @@ def load_state(path: Path, *, for_write: bool = False) -> State:
     """
     if not path.exists():
         return State()
+    return parse_state_text(path.read_text(encoding="utf-8"), path)
+
+
+def parse_state_text(text: str, path: Path) -> State:
+    """Parse state-file *text* already read from *path*, with `load_state`'s checks.
+
+    *path* names the file in error messages only; nothing here reads it.
+    """
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(
             f".agentbundle-state.toml at {path} is not valid TOML: {exc}"

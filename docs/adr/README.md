@@ -192,3 +192,4 @@
 | 0188 | [Publish feature history independently of supervisor checkpoints](0188-feature-history-and-supervisor-checkpoints.md) | Accepted | 2026-11-29 |
 | 0189 | [Subagent model tiers map to current vendor models, including on Copilot](0189-subagent-model-tiers-map-to-current-vendor-models.md) | Accepted | 2026-12-18 |
 | 0190 | [Antigravity CLI support: a separate least-privilege distribution adapter](0190-antigravity-cli-distribution-adapter.md) | Accepted | 2026-12-18 |
+| 0191 | [Accept the wcmatch globstar advisory in the SAST toolchain until Semgrep allows a fixed release](0191-accept-the-wcmatch-globstar-advisory-in-the-sast-toolchain.md) | Accepted | 2026-12-22 |

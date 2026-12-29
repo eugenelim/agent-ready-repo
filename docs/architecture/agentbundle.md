@@ -18,9 +18,9 @@ install-time configuration. Catalogue source, trust, and derivation live in
 
 ## 1. Surface and ownership
 
-**The CLI has 23 top-level verbs, grouped by what they touch.** Read-only
+**The CLI has 24 top-level verbs, grouped by what they touch.** Read-only
 inspection: `list-packs`, `list-profiles`, `list-targets`, `list-installed`,
-`show`, `docs`, `diff`, `reconcile`, `validate`. Install lifecycle: `install`,
+`verify-installed`, `show`, `docs`, `diff`, `reconcile`, `validate`. Install lifecycle: `install`,
 `upgrade`, `uninstall`, `init-state`, `adapt`, `scaffold`.
 
 `agentbundle show --format json` is the pre-release OKF catalogue-discovery
@@ -44,7 +44,7 @@ are `lint`, `verify`, `build`, `self-host`, `package`, `sync-defaults`, `init`,
 | Pack source | `packs/<pack>/` | Pack maintainers | Build, lint, install |
 | Portable contracts | `contracts/`, bundled copy in `agentbundle/_data/` | Contract maintainers | Validators, build, install (bundled copy only) |
 | Projection output | `dist/`, `.claude/`, `.codex/`, `.agents/` | `catalogue build`, `catalogue self-host` | Install routes, agent runtimes |
-| Install state | One file per scope (§ 2) | `install`, `upgrade`, `uninstall`, `init-state` | `list-installed`, `show`, `diff`, `reconcile`, `upgrade` |
+| Install state | One file per scope (§ 2) | `install`, `upgrade`, `uninstall`, `init-state` | `list-installed`, `verify-installed`, `show`, `diff`, `reconcile`, `upgrade` |
 | Derivation state | `.agentbundle/self-host-state.json` | `catalogue init --preset self-hosted` | A later `init` run |
 | Adaptation marker | `.adapt-install-marker.toml` | `install`; `install-marker.py` on plugin and APM routes | `core` session-start hook, `adapt-to-project` |
 | Adopter layout config | `agentbundle-layout.toml` | The adopter; `install` appends one section (§ 7) | Consuming skills, workspace MCP |
@@ -476,9 +476,9 @@ owns those branches and their failure reporting.
 
 ## 9. Evidence and invariants
 
-**Inspection commands answer from state and disk.** `list-installed`, `show`,
-`diff`, `reconcile`, and `validate` report installed state, source content,
-projection drift, orphaned user-scope configuration, and conformance. `reconcile`
+**Inspection commands answer from state and disk.** `list-installed`,
+`verify-installed`, `show`, `diff`, `reconcile`, and `validate` report installed
+state, recorded-checksum drift, source content, projection drift, orphaned user-scope configuration, and conformance. `reconcile`
 reports and applies nothing.
 
 `adapt` reports upstream companions instead of

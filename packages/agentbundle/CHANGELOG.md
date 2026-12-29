@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 the package targets pre-1.0 semver — a minor bump on a 0.x release MAY be
 breaking.
 
+## [0.63.0] — 2026-12-23
+
+### Added
+
+- `agentbundle verify-installed` checks installed files against the SHA-256
+  recorded in each scope's state file, offline and read-only. It lists each
+  `changed`, `missing` or `unverifiable` file and exits 1, and it exits 2
+  rather than passing when nothing could be checked. `--pack` limits it to the
+  packs whose files must stay as installed. It trusts the state file in the
+  checkout, so pair it with required review of state-file changes.
+
 ## [0.62.2] — 2026-12-18
 
 ### Added

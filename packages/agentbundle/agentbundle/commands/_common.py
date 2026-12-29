@@ -270,6 +270,31 @@ def format_adapter_versions(rows: dict[str, PackState]) -> str:
     )
 
 
+def state_locations(repo_root: Path, scopes: list[str]) -> list[tuple[str, Path, Path]]:
+    """Return ``(scope, base, state_path)`` for each requested scope, in order.
+
+    repo and local read a state file under *repo_root*; user reads
+    ``<user root>/.agentbundle/state.toml`` and is left out when the user root
+    cannot be resolved. *base* is the root that recorded relpaths resolve against.
+    """
+    from agentbundle import scope as scope_mod
+
+    out: list[tuple[str, Path, Path]] = []
+    for sc in scopes:
+        if sc == "repo":
+            out.append((sc, repo_root, repo_root / ".agentbundle-state.toml"))
+        elif sc == "local":
+            # Per-clone state file, never committed.
+            out.append((sc, repo_root, repo_root / ".agentbundle-local-state.toml"))
+        else:  # user
+            try:
+                base = scope_mod.resolve_user_root()
+            except scope_mod.UserScopeUnresolvable:
+                continue
+            out.append((sc, base, base / ".agentbundle" / "state.toml"))
+    return out
+
+
 def count_drifted_files(pack_state: PackState, root: Path) -> int:
     """Count *pack_state*'s files whose on-disk SHA differs from the recorded SHA.
 

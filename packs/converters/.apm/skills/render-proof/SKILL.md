@@ -51,7 +51,7 @@ node -e "require('@a2ui/react'); require('@a2ui/web_core'); require('markdown-it
 
 - Exit 0 → dependencies present; go to Step 2.
 - Non-zero → not installed yet. Confirm `npm` is available (`npm --version`);
-  if it isn't, tell the user to install Node.js and stop. If it is, **ask the user
+  if it isn't, tell the user to install Node.js (22.22.2+, 24.15+ or 26+) and stop. If it is, **ask the user
   before installing**, then run the one-time install and re-verify:
 
   ```bash
