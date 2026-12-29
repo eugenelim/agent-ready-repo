@@ -142,6 +142,9 @@ class AddressDetectionDocsTests(unittest.TestCase):
             "ff00::/8",
             "x::5db8:d822",
             "not proof",
+            "not exhaustive",
+            "fe80::8ff:fe12:3456",
+            "0x08080808",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

@@ -755,7 +755,7 @@ class Contract(unittest.TestCase):
         self.assertFalse(e.scan_text(e.redact_text(text)[0]))
 
 
-def case_variants(text):
+def cased_variants(text):
     """The text in lower, upper and mixed case, each with and without a `%zone` suffix."""
     mixed = "".join(c.upper() if i % 2 else c.lower() for i, c in enumerate(text))
     return [v + z for v in (text.lower(), text.upper(), mixed) for z in ("", "%eth0")]
@@ -813,12 +813,12 @@ class DetectorTests(unittest.TestCase):
 
     def test_glued_public_ipv6(self):
         for base in GLUED_V6:
-            for text in case_variants(base):
+            for text in cased_variants(base):
                 self.assert_flagged(text, "public-ipv6")
 
     def test_ipv6_with_public_ipv4_inside(self):
         for base in EMBEDDED_V6:
-            for text in case_variants(base):
+            for text in cased_variants(base):
                 self.assert_flagged(text, "public-ipv6")
 
     def test_ordinary_text_is_not_flagged(self):
@@ -832,7 +832,7 @@ class DetectorTests(unittest.TestCase):
 
     def test_redaction_leaves_nothing(self):
         for base in GLUED_V6 + EMBEDDED_V6:
-            for text in case_variants(base):
+            for text in cased_variants(base):
                 with self.subTest(text=text):
                     self.assertEqual(e.scan_text(e.redact_text(text)[0]), [])
         for text in GLUED_V4:
@@ -861,6 +861,26 @@ class DetectorTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_second_layer_of_json_unicode_escapes_is_not_decoded(self):
+        self.assertEqual(e.scan_text(r"2600\u005cu003a1f18\u005cu003a\u005cu003a1"), [])
+
+    def test_limit_other_address_spellings_are_not_read(self):
+        for text in (
+            "134744072",  # whole-number IPv4
+            "0x08080808",  # hex IPv4
+            "8.8.2056",  # shortened IPv4
+            "010.010.010.010",  # leading zeros read as decimal, so private
+            "2600-1f18--1",  # IPv6 with hyphens
+            "2600\uff1a1f18\uff1a\uff1a1",  # IPv6 with full-width colons
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
+
+    def test_limit_typical_link_local_value_is_partly_flagged(self):
+        # `::` starts a candidate, and `::8ff:fe12` reads as an IPv4-compatible public address.
+        self.assertIn("public-ipv6", hit_kinds("fe80::8ff:fe12:3456"))
+        self.assertEqual(e.redact_text("fe80::8ff:fe12:3456")[0], "fe8<redacted-ip>:3456")
 
     def test_limit_non_public_ipv6_is_not_flagged(self):
         for text in ("ff02::1", "ff05::1:3", "fd12:abcd::1", "fe80::1", "2001:2::1", "2001:db8::1"):

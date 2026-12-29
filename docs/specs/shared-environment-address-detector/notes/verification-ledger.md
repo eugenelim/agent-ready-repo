@@ -30,3 +30,9 @@
 - Mutation proofs: removing `2002::/16` from the not-public set reds 4 tests; the redaction raise turned into a return reds both refusal tests; the listed-address loop `if False:` and `if True:` mutants each red.
 
 AC1–AC6 and the AC9 pins rest on `DetectorTests`; AC7 on `DetectorOracleTests`; AC8 on `ParseCostTests`; AC9's docs on `AddressDetectionDocsTests` in `test_skill_text.py`; AC10 on the eval query; AC11 on the gates above.
+
+## PR review
+
+- Downstream adversarial review of the PR head (2026-12-29): no blockers or misses (12,000 extra oracle runs, 80,000 fuzzed public values with 0 uncovered characters). 1 Concern: the docs, changelog and PR said link-local values no longer flag, but `fe80::8ff:fe12:3456` is still partly flagged through the IPv4-compatible reading. 3 Nits: the limits list omitted other address spellings; nothing pinned that a second `\u` layer passes unread; the spec's test-data rule said made-up values while the tests use well-known public service addresses. All supported. Disposition: formats.md names the link-local case, the other spellings and that the list is not exhaustive, each pinned in `DetectorTests`; the changelog and PR body are corrected; the spec's Always-do allows well-known public service addresses and AC9 lists the added limits (amendment recorded here, no scope change).
+- CI: `tools/test_build_gate_chain.py::PackSkillPytestShapeTest` refused the module-level helper `case_variants` (a `case_` prefix reads as an undiscoverable case); renamed `cased_variants`.
+- Gates after the PR-review fixes (2026-12-29): detector classes on Python 3.11 23 passed, 349 subtests; shared-environment, roster and `tools/test_build_gate_chain.py` 792 passed, 1,014 subtests, 253 s; lint and changelog validate exit 0; `make precheck` with tests exit 0 (7,016 passed, 978 subtests, 365 s).
