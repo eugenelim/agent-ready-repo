@@ -145,6 +145,9 @@ class AddressDetectionDocsTests(unittest.TestCase):
             "not exhaustive",
             "fe80::8ff:fe12:3456",
             "0x08080808",
+            "`\\u005c`",
+            "fe80::1:2",
+            "ip6.arpa",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)

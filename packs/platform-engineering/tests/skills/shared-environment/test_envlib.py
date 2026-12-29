@@ -863,7 +863,13 @@ class DetectorTests(unittest.TestCase):
                 self.assertEqual(e.scan_text(text), [])
 
     def test_limit_second_layer_of_json_unicode_escapes_is_not_decoded(self):
+        # Only a second layer whose backslash is written as `\u005c` hides; a doubled backslash is decoded.
         self.assertEqual(e.scan_text(r"2600\u005cu003a1f18\u005cu003a\u005cu003a1"), [])
+        self.assertIn("public-ipv6", hit_kinds(r"2600\\u003a1f18\\u003a\\u003a1"))
+
+    def test_limit_ip6_arpa_name_is_not_read_as_ipv6(self):
+        name = "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.1.f.1.0.0.6.2.ip6.arpa"
+        self.assertNotIn("public-ipv6", hit_kinds(name))
 
     def test_limit_other_address_spellings_are_not_read(self):
         for text in (
@@ -881,6 +887,10 @@ class DetectorTests(unittest.TestCase):
         # `::` starts a candidate, and `::8ff:fe12` reads as an IPv4-compatible public address.
         self.assertIn("public-ipv6", hit_kinds("fe80::8ff:fe12:3456"))
         self.assertEqual(e.redact_text("fe80::8ff:fe12:3456")[0], "fe8<redacted-ip>:3456")
+        self.assertEqual(e.redact_text("fe80::1c2b:3cff:fe4d:5e6f")[0], "fe8<redacted-ip>:fe4d:5e6f")
+        for text in ("fe80::1", "fe80::1:2"):
+            with self.subTest(text=text):
+                self.assertEqual(e.scan_text(text), [])
 
     def test_limit_non_public_ipv6_is_not_flagged(self):
         for text in ("ff02::1", "ff05::1:3", "fd12:abcd::1", "fe80::1", "2001:2::1", "2001:db8::1"):
