@@ -873,7 +873,7 @@ def test_located_line_starts_window_forty_lines_above(
     reader = _reader()
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "a.txt").write_text("".join(f"line {n}\n" for n in range(1, 201)))
+    (repo / "a.txt").write_text("".join(f"line {n}\n" for n in range(1, 201)), encoding="utf-8", newline="\n")
     code, out = _run_main(reader, ["--root", str(repo), "--locator-b64", _b64("a.txt#L150")],
                           monkeypatch)
     assert code == 0
@@ -891,7 +891,7 @@ def test_paged_located_window_still_offers_the_lines_above(
     reader = _reader()
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "a.txt").write_text("".join(f"{n:05d} " + "x" * 100 + "\n" for n in range(1, 3001)))
+    (repo / "a.txt").write_text("".join(f"{n:05d} " + "x" * 100 + "\n" for n in range(1, 3001)), encoding="utf-8", newline="\n")
     argv = ["--root", str(repo), "--locator-b64", _b64("a.txt#L1000")]
     numbers: list[int] = []
     for _ in range(20):
@@ -914,7 +914,7 @@ def test_budget_bounds_whole_output_and_pages_to_end(
     repo = tmp_path / "repo"
     repo.mkdir()
     body = "".join(f"{n:05d} " + "x" * 100 + "\n" for n in range(1, 2001))
-    (repo / "big.txt").write_text(body)
+    (repo / "big.txt").write_text(body, encoding="utf-8", newline="\n")
     argv = ["--root", str(repo), "--locator-b64", _b64("big.txt")]
     seen: list[str] = []
     for _ in range(10):
@@ -955,7 +955,7 @@ def test_approved_root_file_pages_with_next(
     other = tmp_path / "other"
     other.mkdir()
     target = other / "c.txt"
-    target.write_text("".join(f"row {n}\n" for n in range(1, 61)))
+    target.write_text("".join(f"row {n}\n" for n in range(1, 61)), encoding="utf-8", newline="\n")
     argv = ["--root", str(repo), "--approved-root", str(other),
             "--locator-b64", _b64(f"{target}:50")]
     code, out = _run_main(reader, argv, monkeypatch)
