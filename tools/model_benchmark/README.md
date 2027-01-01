@@ -249,22 +249,33 @@ The Codex placeholders and stream mapping:
               "GIT_CONFIG_GLOBAL": "{attempt_dir}/gitconfig", "GIT_CONFIG_NOSYSTEM": "1",
               "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.fsmonitor", "GIT_CONFIG_VALUE_0": "false",
               "GIT_CONFIG_KEY_1": "core.hooksPath", "GIT_CONFIG_VALUE_1": "/dev/null"},
-  "settings": {"enableTerminalSandbox": true, "allowNonWorkspaceAccess": false, "mcpServers": {}}
+  "settings": {"enableTerminalSandbox": true, "allowNonWorkspaceAccess": false}
 }
 ```
 
 The Antigravity placeholders and stream mapping:
 
 - **Home.** `{agy_home}` is `~/.config/model-bench/agy`. Antigravity has no config-directory variable, so `inherit` keeps the real `HOME`.
-- **Model.** `model_reported` comes from the init event's `model`.
-- **Tokens.** From the result event's `usage`:
-  - `input` = `input_tokens − cache_read_tokens`
+- **Events.** Each event names itself in `event` and nests its fields under that name, as in `{"event": "result", "result": {...}}`. The init event carries `conversation_id` beside its fields. `fixtures/agy-probe-p12.jsonl`, `agy-probe-p13.jsonl`, and `agy-probe-p15.jsonl` hold scrubbed streams recorded from `agy` 1.6.1 on 2026-12-20. The P15 copy leaves out the streamed pieces of agent text.
+- **Main conversation.** The first init event's `conversation_id` names it, and a later init changes nothing. Only its `result` ends the attempt and sets tokens and turns, and only its tool steps count in `main_tool_calls`. Unverified: whether subagent events reach the stream, and whether the main result's `usage` covers subagent work.
+- **Model.** `model_reported` comes from the init event's `model`, which echoes the request: `agy` 1.6.1 reported `gemini-4-neon`, a slug `agy models` lists only with a thinking-level suffix. No other field names the model that ran, so `isolation_breach` rule (d) cannot catch a swapped model.
+- **Tokens.** From the main result's `usage`:
+  - `input` = `input_tokens`, which leaves out the cached tokens: P15 recorded 17,946 input and 21,090 cached.
   - `cached_input` = `cache_read_tokens`
-  - `output` = `output_tokens + thinking_tokens`
-- **Result.** A result is seen when a `result` event exists.
-- **Quota.** A quota hit is a result whose `status` is not success and whose `error` names a usage or rate limit.
+  - `output` = `output_tokens`, which already holds `thinking_tokens`: for each recorded `ok` reply, `output_tokens − thinking_tokens` was 2, the reply itself.
+  - `usage` sums the main conversation's model responses, as P15 shows.
+- **Turns.** `turns` is the main result's `num_turns`, which was 1 in every recorded run. `assistant_turns` and the `messages` role count are the main conversation's finished `agent_response` steps.
+- **Result.** A result is seen when the main conversation's `result` event exists.
+- **Tool calls.** A tool step sends one `step_update` per state change and keeps its details under `tool_info`. It counts once per `conversation_id` and `step_index`.
+- **Tool outputs.** Probe evidence comes only from the last `DONE` update of a `run_command` step, read whole from `tool_info.output`. A command that ran ends in `DONE`, for exit 0 in P15 and exit 128 in the pilot, and a denied one ends in `ERROR`. Tool parameters, error and denial text, other tools' output, unfinished updates, and agent text never count.
+- **Denials.** `permission_denials` counts the main result's `denied_actions`.
+- **Quota.** A quota hit is a result whose `status` is not success and whose `error` names a usage or rate limit. Unverified: no failed result is recorded.
 - **Retries.** Retries are not reported, so a timeout is always `timeout`.
-- **Unprobed.** These flags and fields come from the published CLI docs. No host in this repository has probed them.
+- **Commands.** Under `--mode accept-edits`, the init event reports `permission_mode` as `request-review`, and headless mode soft-denied both shell commands tried, `echo` and `bash check.sh`. So the probe script cannot run with this invocation, and `run` refuses the backend unless the home's own permission rules allow commands. Do not add a `command(...)` allow rule to either home: the published sandbox docs (antigravity.google/docs/sandbox, read 2026-12-20) say it lets a command run "inside or outside the sandbox" without a prompt. `spec:model-benchmark-antigravity` proposes `"toolPermission": "proceed-in-sandbox"` to the owner instead.
+- **Probe scope.** The probe exercises terminal commands only, so each capability it proves, `write_confined` included, covers sandboxed terminal commands only. The published sandbox docs let those commands write to temporary directories and common build caches too, which the probe does not test. A model can ask to leave the sandbox by setting `BypassSandbox` on a command, and the probe does not try that. The init event also lists file tools such as `write_to_file` and `sed_file`, code runners such as `notebook_execution` and `run_workflow`, and web, browser, MCP, and subagent tools such as `read_url_content`, `search_web`, `open_browser_url`, and `invoke_subagent`. Recorded runs also used `read_file` and `edit_file`, which that list does not name. The probe exercises none of these, and file tools rely on `allowNonWorkspaceAccess: false`, which nothing tests.
+- **MCP.** The published MCP docs (antigravity.google/docs/mcp, read 2026-12-20) place servers in `mcp_config.json` under `HOME` (`.gemini/config/`) and under the workspace (`.agents/`). The published settings list has no MCP key, and `--settings` refused `mcpServers`. Plugins add servers too: `agy` 1.6.1 logs "Reloading plugin MCP servers", and the benchmark home ships a builtin `swarm` plugin. With `home = "benchmark"`, `HOME=~/.config/model-bench/agy agy mcp list` and `HOME=~/.config/model-bench/agy agy plugin list` must print none; whether they cover builtin plugins is unverified. With `home = "inherit"`, the operator's own servers load. The init event lists only the generic `call_mcp_tool`, so `isolation_breach` rule (c) never fires for this backend.
+- **Session state.** Every attempt shares the benchmark home, where `agy` keeps conversations, summaries, and memory. Unverified: whether one attempt's state can reach a later attempt.
+- **Sources.** The flags come from the published CLI docs. The stream facts above are recorded, except where marked unverified.
 
 ## Operator waiver
 
@@ -520,9 +531,9 @@ These metrics describe how an agent spent its run. They are read from CLI-author
 
 | Metric | Claude Code | Codex CLI | Antigravity CLI |
 | --- | --- | --- | --- |
-| `assistant_turns` | Distinct main-thread assistant message ids | `turn.completed` count | `num_turns` |
+| `assistant_turns` | Distinct main-thread assistant message ids | `turn.completed` count | Finished main-conversation `agent_response` steps |
 | `multi_tool_turns` | Main-thread messages holding two or more `tool_use` blocks | `null` | `null` |
-| `main_tool_calls` | `tool_use` blocks in main-thread messages; tool calls per turn is this over `assistant_turns` | all tool calls | all tool calls |
+| `main_tool_calls` | `tool_use` blocks in main-thread messages; tool calls per turn is this over `assistant_turns` | all tool calls | Main-conversation tool steps |
 | `role_tokens` | Per-message `usage`, summed by role | `main` only, from turn usage | `main` only, from result usage |
 | `review_rounds` | Waves of reviewer-type Agent calls | `null` | `null` |
 | `review_dispatches` | Reviewer-type Agent calls, counted by `subagent_type` | `{}` | `{}` |

@@ -1,13 +1,23 @@
 """Antigravity CLI (`agy`) adapter. The README's "Antigravity CLI" block is its contract.
 
-Every stream fact below comes from the published headless docs
-(antigravity.google/docs/cli/headless, read 2026-12-17) and is unverified
-against a recorded stream: no host in this repository has `agy`.
+Stream facts come from streams recorded from `agy` 1.6.1 on 2026-12-20, kept as
+`fixtures/agy-probe-p12.jsonl`, `agy-probe-p13.jsonl`, and `agy-probe-p15.jsonl`. The argv flags
+come from the published CLI docs (antigravity.google/docs/cli/headless, read 2026-12-17).
 
-- unverified: init event fields `model`, `tools`, `permission_mode`
-- unverified: result event fields `status`, `num_turns`, `usage`, `error`
-- unverified: usage fields `input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens`
-- unverified: `agy --version` prints the version as its last token
+- recorded: each event is `{"event": <name>, <name>: {...fields}}`; init keeps `conversation_id`
+  beside its fields, and every other event keeps it inside
+- recorded: init fields `model` (an echo of the request), `tools`, `permission_mode`
+- recorded: tool steps send `step_update` per state, with `step_type`, `tool_name`, `tool_info`
+- recorded: a command that ran ends in `DONE` with its output in `tool_info.output`; a denied one
+  ends in `ERROR`
+- recorded: result fields `status`, `num_turns`, `usage`, `denied_actions`
+- recorded: `output_tokens` holds `thinking_tokens`; for an `ok` reply their difference was 2
+- recorded: the result's `usage` sums the main conversation's responses, and `cache_read_tokens`
+  is separate from `input_tokens`
+- recorded: `num_turns` was 1 however many `agent_response` steps the run took
+- recorded: `agy --version` prints the version as its last token
+- unverified: whether subagent events reach the stream
+- unverified: a failed result's `status` and `error`
 """
 
 from __future__ import annotations
@@ -29,7 +39,9 @@ from backends.base import (
 )
 
 AGY_HOME = Path("~/.config/model-bench/agy").expanduser()
-SETTINGS = {"enableTerminalSandbox": True, "allowNonWorkspaceAccess": False, "mcpServers": {}}
+# `agy` 1.6.1 refused `mcpServers` here: it is not a settings.json key, because MCP servers live
+# in `mcp_config.json` and plugins.
+SETTINGS = {"enableTerminalSandbox": True, "allowNonWorkspaceAccess": False}
 
 
 class AntigravityBackend:
@@ -75,13 +87,18 @@ class AntigravityBackend:
         return Invocation(argv, env, dict(SETTINGS))
 
     def parse_version(self, text: str) -> str:
-        """Unverified: assumes the version is the last token of `agy --version`."""
+        """Read the version: `agy` 1.6.1 prints `1.6.1`."""
         parts = text.strip().split()
         return parts[-1] if parts else ""
 
     def parse(self, lines: Iterable[str], exit_code: int | None, stderr: str) -> Observation:
         """Read signals from init, step_update, and result events only."""
         obs = Observation()
+        init_seen = False
+        main_conversation: object = None
+        tool_steps: set[tuple[object, object]] = set()
+        command_outputs: dict[tuple[object, object], str] = {}
+        responses: set[tuple[object, object]] = set()
         for raw in lines:
             line = raw.strip()
             if not line:
@@ -91,43 +108,62 @@ class AntigravityBackend:
             except json.JSONDecodeError:
                 obs.parse_error = True
                 continue
-            kind = event.get("type")
+            kind = event.get("event") if isinstance(event, dict) else None
+            payload = event.get(kind) if isinstance(kind, str) else None
+            if not isinstance(payload, dict):
+                continue
             if kind == "init":
-                obs.model_reported = event.get("model")
-            elif kind == "step_update":
-                if event.get("tool") or event.get("tool_name"):
-                    obs.tool_calls += 1
-                output = event.get("tool_output") or event.get("output")
-                if isinstance(output, str):
-                    obs.tool_outputs.append(output)
+                if not init_seen:  # the first init names the main conversation, even with no id
+                    init_seen = True
+                    conv = event.get("conversation_id") or payload.get("conversation_id")
+                    main_conversation, obs.model_reported = conv, payload.get("model")
+            elif kind == "step_update" and payload.get("step_type") == "tool":
+                step = (payload.get("conversation_id"), payload.get("step_index"))
+                tool_steps.add(step)
+                # Probe evidence is a finished command's own output, taken whole. Parameters,
+                # error text and other tools' output can carry model-written or third-party text.
+                info = payload.get("tool_info")
+                output = info.get("output") if isinstance(info, dict) else None
+                if (
+                    payload.get("tool_name") == "run_command"
+                    and payload.get("state") == "DONE"
+                    and isinstance(output, str)
+                ):
+                    command_outputs[step] = output
+            elif kind == "step_update" and payload.get("step_type") == "agent_response":
+                if payload.get("state") == "DONE":
+                    responses.add((payload.get("conversation_id"), payload.get("step_index")))
             elif kind == "result":
+                conv = payload.get("conversation_id")
+                if main_conversation is None or conv != main_conversation:
+                    continue  # a subagent's result neither ends the attempt nor sets its tokens
                 obs.result_seen = True
-                usage = event.get("usage") or {}
-                cached = int(usage.get("cache_read_tokens") or 0)
+                usage = payload.get("usage") or {}
                 obs.tokens = {
-                    "input": max(0, int(usage.get("input_tokens") or 0) - cached),
-                    "cached_input": cached,
+                    "input": int(usage.get("input_tokens") or 0),
+                    "cached_input": int(usage.get("cache_read_tokens") or 0),
                     "cache_write": 0,
-                    "output": int(usage.get("output_tokens") or 0)
-                    + int(usage.get("thinking_tokens") or 0),
+                    "output": int(usage.get("output_tokens") or 0),
                 }
-                obs.turns = int(event.get("num_turns") or 0)
-                status = str(event.get("status") or "")
+                obs.turns = int(payload.get("num_turns") or 0)
+                denied = payload.get("denied_actions")
+                obs.permission_denials = len(denied) if isinstance(denied, list) else 0
+                status = str(payload.get("status") or "")
                 if status.lower() not in ("success", "ok", "completed") and QUOTA_TEXT.search(
-                    str(event.get("error") or "")
+                    str(payload.get("error") or "")
                 ):
                     obs.quota_hit = True
-        if "denied" in (stderr or "").lower():
-            obs.permission_denials += (stderr or "").lower().count("denied")
-        obs.assistant_turns = obs.turns
-        obs.main_tool_calls = obs.tool_calls
+        obs.tool_calls = len(tool_steps)
+        obs.tool_outputs = list(command_outputs.values())
+        obs.assistant_turns = sum(1 for conv, _ in responses if conv == main_conversation)
+        obs.main_tool_calls = sum(1 for conv, _ in tool_steps if conv == main_conversation)
         obs.role_tokens = {
             "main": {
                 "input": obs.tokens["input"],
                 "cache_write": obs.tokens["cache_write"],
                 "cache_read": obs.tokens["cached_input"],
                 "output": obs.tokens["output"],
-                "messages": obs.turns,
+                "messages": obs.assistant_turns,
             }
         }
         return obs
