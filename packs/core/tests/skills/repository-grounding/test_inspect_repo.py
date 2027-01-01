@@ -440,3 +440,11 @@ def test_unit_passed_over_is_always_named_even_with_a_long_path(capsys, repo: Pa
     assert text.count(" oversize bytes=") == 1
     assert "f.txt:1 oversize bytes=" in text
     assert "3:needle two" in text and "1:needle three" in text
+
+
+@pytest.mark.parametrize(("value", "kept"), [
+    ("/abs/config", True), (None, False), ("", False), ("relative/dir", False),
+    ("/abs/../etc", False), ("/abs\0x", False)])
+def test_xdg_override_is_used_only_when_absolute(value, kept: bool) -> None:
+    found = bo._safe_override_path(value)
+    assert (found == Path(value)) if kept else found is None

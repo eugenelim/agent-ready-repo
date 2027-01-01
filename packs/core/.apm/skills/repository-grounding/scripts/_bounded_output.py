@@ -348,6 +348,17 @@ def _user_config(
     return [v for v in done.stdout.decode("utf-8", "replace").split("\n") if v]
 
 
+def _safe_override_path(value: str | None) -> Path | None:
+    """An environment folder override, or None unless it is absolute with no ``..`` part.
+
+    The XDG base-directory rules ignore a relative value, and Git does the same.
+    """
+    if not value or "\0" in value or not os.path.isabs(value):
+        return None
+    path = Path(value)
+    return None if ".." in path.parts else path
+
+
 def user_values(root: Path) -> dict[str, list[str]]:
     """The effective line-ending and ignore values, and the user's safe directories.
 
@@ -365,8 +376,9 @@ def user_values(root: Path) -> dict[str, list[str]]:
             if found:
                 values[key] = found[-1:]
         if "core.excludesfile" not in values:
-            base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-            default = Path(base) / "git" / "ignore"
+            base = (_safe_override_path(os.environ.get("XDG_CONFIG_HOME"))
+                    or Path.home() / ".config")
+            default = base / "git" / "ignore"
             if default.is_file():
                 values["core.excludesfile"] = [str(default)]
         safe = _user_config("--system", "safe.directory", all_values=True)
