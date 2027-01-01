@@ -296,31 +296,60 @@ class SealCleanupTests(Base):
                 self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o750)
                 self.assertEqual(list(other.iterdir()), [])
 
-    def test_written_files_stay_open_until_clean_up(self) -> None:
-        """An open file's inode number cannot be reused, so a file deleted and made again under a
-        written name can never show the identity clean-up compares."""
-        real = envwrite._exclusive_at
-        held: list[tuple[str, int]] = []
-        checked: list[str] = []
+    def test_a_written_file_changed_in_place_is_never_removed(self) -> None:
+        """Same device and inode, other bytes: what a file system that reuses a freed inode
+        number can show for a file made later under a written name."""
 
-        def recording(dirfd, name, data):
-            fd = real(dirfd, name, data)
-            held.append((name, fd))
+        def change(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "note.txt").chmod(0o600)
+            (root / "note.txt").write_bytes(b"HELLO\n")  # same length as what was written
+
+        r = self.refuse_with(change)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual((self.dest / "note.txt").read_bytes(), b"HELLO\n")
+
+    def test_a_copy_with_the_same_bytes_put_over_a_written_name_is_never_removed(self) -> None:
+        def copy(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "copy").write_bytes((root / "note.txt").read_bytes())
+            (root / "copy").replace(root / "note.txt")
+
+        r = self.refuse_with(copy)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual((self.dest / "note.txt").read_bytes(), b"hello\n")
+
+    def test_a_seal_never_holds_more_than_a_few_files_open(self) -> None:
+        names = [self.write(f"f{i:03d}.txt", b"line\n") for i in range(40)]
+        real_open, real_close = os.open, os.close
+        live: set[int] = set()
+        peak = [0]
+
+        def counting_open(*args, **kwargs):
+            fd = real_open(*args, **kwargs)
+            live.add(fd)
+            peak[0] = max(peak[0], len(live))
             return fd
 
-        def check(root: Path) -> None:
-            for name, fd in held:
-                self.assertEqual(os.fstat(fd).st_ino, (root / name).stat().st_ino)
-                checked.append(name)
+        def counting_close(fd):
+            live.discard(fd)
+            real_close(fd)
 
-        with patch.object(envwrite, "_exclusive_at", recording):
-            r = self.refuse_with(check)
-        self.assertEqual(r.errors, ["invalid seal"])
-        self.assertEqual(sorted(checked), sorted(n for n, _ in held))
-        self.assertGreaterEqual(len(held), 4)
-        for _, fd in held:
-            with self.assertRaises(OSError):
-                os.fstat(fd)
+        for refuse in (False, True):
+            with self.subTest(refuse=refuse):
+                live.clear()
+                peak[0] = 0
+                dest = self.root / ("many-refused" if refuse else "many")
+                final = (lambda root: e.Report(errors=["invalid seal"])) if refuse else None
+                with (
+                    patch.object(envwrite.os, "open", counting_open),
+                    patch.object(envwrite.os, "close", counting_close),
+                    patch.object(e, "verify_seal", final or e.verify_seal),
+                ):
+                    r = envwrite.write_seal(str(dest), names)
+                self.assertEqual(r.ok, not refuse, r.errors)
+                self.assertLessEqual(peak[0], 4)
+                self.assertEqual(live, set())
 
     def test_a_write_error_never_removes_a_file_put_over_the_name_being_written(self) -> None:
         real_fsync = os.fsync
