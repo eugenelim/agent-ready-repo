@@ -56,7 +56,7 @@ supervisor refuses the next verb with `foreign-delivery-edit`.
 
 `status --json` adds `terminal`, `retry_count` and `retry_cap`, `readiness`, the
 `tasks` (`task_id`, `position`, `title`, `complete`), `recovery_decisions`,
-`recovery_leftovers`, and the current `request`. The full status surface is
+`recovery_leftovers`, the current `request`, and `route`. The full status surface is
 described in [Supervisor status](supervisor.md#status-resume-and-the-retry-cap).
 
 ## What the plan contributes

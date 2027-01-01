@@ -36,6 +36,31 @@ _SCRIPT_PATHS = {
 }
 
 
+RESUMPTION_MD = SCRIPTS.parent / "references" / "session-resumption.md"
+
+
+def routing_rows() -> list[tuple[str, str, str, str]]:
+    """The step-3 routing table of session-resumption.md: (order, verb, shape, route) per row.
+
+    Bounded to step 3, so a later numbered table elsewhere in the file is never read.
+    The route cell's wrapping backticks are stripped.
+    """
+    text = RESUMPTION_MD.read_text(encoding="utf-8")
+    step = text.split("3. **Route by what `status` or `next` shows.**", 1)[1]
+    step = step.split("\n4. **", 1)[0]
+    rows = []
+    for line in step.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0].isdigit():
+            rows.append((cells[0], cells[1], cells[2], cells[3].strip("`")))
+    return rows
+
+
+def routing_table() -> dict[tuple[str, str], str]:
+    """The step-3 routing table's route strings, keyed by (order, verb)."""
+    return {(order, verb): route for order, verb, _, route in routing_rows()}
+
+
 def load(filename: str) -> ModuleType:
     """Load a work-loop script by path under a pack- and skill-unique name."""
     alias = "core_work_loop_supervisor_" + filename.removesuffix(".py").replace("-", "_").lstrip(
