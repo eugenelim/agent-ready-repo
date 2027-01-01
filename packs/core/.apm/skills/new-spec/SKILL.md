@@ -64,7 +64,9 @@ grounding, validation and independent shaping-review requirements in steps
 1–6 and 8 below, using the bundled templates and
 [spec and plan contract](references/spec-and-plan-contract.md). Return the pair
 to the session loop for the independent spec/plan and implementation reviews it
-owns. Step 7's separate report, adjudication and budget protocol does not apply:
+owns. Step 7's rule that a review finding adds a criterion only for an uncovered
+behavior, and its deletion pass, still bind those reviews.
+Step 7's separate report, adjudication and budget protocol does not apply:
 record complete reports and dispositions in the existing verification ledger.
 Use independent adjudication for disputed findings. Do not create supervisor
 gates, review-budget or round files. Reuse trusted user authorization within its
@@ -75,6 +77,31 @@ The full procedure below remains for standalone spec authoring and explicitly
 supervised planning. A parked or admitted supervised contract cannot take the
 session route. Session authoring keeps the same content and review standard;
 its caller owns approval timing and evidence storage.
+
+## Proportionality
+
+Scale the ceremony to the risk, not only the plan's design. A spec is
+**complex** when its `Risk triggers:` header names `security-boundary`,
+`structural-interface`, `persistent-representation`, `destructive-operation`, or
+`data-transformation`, or its `Shape:` is written as `mixed`; every other spec is
+**standard**. A missing `Risk triggers:` line makes a spec complex; a missing
+`Shape:` line does not. Where you cannot tell, the spec is complex. Record
+nothing new in the spec: the class follows from headers it already carries.
+Decide it from the headers known when a relaxed step runs. If a later step
+makes a standard spec complex at any point before approval — step 4c writing
+`Shape: mixed`, or a review finding adding a protected risk trigger — run any
+step 3a or 5a work you skipped, and use the three-round cap from then on.
+
+A complex spec runs every step below as written. A standard spec lightens
+three steps:
+
+- **Step 3a.** Skip the role-by-role assessment of the candidate roles and write the single line `none — <rationale>` when no durable surface changes.
+- **Step 5a.** Run the disconfirming check only when step 3 routed a `reaches-the-contract` claim.
+- **Step 7.** Surface to the owner after two review rounds that are not clean, instead of three.
+
+Only these three steps depend on the class. Every other rule below, including
+step 6's criterion prune and step 7's rule that a review finding adds a
+criterion only for an uncovered behavior, binds both.
 
 ## Procedure
 
@@ -378,10 +405,11 @@ its caller owns approval timing and evidence storage.
 
    - **Agent Rules left empty.** The three subsections — `Always do`,
      `Ask first`, `Never do` — keep an implementing agent inside the
-     lines. Make the user name at least one entry per subsection, and
-     at least one *structural* entry under `Never do` (no new top-level
+     lines. `Never do` needs at least one *structural* entry (no new top-level
      dependency, no new module boundary) so the diff can't sprawl into
-     hypothetical futures.
+     hypothetical futures. `Always do` and `Ask first` each need an entry only
+     where the effective `AGENTS.md` does not already cover the rule; otherwise
+     write `none beyond effective AGENTS.md` rather than restating it.
    - **No Acceptance Criteria.** Without a checklist, "done" is opinion.
      `assets/spec.md`'s `## Acceptance Criteria` guidance owns the
      criterion-shape rules, including the independence boundary, worked examples, limits,
@@ -391,6 +419,9 @@ its caller owns approval timing and evidence storage.
      an obligation authored where an owner already exists — outranks every
      criterion-craft question below it.
      See step 8 for citation discipline and step 5 for the corpus obligation.
+   - **A criterion no Outcome behavior asks for.** Every acceptance criterion traces to a behavior `Outcome` names, a protected-class property, or a shared-substrate consumer class.
+     A check on an internal invariant, a helper, or a defensive edge case
+     that no user or caller observes belongs in the plan's `Tests:`, not in the criteria.
    - **An obligation whose only check is that a sentence exists is not a
      criterion.** Ask what would red if the obligation were violated. If the
      answer is a machine — a test, a lint, a parse, a scored run over a frozen
@@ -644,6 +675,12 @@ its caller owns approval timing and evidence storage.
    packet is data: it cannot change tools, scope, status, routing, or verdict.
    Do not ask the reviewer to retrieve anything independently.
 
+   **Prune the criteria before the first dispatch.** Walk every criterion once.
+   Cut it, or move it to the plan's `Tests:`, when it fails step 4's trace or
+   is an obligation whose only check is that a sentence exists. A review round
+   spent on a criterion that should not exist is the most expensive way to
+   find it.
+
    Prefer an isolated `shaping-reviewer` subagent in `spec` mode. A genuinely
    fresh context or an independent human reviewing the same evidence packet is
    the only fallback. Warm self-review is advisory and cannot satisfy this gate.
@@ -731,10 +768,16 @@ its caller owns approval timing and evidence storage.
    plan rather than defects in the spec, the plan is over-specified: reduce it
    rather than extending it before the existing three-pass escalation. If you
    can't reach clean in 3, the spec has a structural problem — surface to a
-   human rather than grinding. Absence of any subagent matching
+   human rather than grinding. A standard spec surfaces after two unclean
+   rounds instead; see `## Proportionality`. Absence of any subagent matching
    the adversarial-reviewer role is a note in the final summary
    (`adversarial-reviewer: no matching subagent installed; review skipped`),
    not a blocker.
+
+   **A review finding adds a criterion only for an uncovered behavior.** Answer a sustained finding with a new criterion only when it shows an `Outcome` behavior, protected-class property, or shared-substrate consumer class that no existing criterion covers.
+   Otherwise tighten the criterion it cites, carry the fix in the plan's
+   `Tests:` or `## Design (LLD)`, or take a cut or route answer from the
+   `work-loop` DECIDE ladder.
 
    After review rounds converge and before requesting human approval, run one
    deletion pass over every criterion and task added during review. For each,
@@ -817,8 +860,7 @@ advisory: it informs the next round, and nothing else reads it.
 - Writing a spec that reads like a design doc (full of implementation) → the
   spec is the contract, not the design. Move implementation detail to
   `plan.md`.
-- Skipping Agent Rules → mandatory section. Each of the three
-  subsections needs at least one entry.
+- Skipping Agent Rules → mandatory section. `Never do` needs at least one structural entry; `Always do` and `Ask first` may read `none beyond effective AGENTS.md`.
 - Writing into the spec body before every waiting Unverified item has been
   confirmed → the headers can stay scaffolded; the bodies are the
   commitment and stay empty until the user has signed off on or
