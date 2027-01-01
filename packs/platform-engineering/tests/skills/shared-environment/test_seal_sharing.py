@@ -1,5 +1,6 @@
 """Seal clean-up after a refused write, and the observer-parity limit, size cap and tag check."""
 
+import errno
 import importlib.util
 import json
 import os
@@ -149,6 +150,39 @@ class SealCleanupTests(Base):
         self.assertEqual(outside.stat().st_nlink, links["nlink"])
         self.assertEqual(stat.S_IMODE((self.dest / "hard").lstat().st_mode), 0o640)
 
+    def test_files_put_over_the_written_names_are_never_removed(self) -> None:
+        outside = self.root / "outside-file"
+        outside.write_bytes(b"outside")
+        outside.chmod(0o640)
+        links = {}
+
+        def replace(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "foreign").write_bytes(b"foreign")
+            (root / "foreign").replace(root / "note.txt")
+            (root / "journal").unlink()
+            os.link(outside, root / "journal")
+            links["nlink"] = outside.stat().st_nlink
+
+        r = self.refuse_with(replace)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["journal", "note.txt"])
+        self.assertEqual((self.dest / "note.txt").read_bytes(), b"foreign")
+        self.assertEqual(outside.read_bytes(), b"outside")
+        self.assertEqual(outside.stat().st_nlink, links["nlink"])
+
+    def test_a_new_folder_that_fails_to_open_is_not_called_a_swap(self) -> None:
+        real_open = os.open
+
+        def failing_open(path, flags, *args, **kwargs):
+            if kwargs.get("dir_fd") is not None and flags & os.O_DIRECTORY:
+                raise OSError(errno.EMFILE, "too many open files")
+            return real_open(path, flags, *args, **kwargs)
+
+        with patch.object(envwrite.os, "open", failing_open):
+            r = self.seal()
+        self.assertEqual(r.errors, ["invalid input", MAY_REMAIN])
+
     def test_a_plain_refusal_after_the_folder_exists_removes_it(self) -> None:
         r = self.refuse_with(lambda root: None)
         self.assertEqual(r.errors, ["invalid seal"])
@@ -260,6 +294,26 @@ class SealCleanupTests(Base):
             self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o750)
             self.assertEqual(list(other.iterdir()), [])
             self.dest.unlink()
+
+    def test_a_write_error_never_removes_a_file_put_over_the_name_being_written(self) -> None:
+        real_fsync = os.fsync
+        calls = []
+
+        def replacing_fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                ino = os.fstat(fd).st_ino
+                target = next(p for p in self.dest.iterdir() if p.stat().st_ino == ino)
+                (self.root / "foreign").write_bytes(b"foreign")
+                (self.root / "foreign").replace(target)
+                raise OSError("disk full")
+            real_fsync(fd)
+
+        with patch.object(envwrite.os, "fsync", replacing_fsync):
+            r = self.seal()
+        self.assertIn(MAY_REMAIN, r.errors)
+        kept = [p for p in self.dest.iterdir() if p.read_bytes() == b"foreign"]
+        self.assertEqual(len(kept), 1)
 
     def test_a_write_error_after_a_file_was_written_removes_the_folder(self) -> None:
         calls = []

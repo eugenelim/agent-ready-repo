@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import contextlib
 import datetime as dt
+import errno
 import json
 import os
 import secrets
@@ -55,18 +55,28 @@ def _exclusive(path: Path, data: bytes) -> None:
         raise
 
 
-def _exclusive_at(dirfd: int, name: str, data: bytes) -> None:
+def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
     """Create `name` inside the folder `dirfd` names, write `data`, and leave it read-only. The
-    file is made and changed only through its own descriptor, never by path."""
+    file is made and changed only through its own descriptor, never by path. Returns the file's
+    device and inode."""
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dirfd)
+    try:
+        made = os.fstat(fd)
+    except BaseException:
+        os.close(fd)
+        raise  # the name stays: without its identity it cannot be proved ours
+    identity = (made.st_dev, made.st_ino)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
             os.fchmod(stream.fileno(), 0o400)
+        return identity
     except BaseException:
-        os.unlink(name, dir_fd=dirfd)  # the O_EXCL open succeeded, so the name is ours
+        now = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+        if (now.st_dev, now.st_ino) == identity:  # only the file this call made goes
+            os.unlink(name, dir_fd=dirfd)
         raise
 
 
@@ -179,9 +189,10 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
             dirfd = os.open(
                 root.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parentfd
             )
-        except OSError:  # a link or file swapped in: not the new folder this call made
+        except OSError as exc:
             report = _may_remain(refused())
-            report.errors.append(NOT_NEW_FOLDER)
+            if exc.errno in (errno.ELOOP, errno.ENOTDIR):  # a link or file swapped in
+                report.errors.append(NOT_NEW_FOLDER)
             return report
         try:
             try:
@@ -211,11 +222,11 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
                 report = _may_remain(refused())
                 report.errors.append(NOT_NEW_FOLDER)
                 return report
-            written: list[str] = []  # the names this call created: the only ones it may remove
+            # The files this call created, with device and inode: the only ones it may remove.
+            written: list[tuple[str, tuple[int, int]]] = []
             try:
                 for name, value in contents.items():
-                    _exclusive_at(dirfd, name, value)
-                    written.append(name)
+                    written.append((name, _exclusive_at(dirfd, name, value)))
                 os.fchmod(dirfd, 0o500)
                 report = e.verify_seal(root)  # reads by path
             except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
@@ -242,19 +253,33 @@ def _may_remain(report: e.Report) -> e.Report:
 
 
 def _discard(
-    parentfd: int, name: str, dirfd: int, identity: tuple[int, int], written: list[str]
+    parentfd: int,
+    name: str,
+    dirfd: int,
+    identity: tuple[int, int],
+    written: list[tuple[str, tuple[int, int]]],
 ) -> bool:
     """Remove the folder `name` this call made and the files it wrote; True when the folder is
     gone. Files go by name through the folder's own descriptor. The name is removed only while it
     still shows the kept device and inode. Residual gap: it could be swapped between that check
     and the rmdir, but rmdir takes only an empty folder, so the worst case is an empty folder.
-    With nothing written, the folder's mode and entries are never changed."""
+    With nothing written, the folder's mode and entries are never changed. A written name that no
+    longer shows the file this call made is kept, and the folder with it."""
     try:
+        kept = False
         if written:
             os.fchmod(dirfd, 0o700)
-            for entry in written:
-                with contextlib.suppress(FileNotFoundError):
-                    os.unlink(entry, dir_fd=dirfd)
+            for entry, made in written:
+                try:
+                    now = os.stat(entry, dir_fd=dirfd, follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if (now.st_dev, now.st_ino) != made:
+                    kept = True  # residual gap: a swap between this stat and the unlink
+                    continue
+                os.unlink(entry, dir_fd=dirfd)
+        if kept:
+            return False
         found = os.stat(name, dir_fd=parentfd, follow_symlinks=False)
         if not stat.S_ISDIR(found.st_mode) or (found.st_dev, found.st_ino) != identity:
             return False
