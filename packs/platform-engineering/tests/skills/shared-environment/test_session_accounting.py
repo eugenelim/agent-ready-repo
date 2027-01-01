@@ -19,6 +19,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from test_capture import with_credential
+
 SCRIPTS = (
     Path(__file__).resolve().parents[3] / ".apm" / "skills" / "shared-environment" / "scripts"
 )
@@ -260,7 +262,9 @@ class Base(unittest.TestCase):
         )
         self.assertTrue(result.ok, result.errors)
         seal = self.root / (name + "-seal")
-        self.assertTrue(cap.seal_capture(run, seal, unscanned, profile=self.profile).ok)
+        self.assertTrue(cap.seal_capture(
+            run, seal, unscanned, profile=with_credential(self.profile)
+        ).ok)
         return seal
 
     def log_session(self, raw=RAW, kind="user", start="2000-01-02T01:00:00Z", end=None):
@@ -965,7 +969,7 @@ class MatchTests(Base):
                 ).ok
             )
             seal = self.root / ("seal-" + extra[0].strip("-"))
-            self.assertTrue(cap.seal_capture(run, seal, profile=self.profile).ok)
+            self.assertTrue(cap.seal_capture(run, seal, profile=with_credential(self.profile)).ok)
             self.match([seal], code=1)
         # a paging marker, and two differing copies of one event ID
         paged = self.capture("paged", [WIN], [])
@@ -1039,7 +1043,7 @@ class MatchTests(Base):
             ).ok
         )
         self.assertTrue(
-            cap.seal_capture(self.root / "pprun", self.root / "ppseal", profile=self.profile).ok
+            cap.seal_capture(self.root / "pprun", self.root / "ppseal", profile=with_credential(self.profile)).ok
         )
         self.match([self.root / "ppseal"], code=1)
 

@@ -300,6 +300,21 @@ class AllowListTests(Base):
         errors = self.refused(self.seal(run, paths=()))
         self.assertEqual(errors, self.line(run, "recorded command differs from its plan step"))
 
+    def test_a_recorded_credential_or_region_other_than_the_profiles_is_refused(self):
+        for label, index, value in (
+            ("credential", 2, "another-named-profile"),
+            ("region", 4, "ap-southeast-9"),
+        ):
+            with self.subTest(label):
+                run = self.plain(body(instances("x")))
+                argv = list(self.calls(run)[0]["argv"])
+                argv[index] = value
+                errors = self.refused_after(run, argv=argv)
+                self.assertEqual(
+                    errors,
+                    self.line(run, "recorded credential or region differs from the profile's"),
+                )
+
     def test_a_read_that_is_not_a_name_is_shown_as_a_placeholder(self):
         run = self.plain(body(instances("x")))
         errors = self.refused_after(run, service="Bad_Read", verb="x" * 41)

@@ -326,7 +326,7 @@ class ToolTests(unittest.TestCase):
 
         profile = {
             "environment": "synthetic",
-            "region": "us-east-1",
+            "region": "test-region",  # the region of the tracked profile the seal reads
             "observer_identity": "111111111111/observer-role",
             "observer_credential_ref": "observer",
             "expected_identity": "111111111111/owner-role",
@@ -356,12 +356,12 @@ class ToolTests(unittest.TestCase):
             "--dest",
             self.root / "s-bare",
             "--profile",
-            self.profile_with(None),
+            tc.with_credential(self.profile_with(None)),
             code=1,
         )
         tracked = self.profile_with("ci-")
         self.run_tool(
-            "capture", "seal", "--run-dir", run, "--dest", self.root / "s-ok", "--profile", tracked
+            "capture", "seal", "--run-dir", run, "--dest", self.root / "s-ok", "--profile", tc.with_credential(tracked)
         )
         meta = json.loads((self.root / "s-ok" / "SEAL.json").read_text())
         self.assertEqual(meta["kept_session_prefix"], "ci-")

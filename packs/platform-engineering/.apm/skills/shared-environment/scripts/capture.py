@@ -434,7 +434,7 @@ def _ran_as_planned(argv, step: dict) -> bool:
     )
 
 
-def _call_errors(rows: list, plan: dict, withhold: dict) -> list[str]:
+def _call_errors(rows: list, plan: dict, profile: dict) -> list[str]:
     """One message per call row that is not a read this skill captures in a plan step that says
     the same, as the runner would have run it.
 
@@ -443,6 +443,9 @@ def _call_errors(rows: list, plan: dict, withhold: dict) -> list[str]:
     """
     errors = []
     steps = plan["steps"]
+    withhold = profile.get("withhold") or {}
+    # the runner builds argv from these two profile values (see `aws.build_argv`)
+    observer = [profile.get("observer_credential_ref"), profile.get("region")]
     for row in rows:
         if row["kind"] != "call":
             continue
@@ -471,6 +474,8 @@ def _call_errors(rows: list, plan: dict, withhold: dict) -> list[str]:
             errors.append(where + "a read with withheld fields is planned with --query")
         elif not _ran_as_planned(row.get("argv"), planned):
             errors.append(where + "recorded command differs from its plan step")
+        elif [row["argv"][2], row["argv"][4]] != observer or "<local>" in observer:
+            errors.append(where + "recorded credential or region differs from the profile's")
     return errors
 
 
@@ -509,7 +514,7 @@ def seal_capture(
         errors.append("invalid input")
     if checked.info["begin"]["environment"] != settings.get("environment"):
         errors.append("chain.jsonl line 1: environment differs from the profile's")
-    errors += _call_errors(checked.info["rows"], plan, settings.get("withhold") or {})
+    errors += _call_errors(checked.info["rows"], plan, settings)
     if not allow_unscanned:
         for path, text in texts.items():
             for line, step, kind in e.decoded_address_hits(text):

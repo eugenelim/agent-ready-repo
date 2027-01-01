@@ -35,12 +35,34 @@ v = load("capture_verify")
 parity = load("observer_parity")
 
 
-def seal_profile(root, *lines, environment="test", name="seal-profile"):
+def seal_profile(
+    root,
+    *lines,
+    environment="test",
+    name="seal-profile",
+    region="us-east-1",
+    credential="observer",
+):
     """A tracked profile file holding `lines`: the profile a run captured with the fixture's
-    profile is sealed and verified against."""
+    profile is sealed and verified against (the same environment, region and observer
+    credential the runner recorded)."""
     path = Path(root) / name
-    path.write_text("- environment: " + environment + "\n" + "".join(x + "\n" for x in lines))
+    head = [
+        "- environment: " + environment,
+        "- region: " + region,
+        "- observer_credential_ref: " + credential,
+    ]
+    path.write_text("".join(x + "\n" for x in [*head, *lines]))
     return path
+
+
+def with_credential(profile, credential="observer", name="sealing-profile"):
+    """A copy of a tracked profile file that also names the observer credential the runner
+    recorded, for a suite whose own profile leaves it to the test's run profile."""
+    copy = Path(profile).with_name(name)
+    text = Path(profile).read_text(encoding="utf-8")
+    copy.write_text(text + "- observer_credential_ref: " + credential + "\n", encoding="utf-8")
+    return copy
 
 
 def rewrite_chain(run, rows_edit=None, outputs=None, plan_edit=None):
@@ -355,10 +377,14 @@ class CaptureTests(unittest.TestCase):
         original = chain.read_bytes()
         chain.write_bytes(original.replace(b'"prev":"', b'"prev":"a', 1))
         self.assertFalse(v.verify_capture(run).ok)
-        self.assertFalse(c.seal_capture(run, self.root / "broken", True, seal_profile(self.root)).ok)
+        self.assertFalse(
+            c.seal_capture(run, self.root / "broken", True, seal_profile(self.root)).ok
+        )
         chain.write_bytes(b"\n".join(original.split(b"\n")[:-2]) + b"\n")
         self.assertFalse(v.verify_capture(run).ok)
-        self.assertFalse(c.seal_capture(run, self.root / "missing", True, seal_profile(self.root)).ok)
+        self.assertFalse(
+            c.seal_capture(run, self.root / "missing", True, seal_profile(self.root)).ok
+        )
 
     def test_read_only_imports(self):
         tree = ast.parse((SCRIPTS / "capture_verify.py").read_text())

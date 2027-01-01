@@ -18,7 +18,14 @@ One code task with three checks, then docs and release. The withheld re-walk alr
 
 - **Profile.** `seal_capture` refuses with no profile, then parses it and compares its `environment` with the `begin` line's; the CLI's `--profile` becomes required. It passes the parsed profile to `verify_capture(..., sealing=True, profile=...)`, whose existing digest comparison refuses a mismatch in either direction; that comparison reports `chain.jsonl line 1: withhold_field setting differs from the run's`.
 - **Withheld re-walk.** `_walk` in confirm mode (`leaf is _confirm`) raises `UnwithholdableOutput` at a key step when the object holds a key that differs from the step only in case (`k != head and k.casefold() == head.casefold()`); capture mode is unchanged. `check_withheld_row` returns an error message for a failing row (naming the path when one is known, else `count or path list`) and `None` only for a pass, instead of raising, and `verify_capture` keeps walking the remaining rows, adding one error per failed row: `chain.jsonl line <seq> (<file>, <read>): withheld path <path> not withheld`, or `... : withheld fields not withheld` when no path is known. Other structural faults keep the single `invalid input` error.
-- **Allow-list check.** For each `call` row: `(service, verb)` in `aws_adapter.ALLOW`, `type(row["step"]) is int`, `0 <= step < len(plan["steps"])`, and the plan step names the same read and passes `aws_adapter.check_step`. A failure adds `chain.jsonl line <seq>: call to a read a capture never makes`, naming the read only when both parts match `[a-z0-9-]{2,40}`.
+- **Allow-list check.** `capture._call_errors(rows, plan, profile)` walks each `call` row through one `elif` chain, so a row gets at most one message, prefixed `chain.jsonl line <seq>: `:
+  - `(service, verb)` not in `aws_adapter.ALLOW`: `call to a read a capture never makes`, with ` (<read>)` only when both parts match `[a-z0-9-]{2,40}`;
+  - `step` not an int in range: `call has no valid plan step`;
+  - plan step names another read: `plan step names another read`;
+  - plan step fails `aws_adapter.check_step`: `plan step fails the plan check`;
+  - the profile withholds fields from the read and the plan step carries `--query` or a prefix (`has_query_flag`, the runner's own test): `a read with withheld fields is planned with --query`;
+  - `argv` is not `aws --profile <x> --region <y> <service> <verb> <args> --output json` for the plan step (`_ran_as_planned`): `recorded command differs from its plan step`;
+  - `argv[2]` or `argv[4]` differs from the profile's `observer_credential_ref` or `region`, or either is `<local>`: `recorded credential or region differs from the profile's`.
 - **Decoding scan.** `envlib.decoded_address_hits(text)` returns `(line, step, kind)` for each line: `json-escape` replaces `\uXXXX` (a high surrogate followed by `\uDC00`–`\uDFFF` joins into one character; a lone surrogate is left as text), `html` is `html.unescape`, `percent` is `urllib.parse.unquote`. A step's result is scanned with `scan_text` only when it differs from its input (the raw text is already scanned by `write_seal`), keeping `public-ip`, `public-ipv6` and `ec2-dns` hits. After the third step, one more pass of all three that changes the line yields `(line, "still-encoded", None)`. Lines are split on `\n` of the stored text, so line numbers match the file.
 - **Names in messages.** One helper renders a file name (`<digits>.json`, `chain.jsonl`, `plan.json`, else `<file>`) and a read (both parts `[a-z0-9-]{2,40}`, else `<read>`); every message goes through it. A withhold path comes from the tracked profile and is shown as written.
 - **Encoding.** `seal_capture` first checks every file it will seal (`chain.jsonl`, `plan.json` and each output file) for UTF-8, before `load_plan` and `verify_capture`, so a non-UTF-8 file refuses as `<file>: not UTF-8` rather than `invalid input`, whether or not `--allow-unscanned` is given. Tests cover `plan.json` and a listed read's output file that are not UTF-8.
@@ -44,7 +51,7 @@ A new `test_seal_recheck.py` builds runs with the fake executor and profile help
 
 - **Depends on:** none
 - **Spec mapping:** AC1–AC8.
-- **Verification mode:** TDD.
+- **Verification mode:** tests after code, with the AC8 mutation proof as each check's red evidence.
 - **Tests:** `test_seal_recheck.py` (AC6's 12-character check is one shared helper); the existing `test_capture*.py`, `test_field_withholding.py` and `test_withholding_docs.py` stay green; the mutation proofs for AC8.
 - **Done when:** those pass and lint is clean.
 
@@ -58,7 +65,7 @@ A new `test_seal_recheck.py` builds runs with the fake executor and profile help
 
 ## Rollout
 
-Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. None can be repaired in place; the owner corrects the withhold path or the plan and re-captures.
+Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. A seal must use the same profile, local overlay included, that the run was captured with; a run recorded under another credential or region, or sealed after the tracked `region` changed, refuses. None can be repaired in place; the owner corrects the withhold path, the plan or the profile and re-captures.
 
 ## Risks
 
@@ -67,3 +74,4 @@ Patch release 1.5.3. A run that sealed before may now refuse: one that withholds
 
 ## Changelog
 - 2026-12-29: owner approved the spec after spec reviews (security 5, 2, 0 findings; shaping 6, 3, 1, 1, 0).
+- 2027-01-01: owner approved the amendment after downstream PR review: AC4 adds the withheld-read `--query`, recorded-command and recorded credential and region refusals; AC8 adds their mutants and the UTF-8 check; Testing Strategy records tests after code with mutants as red evidence; Outcome and Rollout widened to match (shaping 3, 0 findings; security clean).
