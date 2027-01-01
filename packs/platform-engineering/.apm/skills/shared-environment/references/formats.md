@@ -156,7 +156,11 @@ Every chain line is sorted-key, compact JSON (the verifier refuses any other for
 
 `--allow-unscanned` skips the whole raw redaction scan and the decoded address scan. It never skips the profile, withheld, allow-list or UTF-8 check.
 
-These checks read a folder that is otherwise untouched, so they catch a faulty runner, an older run or a changed profile. They do not stop someone who can rewrite the run folder, chain and plan together; such a person could share the raw files without a seal. A refusal of the profile check, or a recorded credential or region that differs from the profile's, is fixed by sealing again with the profile the run was captured with, local overlay included; no new capture is needed. A withheld-field, plan, allow-list, encoding or UTF-8 refusal cannot be repaired in place: correct the withhold path or the plan and capture again.
+These checks read a folder that is otherwise untouched, so they catch a faulty runner, an older run or a changed profile. They do not stop someone who can rewrite the run folder, chain and plan together; such a person could share the raw files without a seal. How to act on a refusal:
+
+- `profile required`, an `environment` that differs, or a recorded credential or region that differs from the profile's: seal again with the current tracked profile and the local overlay the run was captured with. No new capture is needed.
+- `withhold_field setting differs from the run's`: the run was captured under another setting. If the wrong file was passed, seal again with the current tracked profile; otherwise capture again under it. Never seal with an older profile to get past this refusal: a seal must never hold a value the current tracked profile withholds.
+- Every other refusal (a withheld field, the allow-list or plan, a decoded address, still encoded, not UTF-8) and a bare `invalid input` (a chain that does not end valid, a raw redaction-scan hit, an unreadable chain or profile) cannot be repaired in place: correct the withhold path or the plan and capture again, unless the profile path given was wrong.
 
 ## Cut-over from a pre-format-1 record
 
