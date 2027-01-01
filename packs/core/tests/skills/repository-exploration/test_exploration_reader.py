@@ -336,7 +336,7 @@ def test_cli_pwned_payload_no_file_created_received_exact(tmp_path: Path) -> Non
 
 
 def test_cli_read_prints_root_and_source_before_bytes(tmp_path: Path) -> None:
-    """A successful read prints root: before source: in stdout, and file bytes reach the buffer."""
+    """A successful read prints root: before source:, then the file as numbered lines."""
     reader = _reader()
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -358,12 +358,10 @@ def test_cli_read_prints_root_and_source_before_bytes(tmp_path: Path) -> None:
         sys.stderr = old_err
 
     assert code == 0
-    # File bytes must reach the binary buffer.
-    assert out_stream.buffer._data == b"ok\n", (
-        "stdout.buffer must contain the file bytes"
-    )
-    # root: must precede source: in text output.
     lines = out_stream.getvalue().splitlines()
+    # The file arrives as numbered lines after the header lines.
+    assert lines[3:5] == ["@ src.py 1-1/1", "1:ok"]
+    assert lines[-1].startswith("# status=complete ")
     root_idx = next((i for i, ln in enumerate(lines) if ln.startswith("root:")), None)
     source_idx = next((i for i, ln in enumerate(lines) if ln.startswith("source:")), None)
     assert root_idx is not None, "stdout must contain a root: line"

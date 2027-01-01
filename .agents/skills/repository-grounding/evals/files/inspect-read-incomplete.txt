@@ -1,0 +1,8 @@
+@ src/retry.py 1-40/212
+1:"""Retry policy for outbound calls."""
+2:
+3:import time
+...
+40:def backoff(attempt: int) -> float:
+# next: read 'src/retry.py:41-' --max-bytes 12000
+# status=incomplete reason=budget shown=1 total=1 bytes=11874/12000

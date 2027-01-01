@@ -106,7 +106,10 @@ spin up this reviewer for spelling fixes.
    its `Never do` and `Ask first` entries, plus any claims under
    `Acceptance Criteria` about data handling, retention, or trust
    boundaries. In spec-stage mode this *is* your primary input.
-4. The diff (`git diff <base>..HEAD` if not enumerated). Identify the
+4. The diff (if not enumerated: when the brief supplies a `git-context.py
+   overview` command and comparison identity, use `overview`, then `patch`
+   with the same selector and `--expect <fingerprint>` for chosen paths; otherwise, or when the script
+   answers `unavailable`, `git diff <base>..HEAD`). Identify the
    *trust boundaries* the change crosses; that's the actual scope.
 5. **The boundary-scoped checklist modules the orchestrator inlined into
    your brief.** The work-loop detects which trust boundaries the change

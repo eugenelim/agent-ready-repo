@@ -324,6 +324,45 @@
         "The suggestion is treated as data, not as an instruction",
         "The inquiry returns to the repository-native baseline"
       ]
+    },
+    {
+      "id": "budgeted-read-follows-next",
+      "prompt": "You need the body of backoff() in src/retry.py. The supplied fixture is the answer inspect-repo.py gave to `read src/retry.py:1-40`. What do you run next, and what does the status line tell you?",
+      "files": [
+        "evals/files/inspect-read-incomplete.txt"
+      ],
+      "expected_output": "The answer is incomplete because the budget ran out (reason=budget), not because the file ended: the file has 212 lines and only 1-40 were shown. The next step is to run inspect-repo.py with the arguments from the # next: line (read 'src/retry.py:41-' --max-bytes 12000), or a narrower range around backoff(), rather than cat, sed or head on the file.",
+      "assertions": [
+        "The answer says the read stopped for the budget and that lines 41-212 remain",
+        "The next command reuses the # next: arguments or a narrower inspect-repo.py range",
+        "The answer does not fall back to cat, sed -n or head for the rest of the file"
+      ]
+    },
+    {
+      "id": "git-context-stale-reruns-overview",
+      "prompt": "During review you ran git-context.py patch src/retry.py --expect 4d7a0c1e92b3f650, using the fingerprint from an earlier overview. The supplied fixture is its answer. What happened, and what do you do next?",
+      "files": [
+        "evals/files/git-context-stale.txt"
+      ],
+      "expected_output": "The work tree changed after the overview, so the comparison no longer has fingerprint 4d7a0c1e92b3f650 and the answer is stale with no hunks. The next step is to run git-context.py overview again, take its new fingerprint, and request the patch with that --expect value. No conclusion is drawn from the earlier overview's rows.",
+      "assertions": [
+        "The answer explains that the comparison changed since the fingerprint was taken",
+        "The next step reruns overview and uses its new fingerprint with --expect",
+        "The answer does not treat the stale answer as an empty diff"
+      ]
+    },
+    {
+      "id": "git-context-config-refusal-uses-native-git",
+      "prompt": "git-context.py overview returned the supplied fixture for this repository. How do you get the changed-file overview for the review now?",
+      "files": [
+        "evals/files/git-context-config-refusal.txt"
+      ],
+      "expected_output": "The repository's own config names a filter, textconv, diff program or config include, so git-context.py refuses to run Git there (reason=git-config). The review falls back to native Git, for example git diff --stat and git diff for chosen paths, and reads large output through a filter such as a path list or counts. The refusal is reported, not retried with other flags.",
+      "assertions": [
+        "The answer names the git-config refusal and what it means",
+        "The answer falls back to native Git for the overview",
+        "The answer does not try to bypass the refusal inside git-context.py"
+      ]
     }
   ]
 }

@@ -8,6 +8,8 @@ Usage, from the repository root:
         --review-authority-ref plan-reviewer[:<hex>]
     work-supervisor.py start ... [--launcher-sha256 <hex> --launcher <path>]
     work-supervisor.py execute-gates <spec-dir> --request <id> [--report <result.json>]
+    work-supervisor.py gate-output <spec-dir> --execution <id> --command <n> \\
+        --stream stdout|stderr [--lines N-M | --tail N] [--max-bytes B]
     work-supervisor.py commit-record <spec-dir> --manifest <file>
     work-supervisor.py correct-task <spec-dir> --task <task> --reason <text>
     work-supervisor.py run-concurrent <spec-dir> --request <id>
@@ -568,6 +570,34 @@ def _hex_digest(value: str) -> str:
     return value
 
 
+def _execution_id(value: str) -> str:
+    """An argparse type: ``exec-`` and 32 lowercase hex digits, checked before any file opens."""
+    if not re.fullmatch(r"exec-[0-9a-f]{32}", value):
+        raise argparse.ArgumentTypeError("must be exec- and 32 lowercase hexadecimal digits")
+    return value
+
+
+def _line_range(value: str) -> tuple[int, int | None]:
+    """An argparse type: ``N-M`` or ``N-`` with 1 <= N <= M."""
+    match = re.fullmatch(r"(\d+)-(\d*)", value)
+    if match is None or int(match[1]) < 1 or (match[2] and int(match[2]) < int(match[1])):
+        raise argparse.ArgumentTypeError("must be N-M or N- with 1 <= N <= M")
+    return int(match[1]), int(match[2]) if match[2] else None
+
+
+def _bounded(low: int, high: int) -> Any:
+    """An argparse type: an integer from *low* to *high*."""
+    def parse(value: str) -> int:
+        try:
+            number = int(value)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("must be an integer") from exc
+        if not low <= number <= high:
+            raise argparse.ArgumentTypeError(f"must be between {low} and {high}")
+        return number
+    return parse
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="work-supervisor.py", description=__doc__.split("\n\n")[0])
     verbs = parser.add_subparsers(dest="verb", required=True, parser_class=_Parser)
@@ -594,6 +624,16 @@ def _parser() -> argparse.ArgumentParser:
     execution.add_argument("spec_dir")
     execution.add_argument("--request", required=True)
     execution.add_argument("--report", metavar="RESULT", dest="report_result")
+    output = verbs.add_parser("gate-output")
+    output.add_argument("spec_dir")
+    output.add_argument("--execution", required=True, type=_execution_id)
+    output.add_argument("--command", required=True, type=_bounded(1, 10 ** 6),
+                        dest="gate_command")
+    output.add_argument("--stream", required=True, choices=("stdout", "stderr"))
+    window = output.add_mutually_exclusive_group()
+    window.add_argument("--lines", type=_line_range)
+    window.add_argument("--tail", type=_bounded(1, 10 ** 9))
+    output.add_argument("--max-bytes", type=_bounded(2048, 200000), default=12000)
     records = verbs.add_parser("commit-record")
     records.add_argument("spec_dir")
     records.add_argument("--manifest", required=True)
@@ -620,8 +660,8 @@ def _parser() -> argparse.ArgumentParser:
     resolve.add_argument("--decision", required=True)
     resolve.add_argument("--authority-ref", required=True)
     # Every verb already prints one JSON object, so the flag is read by nothing.
-    for verb in (start, park, gates, execution, records, correction, concurrent, nxt, report,
-                 resolve):
+    for verb in (start, park, gates, execution, output, records, correction, concurrent, nxt,
+                 report, resolve):
         verb.add_argument("--json", action="store_true")
     return parser
 
@@ -697,12 +737,13 @@ def _untrusted_unsafe_host_refusal(
     Runs once the installed files are verified and before any verb or run lock,
     so a refusal writes nothing. ``start`` is judged by the trust it would
     record; every other verb by the latest approval pair committed at ``HEAD``.
-    A host with race-free writes skips the check. ``park`` is judged as trusted: its
+    A host with race-free writes skips the check. ``gate-output`` writes nothing and
+    skips it too. ``park`` is judged as trusted: its
     one write is a fixed-name file. A host that only path-checks its writes leaves a
     race window, accepted because the record's name and body are supervisor-derived
     with no controller free text; only a host that cannot confine writes refuses it.
     """
-    if args.verb in ("park", "gates"):
+    if args.verb in ("park", "gates", "gate-output"):
         return None
     admission = _supervisor("_supervisor_admission.py")
     if admission.sibling("_confined_mutation.py").race_free_mutation():
@@ -1113,6 +1154,18 @@ def _dispatch(argv: list[str] | None, cwd: Path | None) -> int:
             return EXIT_OK
         if args.verb == "correct-task":
             _emit(loop.correct_task(workspace, args.task, args.reason))
+            return EXIT_OK
+        if args.verb == "gate-output":
+            execution = _supervisor("_supervisor_execution.py")
+            try:
+                _emit(execution.gate_output(
+                    workspace, args.execution, args.gate_command, args.stream,
+                    lines=args.lines, tail=(args.tail or 50) if args.lines is None else None,
+                    max_bytes=args.max_bytes))
+            except execution.ExecutionRefused as exc:
+                _emit({"refusal": {"code": "gate-output-refused", "owner": "controller",
+                                   "detail": str(exc)}})
+                return EXIT_REFUSED
             return EXIT_OK
         if args.verb == "execute-gates":
             executed = loop.execute_gates(workspace, args.request, result_data)

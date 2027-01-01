@@ -396,6 +396,7 @@ acceptance per request kind are in [runtime security primitives § 7](runtime-se
 | `<spec>/.supervisor/` | `run.json`, `journal.jsonl`, `security-events.jsonl`, the run lock | Local, self-ignoring | Deletable; nothing re-derives from it |
 | Run store under the Git directory | Attempt manifests and issuance marks, pinned supervisor digests, `recovery.json`, the product ref's name and recorded commit (`product-ref`), and the list of made commits | Local | The attempt-security trust root. A checkout without it verifies committed records only, and `status` reports which (`verification`) |
 | `.loop-run/events.jsonl` | One line per supervisor step | Local | Projected from commits; a lost line is repaired |
+| `gate-output.json` in the run store | Masked tails of the latest 3 gate executions' output, at most 512 KiB of JSON each | Local, owner-only | Display only: admission never reads it, a missing or corrupt file is replaced, and migration skips it |
 
 `run.json` holds `run_id`, `active`, `stage`, `gate_pending`, `gate_question`,
 and `refusal`. `active` is true from the first admitted `start` until terminal.
@@ -408,6 +409,17 @@ with its owner, or is empty.
 The workspace bridge reads `run.json` through a confined regular-file read with
 a 64 KiB bound and only displays it. A human answer reaches the supervisor only
 through its own `human-decision` request.
+
+`execute-gates` prints a `display` beside the unchanged execution record. It
+gives each declared command's status (`passed`, `failed`, `timed-out`,
+`output-overflow`, `signalled`, `stream-error`, `launch-failed` or `not-run`),
+exit code, seconds, stream sizes and a short masked excerpt of the last lines.
+It is built after the completed record is written, from copies of the captured
+bytes, so a display or retention failure prints `display.available: false` or a
+retention note and never changes the outcome. Masking runs over each whole
+stream, under the gates' own environment, before any excerpt or retention.
+`gate-output` returns a slice of a retained stream by execution id and reports
+`running`, `interrupted` or `not-retained` when there is nothing to slice.
 
 Deleting the journal, `run.json`, or `security-events.jsonl` neither reopens a
 closed attempt nor clears an owed confirmation, because both live in the run

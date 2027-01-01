@@ -1316,3 +1316,450 @@ def test_execute_gates_materializes_tracked_files_over_the_review_read_limit(tmp
     (repo / "big.bin").write_bytes(bytes(range(256)) * (size // 256))
     record = _execute(repo, request)
     assert record["outcome"] == "passed", record
+
+
+# ── compact display and retained output ──────────────────────────────────────
+
+execution_module = _load("execution")
+
+
+def _run(repo: Path, request: dict) -> dict:
+    """Run execute-gates in process so patched limits apply; return the whole result."""
+    h = _harness()
+    code, result = h.run_cli(repo, "execute-gates", h.SPEC_DIR, "--request", request["request_id"])
+    assert code == 0, result
+    return result
+
+
+def _live_execution() -> ModuleType:
+    return _harness().cli._supervisor("_supervisor_execution.py")
+
+
+def _gate_output(repo: Path, request: dict) -> dict:
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    return json.loads((store / "gate-output.json").read_bytes())
+
+
+def test_display_for_a_noisy_pass_and_a_stderr_failure(tmp_path: Path) -> None:
+    commands = [_command("print('\\n'.join(f'line {n}' for n in range(5000)))"),
+                _command("import sys; print('boom ' * 2000, file=sys.stderr); sys.exit(3)")]
+    repo, request = _execution_repo(tmp_path, commands)
+    result = _run(repo, request)
+    display = result["display"]
+    assert display["available"] is True and display["reason"] == "failed"
+    first, second = display["commands"]
+    assert first["status"] == "passed" and first["exit_code"] == 0
+    assert first["stdout_bytes"] > 20000 and first["stderr_bytes"] == 0
+    text = first["excerpt"]["stdout"]["text"]
+    assert len(text.encode()) <= 512 and text.count("\n") <= 5 and text.endswith("line 4999\n")
+    assert first["excerpt"]["stdout"]["total_lines"] == 5000
+    more = first["excerpt"]["stdout"]["more"]
+    assert more[:2] == ["gate-output", _harness().SPEC_DIR] and "--execution" in more
+    assert second["status"] == "failed" and second["exit_code"] == 3
+    cut = second["excerpt"]["stderr"]["text"]
+    assert len(cut.encode()) <= 4096 and "[cut: " in cut
+    assert len(json.dumps(display).encode()) < 8192 + 2048
+    assert result["execution"]["outcome"] == "failed"
+
+
+@pytest.mark.parametrize("code,status", [
+    ("import os; os.write(1, b'x' * 1048577)", "output-overflow"),
+    ("import os, signal; os.kill(os.getpid(), signal.SIGKILL)", "signalled"),
+])
+def test_display_statuses(tmp_path: Path, code: str, status: str) -> None:
+    repo, request = _execution_repo(tmp_path, [_command(code), _command("print(1)")])
+    display = _run(repo, request)["display"]
+    assert display["commands"][0]["status"] == status
+    assert display["reason"] == status
+
+
+def test_display_timeout_and_not_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("import time; time.sleep(30)"),
+                                               _command("print('never')")])
+    monkeypatch.setattr(_live_execution(), "GATE_BUDGET_SECONDS", .5)
+    display = _run(repo, request)["display"]
+    assert [c["status"] for c in display["commands"]] == ["timed-out", "not-run"]
+    assert display["reason"] == "timed-out"
+
+
+def test_display_reason_cleanup_failed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('ok')")])
+    execution = _live_execution()
+    real = execution._cleanup
+    monkeypatch.setattr(execution, "_cleanup", lambda d, b: real(d, b) and False)
+    display = _run(repo, request)["display"]
+    assert display["commands"][0]["status"] == "passed"
+    assert display["reason"] == "cleanup-failed"
+
+
+def test_display_reason_lock_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('ok')")])
+    execution = _live_execution()
+    real = execution._cleanup
+    clock = execution.lock_clock
+
+    def late_cleanup(directory: Path, budget: float) -> bool:
+        ok = real(directory, budget)
+        monkeypatch.setattr(execution, "lock_clock", lambda: clock() + 10 ** 6)
+        return ok
+
+    monkeypatch.setattr(execution, "_cleanup", late_cleanup)
+    display = _run(repo, request)["display"]
+    assert display["reason"] == "lock-deadline"
+
+
+def test_secrets_are_masked_in_excerpts_and_retained_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "s3cr3t-value-0123456789"
+    monkeypatch.setenv("DEPLOY_API_TOKEN", secret)
+    pem = ("-----BEGIN " + "RSA PRIVATE KEY-----\\n" + "\\n".join(["QUJD" * 16] * 40)
+           + "\\n-----END RSA PRIVATE KEY-----")
+    code = ("import os\n"
+            f"print('padding\\n' * 200)\nprint({pem!r})\n"
+            "print('env is', os.environ['DEPLOY_API_TOKEN'])\n"
+            "print('token=' + 'Z' * 6000)\nraise SystemExit(1)\n")
+    repo, request = _execution_repo(tmp_path, [_command(code)])
+    execution = _live_execution()
+    monkeypatch.setattr(execution, "RETAIN_EXECUTION_BYTES", 3000)
+    result = _run(repo, request)
+    excerpt = json.dumps(result["display"])
+    stored = json.dumps(_gate_output(repo, request))
+    for text in (excerpt, stored):
+        assert secret not in text
+        assert "QUJDQUJD" not in text
+        assert "ZZZZ" not in text
+    assert "[masked]" in excerpt
+
+
+@pytest.mark.parametrize("name,value", [
+    ("env", "prefix OTHER_SECRET_VALUE_1 suffix"),
+    ("pem", "-----BEGIN " + "PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"),
+    ("pem-open", "x\n-----BEGIN " + "EC PRIVATE KEY-----\nabc\ndef"),
+    ("b64", "A" * 39 + "+\n" + "B" * 40 + "/"),
+    ("ghp", "ghp_abcdefABCDEF0123"), ("aws", "AKIA" + "ABCDEFGHIJKLMNOP"),
+    ("slack", "xoxb-1234-abcd"), ("sk", "key sk-abcdef12345"),
+    ("bearer", "Authorization: Bearer abc.def.ghi"),
+    ("assign", "PASSWORD = hunter2"), ("colon", "api_key: abc123"),
+])
+def test_mask_patterns(name: str, value: str) -> None:
+    masked = execution_module.mask_stream(value.encode(), {"OTHER_SECRET": "OTHER_SECRET_VALUE_1",
+                                                          "SHORT_TOKEN": "abc"})
+    assert "[masked]" in masked, (name, masked)
+    for fragment in ("OTHER_SECRET_VALUE_1", "abc\ndef", "hunter2", "abc123", "abc.def",
+                     "ABCDEF0123", "ABCDEFGHIJ", "1234-abcd", "abcdef12345", "BBBB"):
+        assert fragment not in masked, (name, masked)
+
+
+def test_hex_runs_and_short_values_are_kept() -> None:
+    hexes = "\n".join(["0123456789abcdef" * 3] * 3)
+    assert execution_module.mask_stream(hexes.encode(), {"A_TOKEN": "abc"}) == hexes
+    assert execution_module.mask_stream(b"abc stays", {"A_TOKEN": "abc"}) == "abc stays"
+
+
+def test_masking_failure_gives_no_excerpt_and_no_retention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('hello')")])
+    execution = _live_execution()
+    monkeypatch.setattr(execution, "mask_stream",
+                        lambda *a: (_ for _ in ()).throw(MemoryError()))
+    result = _run(repo, request)
+    row = result["display"]["commands"][0]
+    assert row["excerpt"] == "unavailable" and "MemoryError" in row["excerpt_reason"]
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    assert not (store / "gate-output.json").exists()
+    assert result["execution"]["outcome"] == "passed"
+
+
+def test_excerpts_survive_retention_failure_and_zero_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('visible')")])
+    execution = _live_execution()
+    monkeypatch.setattr(execution, "retain", lambda *a: (_ for _ in ()).throw(OSError()))
+    display = _run(repo, request)["display"]
+    assert display["commands"][0]["excerpt"]["stdout"]["text"] == "visible\n"
+    assert display["retention"].startswith("failed: OSError")
+    monkeypatch.setattr(execution, "RETAIN_EXECUTION_BYTES", 0)
+    display = _run(repo, request)["display"]
+    assert display["commands"][0]["excerpt"]["stdout"]["text"] == "visible\n"
+    assert display["retention"] == "off"
+
+
+def test_retained_output_window_mode_and_bounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import stat as stat_module
+
+    repo, request = _execution_repo(tmp_path, [_command(
+        "import os; os.write(1, b'\\x01' * 20000 + b'\\n' + b'y' * 30000)")])
+    execution = _live_execution()
+    monkeypatch.setattr(execution, "RETAIN_EXECUTION_BYTES", 8192)
+    ids = [_run(repo, request)["execution"]["execution_id"] for _ in range(4)]
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    path = store / "gate-output.json"
+    assert stat_module.S_IMODE(path.stat().st_mode) == 0o600
+    stored = json.loads(path.read_bytes())
+    assert [e["execution_id"] for e in stored["executions"]] == ids[1:]
+    for entry in stored["executions"]:
+        assert len(json.dumps(entry, separators=(",", ":")).encode()) <= 8192
+        stream = entry["commands"][0]["streams"]["stdout"]
+        assert stream["text"].startswith("[cut: ") and stream["whole"] is False
+        assert stream["digest_check"] == "not-checkable"
+        assert stream["total_bytes"] == 50001
+
+
+def test_whole_stream_digest_matches(tmp_path: Path) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('a'); print('b')")])
+    _run(repo, request)
+    stream = _gate_output(repo, request)["executions"][0]["commands"][0]["streams"]["stdout"]
+    assert stream == {"text": "a\nb\n", "total_bytes": 4, "whole": True, "total_lines": 2,
+                      "digest_check": "match"}
+
+
+@pytest.mark.parametrize("current", [b"{not json", b"x" * (2 * 1024 * 1024 + 1)])
+def test_corrupt_or_oversize_current_file_is_replaced(tmp_path: Path, current: bytes) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('fresh')")])
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    (store / "gate-output.json").write_bytes(current)
+    result = _run(repo, request)
+    assert result["execution"]["outcome"] == "passed"
+    stored = _gate_output(repo, request)
+    assert [e["execution_id"] for e in stored["executions"]] == [
+        result["execution"]["execution_id"]]
+
+
+# ── gate-output ──────────────────────────────────────────────────────────────
+
+
+def _slice(repo: Path, *args: str) -> tuple[int, dict]:
+    h = _harness()
+    return h.run_cli(repo, "gate-output", h.SPEC_DIR, *args)
+
+
+def test_gate_output_slices_pages_and_whole_stream(tmp_path: Path) -> None:
+    repo, request = _execution_repo(tmp_path, [_command(
+        "import sys; print('\\n'.join(f'out {n}' for n in range(1, 301))); "
+        "print('err line', file=sys.stderr)")])
+    result = _run(repo, request)
+    exec_id = result["execution"]["execution_id"]
+    code, tail = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout",
+                        "--tail", "3")
+    assert code == 0 and tail["lines"] == ["298:out 298", "299:out 299", "300:out 300"]
+    assert tail["state"] == "retained" and tail["total_lines"] == 300
+    assert tail["digest_check"] == "match" and tail["whole"] is False
+    argv = ["--execution", exec_id, "--command", "1", "--stream", "stdout",
+            "--lines", "1-", "--max-bytes", "2048"]
+    seen: list[str] = []
+    for _ in range(50):
+        code, page = _slice(repo, *argv)
+        assert code == 0 and len(json.dumps(page, indent=2, sort_keys=True).encode()) < 2048
+        seen += page["lines"]
+        if "next" not in page:
+            break
+        argv = page["next"][2:]
+    assert seen == [f"{n}:out {n}" for n in range(1, 301)]
+    code, whole = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stderr",
+                         "--lines", "1-")
+    assert whole["whole"] is True and whole["lines"] == ["1:err line"]
+    more = result["display"]["commands"][0]["excerpt"]["stdout"]["more"]
+    code, followed = _harness().run_cli(repo, *more)
+    assert code == 0 and followed["lines"][0] == "1:out 1"
+
+
+def test_gate_output_refusals_and_states(tmp_path: Path,
+                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('only stdout')")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    code, out = _slice(repo, "--execution", "exec-XYZ", "--command", "1", "--stream", "stdout")
+    assert code == 2, out
+    code, out = _slice(repo, "--execution", exec_id, "--command", "2", "--stream", "stdout")
+    assert code == 1 and "no command 2" in out["refusal"]["detail"]
+    code, out = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stderr")
+    assert code == 1 and "no retained stderr" in out["refusal"]["detail"]
+    code, out = _slice(repo, "--execution", "exec-" + "0" * 32, "--command", "1",
+                       "--stream", "stdout")
+    assert code == 1 and "no such execution" in out["refusal"]["detail"]
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    (store / "gate-output.json").unlink()
+    code, out = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout")
+    assert code == 0 and out == {"execution_id": exec_id, "state": "not-retained"}
+    completed = store / (exec_id + ".completed.json")
+    completed.rename(store / "moved.json")
+    monkeypatch.setattr(_live_execution(), "_process_start", lambda pid: None)
+    code, out = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout")
+    assert code == 0 and out["state"] == "interrupted"
+
+
+def test_gate_output_reports_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('x')")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    store = _harness().workspace(repo).git.ensure_store(request["run_id"])
+    (store / (exec_id + ".completed.json")).unlink()
+    execution = _live_execution()
+    started = json.loads((store / (exec_id + ".started.json")).read_bytes())
+    monkeypatch.setattr(execution, "_process_start",
+                        lambda pid: started["runtime"]["supervisor_start"])
+    code, out = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout")
+    assert code == 0 and out["state"] == "running"
+
+
+def test_gate_output_slice_inside_a_pem_block_shows_no_key(tmp_path: Path) -> None:
+    pem = ("-----BEGIN " + "PRIVATE KEY-----\\n" + "\\n".join(["S2V5Ym9keQ" * 5] * 20)
+           + "\\n-----END PRIVATE KEY-----")
+    repo, request = _execution_repo(tmp_path, [_command(f"print('a\\nb'); print({pem!r})")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    code, out = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout",
+                       "--lines", "3-")
+    assert code == 0
+    assert not any("S2V5Ym9keQ" in line for line in out["lines"])
+
+
+def test_gate_output_budget_counts_the_printed_form(tmp_path: Path) -> None:
+    repo, request = _execution_repo(tmp_path, [_command(
+        "print('\\n'.join('\u00e9\u4e2d' * 30 for _ in range(400)))")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    code, page = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout",
+                        "--lines", "1-", "--max-bytes", "4000")
+    assert code == 0 and page["lines"] and "next" in page
+    assert len(json.dumps(page, indent=2, sort_keys=True).encode()) < 4000
+
+
+def test_gate_output_line_larger_than_the_page_is_cut_and_paging_moves_on(tmp_path: Path) -> None:
+    repo, request = _execution_repo(tmp_path, [_command(
+        "print('w' * 9000); print('after')")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    code, page = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout",
+                        "--lines", "1-", "--max-bytes", "4000")
+    assert code == 0 and len(page["lines"]) == 1
+    assert page["lines"][0].startswith("1:www") and page["lines"][0].endswith(" bytes]")
+    assert page["next"][page["next"].index("--lines") + 1] == "2-2"
+    assert page["whole"] is False
+
+
+def test_gate_output_cut_single_line_stream_is_not_whole(tmp_path: Path) -> None:
+    repo, request = _execution_repo(tmp_path, [_command("print('w' * 9000)")])
+    exec_id = _run(repo, request)["execution"]["execution_id"]
+    code, page = _slice(repo, "--execution", exec_id, "--command", "1", "--stream", "stdout",
+                        "--tail", "50", "--max-bytes", "4000")
+    assert code == 0 and page["total_lines"] == 1 and "next" not in page
+    assert page["lines"][0].endswith(" bytes]") and page["whole"] is False
+    assert len(json.dumps(page, indent=2, sort_keys=True).encode()) < 4000
+
+
+# ── pure display layout and masking (no supervisor run) ──────────────────────
+
+
+@pytest.mark.parametrize("row", ["1:" + "w" * 9000, "1:" + "\u00e9" * 5000, "1:" + "\x01" * 5000])
+def test_cut_row_fits_its_room_and_names_the_cut_bytes(row: str) -> None:
+    cut = execution_module._cut_row(row, 1000)
+    assert len(json.dumps(cut).encode()) + 8 <= 1000
+    kept = cut[:cut.rindex(" [cut: ")]
+    assert row.startswith(kept)
+    assert cut.endswith(f" [cut: {len(row.encode()) - len(kept.encode())} bytes]")
+
+
+_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+
+def _observed(exit_code: int | None, *, timed_out: bool = False) -> dict:
+    return {"argv": ["x"], "cwd": ".", "expected_exit": 0, "exit_code": exit_code,
+            "timed_out": timed_out, "stdout_digest": _EMPTY, "stderr_digest": _EMPTY}
+
+
+def _layout(commands: list[tuple[int | None, bytes]], *, declared: int | None = None,
+            outcome: str = "failed", retained: bool = True) -> dict:
+    record = {"execution_id": "exec-" + "a" * 32, "outcome": outcome,
+              "commands": [_observed(code) for code, _ in commands]}
+    details = [{"seconds": 0.1, "stdout": out, "stderr": b""} for _, out in commands]
+    masked = [{"stdout": execution_module.mask_stream(d["stdout"], {}), "stderr": ""}
+              for d in details]
+    flags = {"cleanup_ok": True, "gate_budget_exhausted": False, "lock_deadline_passed": False}
+    return execution_module.build_display(
+        record, [{}] * (declared or len(commands)), details, masked, flags,
+        spec_rel="docs/specs/x", retained=retained, retention="kept")
+
+
+def test_display_total_excerpt_bytes_stay_within_the_display_cap() -> None:
+    noisy = b"".join(b"failure line %d " % n + b"z" * 60 + b"\n" for n in range(500))
+    display = _layout([(1, noisy)] * 4)
+    texts = [c["excerpt"]["stdout"]["text"] for c in display["commands"]]
+    assert all(len(t.encode()) <= 4096 for t in texts)
+    assert sum(len(t.encode()) for t in texts) <= 8192
+    assert texts[3] == ""  # the display cap is spent before the fourth command
+    assert display["commands"][3]["excerpt"]["stdout"]["total_lines"] == 500
+
+
+def test_display_layout_statuses_reason_and_more() -> None:
+    display = _layout([(0, b"one\ntwo\n" * 10), (2, b"bad\n")], declared=3)
+    first, second, third = display["commands"]
+    assert first["status"] == "passed" and first["excerpt"]["stdout"]["text"].count("\n") == 5
+    assert first["excerpt"]["stdout"]["more"][-1] == "1-15"
+    assert second["status"] == "failed" and "more" not in second["excerpt"]["stdout"]
+    assert third == {"index": 3, "status": "not-run"}
+    assert display["reason"] == "failed"
+    assert "more" not in _layout([(0, b"a\n" * 50)], retained=False)[
+        "commands"][0]["excerpt"]["stdout"]
+
+
+def test_masking_runs_before_any_window_so_no_key_line_leaks() -> None:
+    body = ["S2V5Ym9keS1saW5lLXRoYXQtaXMtbG9uZy1lbm91Z2gtdG8tbWF0Y2g" + str(n) for n in range(30)]
+    raw = ("start\n-----BEGIN " + "PRIVATE KEY-----\n" + "\n".join(body)
+           + "\n-----END PRIVATE KEY-----\ntail\n").encode()
+    masked = execution_module.mask_stream(raw, {})
+    assert masked.count("\n") == raw.count(b"\n")  # line numbers match the raw stream
+    for limit in (200, 600, 1500):
+        text, _, _ = execution_module.tail_excerpt(masked, limit)
+        window, _ = execution_module._window(masked, limit)
+        for part in (text, window):
+            assert "S2V5Ym9keS1saW5l" not in part
+
+
+def test_a_secret_cut_by_the_output_cap_leaves_no_prefix() -> None:
+    secret = "Zq8-rT2v" + "Lm9xWp4sKd7yNb3c"
+    masked = execution_module.mask_stream(b"log line\nkey is " + secret[:17].encode(),
+                                          {"CLOUD_SECRET_ACCESS": secret})
+    assert secret[:6] not in masked and masked.endswith("[masked]")
+
+
+@pytest.mark.parametrize("value,leak", [
+    ("token eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl", "eyJzdWIi"),
+    ("clone https://deploy:hunter22@git.example.invalid/x", "hunter22"),
+    ("key sk_" + "live_abcdef0123456789", "abcdef0123"),
+    ("glpat-AbCdEf0123456789", "AbCdEf0123"),
+    ('password="two words here"', "words"),
+])
+def test_more_credential_shapes_are_masked(value: str, leak: str) -> None:
+    assert leak not in execution_module.mask_stream(value.encode(), {})
+
+
+def test_execution_id_pattern_matches_the_cli_check() -> None:
+    import re as re_module
+
+    text = (SCRIPTS / "work-supervisor.py").read_text(encoding="utf-8")
+    assert f'r"{execution_module.EXECUTION_ID.pattern}"' in text
+    assert re_module.fullmatch(execution_module.EXECUTION_ID, "exec-" + "0" * 32)
+
+
+def test_present_masks_before_windowing_a_key_that_straddles_both_windows(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A key block starting before both the excerpt and retention windows leaks no line."""
+    import types
+    # Short body lines that only the key-block rule masks: a window starting
+    # after the BEGIN line would leak them unless the whole stream is masked first.
+    body = "".join(f"KeyBody{n:06d}\n" for n in range(60_000))
+    stdout = ("-----BEGIN " + "PRIVATE KEY-----\n" + body + "-----END PRIVATE KEY-----\n").encode()
+    assert len(stdout) > execution_module.RETAIN_EXECUTION_BYTES
+    kept: list[dict] = []
+    monkeypatch.setattr(execution_module, "retain",
+                        lambda ws, record, entry: kept.append(entry) or "kept")
+    record = {"execution_id": "exec-" + "a" * 32, "outcome": "failed",
+              "commands": [_observed(1)]}
+    flags = {"cleanup_ok": True, "gate_budget_exhausted": False, "lock_deadline_passed": False}
+    display = execution_module.present(
+        types.SimpleNamespace(spec_rel="docs/specs/x"), record, [{}],
+        [{"seconds": 0.1, "stdout": stdout, "stderr": b""}], flags)
+    excerpt = display["commands"][0]["excerpt"]["stdout"]["text"]
+    assert excerpt and "KeyBody" not in excerpt
+    assert kept and "KeyBody" not in json.dumps(kept)
