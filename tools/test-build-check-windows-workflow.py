@@ -54,6 +54,12 @@ RESULT_VARIABLES = (
     "LOCK_SEMANTICS_RESULT",
     "SUPERVISOR_RESULT",
 )
+SUPERVISOR_RESULT_ENV = (
+    "          SUPERVISOR_RESULT: ${{ (needs.supervisor-windows.result == 'skipped'"
+    " && needs.supervisor-changes.result == 'success'"
+    " && needs.supervisor-changes.outputs.supervisor == 'false')"
+    " && 'success' || needs.supervisor-windows.result }}\n"
+)
 # The guard body this harness owns. It is built here, pinned against the
 # workflow by equality, and it — never workflow text — is what reaches `bash`.
 # Handing file text to a shell would let a one-file PR run arbitrary commands on
@@ -231,6 +237,12 @@ def audit(text: str, evaluated: list[str] | None = None) -> list[str]:
         "      - supervisor-windows\n"
     )
     check("aggregate-needs-all", required_needs in aggregate)
+    # spec/supervisor-ci-path-relevance: the supervisor matrix may be skipped on a
+    # pull request that cannot change it. The aggregate maps that skip to success
+    # only when the relevance job succeeded and said false, so the guard body below
+    # stays the single place a result is judged.
+    check("aggregate-needs-relevance", "      - supervisor-changes\n" in aggregate)
+    check("aggregate-supervisor-skip-guard", SUPERVISOR_RESULT_ENV in aggregate)
     check("aggregate-always-runs", "    if: ${{ always() }}\n" in aggregate)
 
     for result in (
@@ -348,10 +360,37 @@ _MUTATIONS: list[Mutation] = [
     (
         "drop-supervisor-result-reference",
         "aggregate-result-reference[needs.supervisor-windows.result]",
-        lambda text: text.replace(
-            "${{ needs.supervisor-windows.result }}",
-            "${{ needs.agentbundle-windows.result }}",
-            1,
+        lambda text: posture_harness.replace_once(
+            text,
+            SUPERVISOR_RESULT_ENV,
+            "          SUPERVISOR_RESULT: ${{ needs.agentbundle-windows.result }}\n",
+            WORKFLOW.name,
+        ),
+    ),
+    (
+        # A skip with a failed or cancelled relevance job must not read as success.
+        "accept-a-skip-without-a-successful-relevance-job",
+        "aggregate-supervisor-skip-guard",
+        lambda text: posture_harness.replace_once(
+            text, " && needs.supervisor-changes.result == 'success'", "", WORKFLOW.name
+        ),
+    ),
+    (
+        "accept-any-skipped-matrix",
+        "aggregate-supervisor-skip-guard",
+        lambda text: posture_harness.replace_once(
+            text,
+            " && needs.supervisor-changes.outputs.supervisor == 'false')",
+            ")",
+            WORKFLOW.name,
+        ),
+    ),
+    (
+        "drop-relevance-need",
+        "aggregate-needs-relevance",
+        lambda text: posture_harness.replace_once(
+            text, "      - supervisor-windows\n      - supervisor-changes\n",
+            "      - supervisor-windows\n", WORKFLOW.name
         ),
     ),
     (

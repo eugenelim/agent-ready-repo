@@ -46,12 +46,19 @@ on:
       - "docs/**"
       - "Makefile"
       - "*.md"
+      # The JavaScript site: no Windows suite reads it. Pull requests only, so a
+      # push to main keeps today's filter.
+      - "web/**"
+      - "docs-site/**"
   push:
     branches: [main]
     paths-ignore:
       - "docs/**"
       - "Makefile"
       - "*.md"
+  # A manual run on any branch runs every supervisor suite (the relevance script
+  # reads true for any event but pull_request): use it when a skip is in doubt.
+  workflow_dispatch:
 
 # Every job only checks out source and runs tests. setup-python's cache uses the
 # Actions runtime token, not this repository token; no artifact, check, PR, or
@@ -225,8 +232,38 @@ jobs:
       - name: Run coordination lease publisher and prober
         run: python -m pytest tools/test_coordination_lease.py -q
 
+  # ── Supervisor relevance: skip the supervisor suites on pull requests that cannot change them ──
+  # tools/supervisor_ci_relevance.py reads the pull request's diff and prints
+  # supervisor=true|false. Its list holds every path a supervisor job's commands read;
+  # tests/roster/test_supervisor_ci_shards.py checks the list covers every test file
+  # the jobs run. A job below skips only when this job succeeded AND reported false:
+  # any other event, an unreadable diff, or a failed or cancelled decision runs them.
+  # spec: docs/specs/supervisor-ci-path-relevance/spec.md
+  supervisor-changes:
+    name: "supervisor relevance (windows)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      supervisor: ${{ steps.decide.outputs.supervisor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full history (trees only) so the diff reaches the pull request's merge-base.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Decide whether the supervisor suites must run
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/supervisor_ci_relevance.py --event "$EVENT_NAME" --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   supervisor-windows:
     name: "pytest supervisor product ref, attempt check, and pinning (windows, ${{ matrix.suite }} ${{ matrix.shard }})"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     # The product ref's two-ref transaction, ref lock files, and direct ref reads on a
     # Windows file system, with the attempt check and the pin check that share its
     # control state. Windows runs these suites several times slower than Linux, so each
@@ -300,6 +337,7 @@ jobs:
       - credbroker-tests-windows
       - lock-semantics-windows
       - supervisor-windows
+      - supervisor-changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -308,7 +346,8 @@ jobs:
           AGENTBUNDLE_RESULT: ${{ needs.agentbundle-windows.result }}
           CREDBROKER_RESULT: ${{ needs.credbroker-tests-windows.result }}
           LOCK_SEMANTICS_RESULT: ${{ needs.lock-semantics-windows.result }}
-          SUPERVISOR_RESULT: ${{ needs.supervisor-windows.result }}
+          # A skipped matrix passes only when the relevance job succeeded and said false.
+          SUPERVISOR_RESULT: ${{ (needs.supervisor-windows.result == 'skipped' && needs.supervisor-changes.result == 'success' && needs.supervisor-changes.outputs.supervisor == 'false') && 'success' || needs.supervisor-windows.result }}
         run: |
           if [ "$AGENTBUNDLE_RESULT" != "success" ] || [ "$CREDBROKER_RESULT" != "success" ] || [ "$LOCK_SEMANTICS_RESULT" != "success" ] || [ "$SUPERVISOR_RESULT" != "success" ]; then
             echo "Windows suites failed: agentbundle=$AGENTBUNDLE_RESULT credbroker=$CREDBROKER_RESULT lock-semantics=$LOCK_SEMANTICS_RESULT supervisor=$SUPERVISOR_RESULT" >&2
