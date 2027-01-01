@@ -482,7 +482,7 @@ def _call_errors(rows: list, plan: dict, profile: dict) -> list[str]:
 def seal_capture(
     run_dir: str | Path, dest: str | Path, allow_unscanned: bool = False, profile=None
 ) -> Report:
-    """Seal a capture run after rechecking it against the run's tracked profile.
+    """Seal a capture run after rechecking it against the current tracked profile.
 
     Refuses, naming the file, line and check but never a captured value, when a file is not
     UTF-8, no profile is given or it does not match the run, a call row's output is not withheld
@@ -571,8 +571,8 @@ def main():
             sub.add_argument(
                 "--profile",
                 required=True,
-                help="the run's tracked profile: its withhold_field lines, environment and "
-                "keep_session_prefix",
+                help="the current tracked profile, never an older one: its withhold_field lines, "
+                "environment and keep_session_prefix (`formats.md` § `Seal-time checks`)",
             )
     args = p.parse_args()
     try:

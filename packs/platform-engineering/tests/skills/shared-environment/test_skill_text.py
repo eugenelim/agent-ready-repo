@@ -130,20 +130,29 @@ REMEDY = (
     "A refusal about the seal command's own arguments (a missing `--profile`, a `--profile`"
     " that is not the current tracked profile, or a wrong `--run-dir` or `--dest`) is fixed"
     " by running the seal again with the right arguments. Every other refusal means this "
-    "run cannot be sealed: capture again under the current tracked profile. If the current "
-    "profile or its local overlay is broken, fix it first for what it should say from now "
-    "on, never so that one run will seal. Never seal with an older profile: a seal must "
-    "never hold a value, or keep a session name, that the current tracked profile would not"
-    " allow."
+    "run cannot be sealed for sharing: change what caused it, then capture again under the "
+    "current tracked profile. A decoded address or a `still-encoded` value comes from the "
+    "account's own data, so narrow that step's filters to leave the resource out first; "
+    "until then `--allow-unscanned` can seal the run only as a local original, never "
+    "shared. A withheld-field refusal on a key that differs from the listed path only in "
+    "letter case (`capture_verify.py --profile` also warns that the path matched nothing) "
+    "means the path is wrong: fix its case in the profile. If the current profile or its "
+    "local overlay is broken, fix it first for what it should say from now on, never so "
+    "that one run will seal. Never seal with an older profile: a seal must never hold a "
+    "value, or keep a session name, that the current tracked profile would not allow."
 )
 
 
 class AddressDetectionDocsTests(unittest.TestCase):
     def test_the_seal_refusal_remedy_is_one_exact_rule(self) -> None:
-        """The remedy is pinned word for word: any change to what a refusal sends the owner to do
-        is a reviewed change, never a silent widening."""
+        """The remedy paragraph is pinned word for word and is the one place the remedy lives.
+
+        The pin covers the text after the one "How to act on a refusal." marker, to the end of
+        § Seal-time checks; remedy text added elsewhere in the section is a review catch, not a
+        test failure."""
         formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
         section = formats.split("### Seal-time checks", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(formats.count("How to act on a refusal."), 1)
         self.assertEqual(section.split("How to act on a refusal.", 1)[1].strip(), REMEDY)
 
     def test_formats_lists_the_public_rule_and_every_remaining_limit(self) -> None:
