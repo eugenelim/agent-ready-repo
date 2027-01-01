@@ -47,9 +47,9 @@ def _verbs() -> list[str]:
     return sorted(action.choices)
 
 
-# `park` is judged as trusted: it writes one supervisor-derived file. `gates` writes nothing
-# and skips the check. Both are covered by their own tests below, so the walks leave them out.
-_JUDGED_AS_TRUSTED = {"park", "gates"}
+# `park` is judged as trusted: it writes one supervisor-derived file. `gates` and `gate-output`
+# write nothing and skip the check. The walks leave all three out.
+_JUDGED_AS_TRUSTED = {"park", "gates", "gate-output"}
 
 
 # Flags that combine two verbs; the parser lists the base verbs, so name the forms here.
@@ -72,6 +72,9 @@ def _argv(repo: Path, verb: str, tmp_path: Path, trust: str = "untrusted") -> li
                 "--code-trust", trust]
     if verb == "gates":
         return ["gates"]
+    if verb == "gate-output":
+        return ["gate-output", spec, "--execution", "exec-" + "0" * 32, "--command", "1",
+                "--stream", "stdout"]
     if verb in ("report", "report --next", "execute-gates --report"):
         result = tmp_path / "result.json"
         result.write_text("{}", encoding="utf-8")
@@ -169,6 +172,19 @@ def test_t3_gates_runs_on_an_unsafe_host_with_an_untrusted_pair(
     before = _snapshot(repo)
     code, out = h.run_cli(repo, *_argv(repo, "gates", tmp_path))
     assert code == 0 and out == {"gates": []}, out
+    assert _snapshot(repo) == before
+
+
+def test_gate_output_reads_on_an_unsafe_host_with_an_untrusted_pair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, query: object
+) -> None:
+    repo = h.make_repo(tmp_path)
+    _admit(repo, tmp_path, "untrusted")
+    _race_free(monkeypatch, query, False)
+    _refused(repo, _argv(repo, "next", tmp_path))  # the untrusted pair at HEAD is in force
+    before = _snapshot(repo)
+    code, out = h.run_cli(repo, *_argv(repo, "gate-output", tmp_path))
+    assert code == 1 and out["refusal"]["code"] == "gate-output-refused", out
     assert _snapshot(repo) == before
 
 

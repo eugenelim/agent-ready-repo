@@ -116,7 +116,50 @@ Each provider-assisted run records five things: the surfaces considered, the
 route each locator took, what was sent, the limits kept, and which claims were
 verified or left unresolved.
 
-## 5. Planned: authority-closure and document-contract probes
+## 5. Reading tools keep every answer under a byte budget
+
+Three scripts replace raw shell reads, and each prints a bounded answer instead
+of unbounded output. An audit of 161,995 agent shell calls found 188.8 MB of
+output from file reads and slices, 82.5 MB from content search and 69.3 MB from
+Git inspection, which is why these three shapes were picked.
+
+| Script | Replaces | Reads through |
+| --- | --- | --- |
+| `inspect-repo.py` (`read`, `search`, `list`) | `cat`, `sed -n`, `head`, `grep -rn`, `find` | The confined reader (`file_safety`), with candidate files from `git ls-files` |
+| `git-context.py` (`overview`, `patch`, `show`) | `git diff`, `git status`, `git show REV:PATH` | Isolated Git calls against a private copy of the index |
+| `read-locator.py` | Its own former raw file body | Unchanged locator checks, then the same renderer |
+
+One module, `_bounded_output.py`, renders every answer and owns these rules:
+
+- **The budget covers the whole answer.** The header, content, the `# next:`
+  line and the `# status=` line all count. Content is added in whole blocks: a
+  source line, a match group, a row or a hunk. A block that does not fit is
+  named `oversize`, never cut.
+- **Outcomes are told apart.** `complete`, `no-match`, `incomplete` (with a
+  reason), `unavailable` and, for live Git views, `stale` each have their own
+  exit code.
+- **More is one paste away.** `# next:` carries shell-quoted arguments that
+  return the next part. For a live Git view, it also carries the comparison's
+  fingerprint, so a changed work tree answers `stale` instead of mixing two
+  states.
+- **File text cannot forge the grammar.** Only the script writes lines that
+  start with `@ ` or `# `. Control and bidirectional characters are escaped,
+  and the line is marked.
+
+Git runs isolated: system and global config are off, no hook, fsmonitor,
+external diff, textconv or filter runs, nothing is fetched, and each call has a
+60-second limit. Only `core.excludesFile`, `core.autocrlf`, `core.eol` and the
+user's `safe.directory` values are carried over. `git-context.py` reads the
+repository's own config files from copies before its first Git call, because
+Git follows `include.path` on every command that reads config. It refuses a
+repository whose config names a program (`git-config`), and a live view whose
+attributes name a filter (`git-filter`). History, object inspection and writes
+stay with native Git.
+
+Token savings are a hypothesis. What is measured is total output bytes and
+follow-up calls per task, replayed through both paths.
+
+## 6. Planned: authority-closure and document-contract probes
 
 **STATUS: PLANNED.**
 

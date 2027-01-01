@@ -1,0 +1,2 @@
+@ compare base=3f1c0a9e7b2d4c6e8f0a1b2c3d4e5f6a7b8c9d0e head=worktree live=yes fingerprint=9b2e41c07d5a3f18
+# status=stale reason=changed expected=4d7a0c1e92b3f650 bytes=181/12000

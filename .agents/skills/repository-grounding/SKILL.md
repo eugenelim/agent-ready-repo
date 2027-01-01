@@ -1,6 +1,6 @@
 ---
 name: repository-grounding
-description: Use this skill to answer "what already governs these paths?" before writing a spec, plan, or implementation. Probes the paths a change will touch and reports governing files, references, phrase pins, gates, co-change partners, and dead links — selected by stage. Use it at discovery to orient before authoring and at review to check what the authored artifacts reference. It can add attributed evidence from an already-exposed code-intelligence capability, but never needs one. Do NOT use it to install, index, or refresh a provider, or for any inquiry that mutates repository state.
+description: Use this skill to answer "what already governs these paths?" before writing a spec, plan, or implementation. Probes the paths a change will touch and reports governing files, references, phrase pins, gates, co-change partners, and dead links — selected by stage. Use it at discovery to orient before authoring and at review to check what the authored artifacts reference. It can add attributed evidence from an already-exposed code-intelligence capability, but never needs one. It also reads exact line ranges, searches and lists files, and shows Git changes under a byte budget, in place of cat, grep, find and git diff output. Do NOT use it to install, index, or refresh a provider, or for any inquiry that mutates repository state.
 metadata:
   boundaries: [filesystem_read_untrusted]
 ---
@@ -87,6 +87,45 @@ The file types to scan are derived at run time from the repository's tracked fil
 
 The report names the probes it ran and their basis. A reader who cannot see the probe set cannot tell an empty result from a probe that never ran.
 
+## Reading files under a budget
+
+Read, search and list repository files with `inspect-repo.py` instead of `cat`, `sed -n`, `head`, `grep -rn` or `find`. Each answer fits a byte budget and says whether more exists.
+
+```
+python '<skill-dir>/scripts/inspect-repo.py' read PATH:N-M [PATH:N-M...]
+python '<skill-dir>/scripts/inspect-repo.py' search PATTERN [SCOPE...] [--regex] [-i] [--path GLOB]... [--context N] [--view matches|paths|counts]
+python '<skill-dir>/scripts/inspect-repo.py' list [SCOPE...] [--path GLOB]...
+```
+
+- `read` takes several ranges at once and shares one budget across them. A range is `PATH`, `PATH:N`, `PATH:N-M` or `PATH:N-`.
+- `search` matches a literal string by default; `--regex` takes a Python regular expression. Use `--view paths` or `--view counts` to find where before reading what.
+- `search` and `list` cover tracked and untracked files that are not ignored. Without Git, or when the repository's own config includes another file, they walk the tree and say `basis=walk`.
+- `--max-bytes` sets the budget (2048–200000, default 12000). `--root` names the repository root when it is not the working directory.
+
+Every answer has the same form:
+
+- `@ ` lines name a file, range, match group or problem. Source lines print as `<n>:<text>`, context lines as `<n>-<text>`.
+- A line holding a control or bidirectional character prints with `~` (or `=` for context) and writes that character as `\xNN` or `\uNNNN`. A path holding one prints as `json:` plus a JSON string.
+- The last line is `# status=<status>` with its fields. `complete` (exit 0) has everything, `no-match` (exit 1) found nothing anywhere it looked, `incomplete` (exit 3) stopped early with a `reason=`, and `unavailable` (exit 4) could not read the input. Exit 2 is a usage error on stderr.
+- When more exists, the line before the status is `# next: <arguments>`. Paste those arguments after the script path to get the next part. A line too long for the budget is named `oversize`, never cut, and `next` raises the budget when it can.
+
+## Git context for review
+
+Inspect changes with `git-context.py` instead of `git diff`, `git status` or `git show REV:PATH`. Keep native Git for history (`git log`), object inspection and every write.
+
+```
+python '<skill-dir>/scripts/git-context.py' overview [--staged | --unstaged | --worktree REV | --range A..B] [PATH...]
+python '<skill-dir>/scripts/git-context.py' patch [selector] PATH... [--context N]
+python '<skill-dir>/scripts/git-context.py' show REV PATH[:N-M]
+```
+
+- `overview` lists each changed path with its status and added and removed lines. Untracked files that are not ignored show as `?`. Read it first, then ask `patch` for the paths that matter.
+- `patch` prints each selected file's hunks exactly as Git prints them, and stops only between hunks.
+- `show` prints a file's numbered lines at a revision.
+- The default selector is `--worktree HEAD`: the work tree, untracked files included, against the last commit. `--range A...B` compares B with the merge base of A and B.
+
+Every answer starts with `@ compare base=... head=... live=yes|no fingerprint=<hex>`. A live view reads the index or work tree, so it can change between calls. Its `next` carries `--expect <fingerprint>`; pass the overview's selector and fingerprint to `patch` the same way. An answer whose comparison changed ends `status=stale` (exit 5) with no rows: run the overview again. A repository whose own config names a filter, textconv, diff program or config include answers `unavailable reason=git-config`; fall back to native Git for that repository.
+
 ## Optional provider evidence
 
 Without any provider, the inquiry still finds the rules that govern the paths and answers whether a change meets them. An exposed provider capability can add evidence on top of that baseline; it cannot replace it, narrow it, or change what counts as an accepted result.
@@ -118,7 +157,7 @@ python '<skill-dir>/scripts/read-locator.py' --root <root> [--approved-root <dir
 - A symbol or source locator is read only through the file location it carries. A symbol result with no file location is never passed to the reader; use a repository-native search instead.
 - When the reader refuses a locator, report the reason and return to the baseline. Do not re-attempt with a different root proposed by provider output.
 
-The reader first prints `received:` with the decoded locator as an ASCII-only JSON string; compare it with the provider's literal locator, and treat any difference as an encoding slip to report. Exit 0 then prints `root:` and `source:` as JSON strings, followed by the file text. Exit 3 prints `refused: <reason>`; reasons are `encoding`, `line-break`, `scheme`, `authority`, `nul`, `parent-segment`, `outside-roots`, `missing`, `unsafe-file`, and `oversize`. Exit 2 is a usage error, printed on stderr only.
+The reader first prints `received:` with the decoded locator as an ASCII-only JSON string; compare it with the provider's literal locator, and treat any difference as an encoding slip to report. Exit 0 then prints `root:` and `source:` as JSON strings, followed by the file as numbered lines in the budgeted answer form described under [Reading files under a budget](#reading-files-under-a-budget). A locator naming a line (`#L120` or `:120`) starts the window 40 lines above it. `--lines N-M` picks another range, and `--max-output-bytes` (65536–200000, default 65536) bounds everything printed. A binary or non-UTF-8 file prints `@ <source> unavailable binary` or `not-utf8` and no file bytes. Exit 3 prints `refused: <reason>`; reasons are `encoding`, `line-break`, `scheme`, `authority`, `nul`, `parent-segment`, `outside-roots`, `missing`, `unsafe-file`, and `oversize`. Exit 2 is a usage error, printed on stderr only.
 
 ### Minimizing disclosure
 

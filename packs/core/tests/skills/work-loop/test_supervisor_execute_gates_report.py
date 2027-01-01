@@ -104,7 +104,7 @@ def test_a_passed_combined_call_equals_execute_gates_then_report(tmp_path: Path)
     )
 
     assert code == 0, combined
-    assert set(combined) == {"execution", "admitted"}, combined
+    assert set(combined) == {"execution", "display", "admitted"}, combined
     assert combined["execution"]["outcome"] == "passed"
     assert combined["admitted"] == twin_report[1]["admitted"]
     assert _commits(repo) == _commits(twin)
@@ -164,7 +164,7 @@ def test_a_failed_gate_prints_the_record_and_leaves_the_issuance_open(tmp_path: 
     )
 
     assert code == 0, out
-    assert set(out) == {"execution"} and out["execution"]["outcome"] == "failed", out
+    assert set(out) == {"execution", "display"} and out["execution"]["outcome"] == "failed", out
     assert h.git(repo, "show-ref") == before
     assert h.run_cli(repo, "next", SPEC)[1]["request"] == request
 
@@ -239,9 +239,54 @@ def test_a_refused_report_after_passed_gates_prints_both_and_stays_open(
         )
 
     assert code == 1, out
-    assert set(out) == {"execution", "refusal"}, out
+    assert set(out) == {"execution", "display", "refusal"}, out
     assert out["execution"]["outcome"] == "passed"
     assert out["refusal"]["code"] == code_expected
     assert h.run_cli(repo, "next", SPEC)[1]["request"] == request
     code, admitted = h.run_cli(repo, "report", SPEC, str(path))
     assert code == 0 and "admitted" in admitted, admitted
+
+
+@pytest.mark.parametrize("variant", ["limits-zero", "limits-large", "retention-raises",
+                                     "display-raises"])
+def test_display_and_retention_never_change_the_record_or_admission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant: str,
+) -> None:
+    """The record, printed execution and admission match whatever the display does."""
+    code = "import sys; print('noise\\n' * 3000); print('err', file=sys.stderr)"
+    twin, twin_controller, twin_request = _started(tmp_path / "twin", code)
+    twin_path = _result_file(twin_controller, twin_controller.work(twin_request))
+    twin_code, baseline = h.run_cli(
+        twin, "execute-gates", SPEC, "--request", twin_request["request_id"],
+        "--report", str(twin_path),
+    )
+    assert twin_code == 0 and baseline["display"]["available"] is True, baseline
+
+    execution = h.cli._supervisor("_supervisor_execution.py")
+    if variant == "limits-zero":
+        for name in ("EXCERPT_FAILED_BYTES", "EXCERPT_PASSED_BYTES", "EXCERPT_TOTAL_BYTES",
+                     "RETAIN_EXECUTION_BYTES"):
+            monkeypatch.setattr(execution, name, 0)
+    elif variant == "limits-large":
+        for name in ("EXCERPT_FAILED_BYTES", "EXCERPT_PASSED_BYTES", "EXCERPT_TOTAL_BYTES"):
+            monkeypatch.setattr(execution, name, 10 ** 7)
+    elif variant == "retention-raises":
+        monkeypatch.setattr(execution, "retain", lambda *a: (_ for _ in ()).throw(OSError()))
+    else:
+        monkeypatch.setattr(execution, "present", lambda *a: (_ for _ in ()).throw(KeyError()))
+    repo, controller, request = _started(tmp_path / "repo", code)
+    path = _result_file(controller, controller.work(request))
+    code_, out = h.run_cli(repo, "execute-gates", SPEC, "--request", request["request_id"],
+                           "--report", str(path))
+    assert code_ == 0, out
+
+    def stable(record: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in record.items() if k not in ("execution_id", "runtime")}
+
+    assert stable(out["execution"]) == stable(baseline["execution"])
+    assert out["admitted"] == baseline["admitted"]
+    assert _commits(repo) == _commits(twin)
+    if variant == "display-raises":
+        assert out["display"]["available"] is False and out["display"]["reason"] == "KeyError"
+    else:
+        assert out["display"]["reason"] == "passed"

@@ -62,3 +62,13 @@ f36c23c0b10a5d1e6db5b3466883f70df425dbcc:.github/plugins/contracts/skills/api-co
 
 # shared-environment withholding test: a made-up AKIA-shaped key used as redaction input (later split)
 67cbcb6fc1661ea62f7f81431be7e10866e8e55c:packs/platform-engineering/tests/skills/shared-environment/test_field_withholding.py:aws-access-token:586
+
+# bounded gate output masking tests: made-up keys and tokens used as masking input (later split)
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:stripe-access-token:1729
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:generic-api-key:1720
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:jwt:1727
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:aws-access-token:1440
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:private-key:1416
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:private-key:1437
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:private-key:1609
+fe5da2dc399abfeb1dc377fce211e020bbac2430:packs/core/tests/skills/work-loop/test_supervisor_execution.py:private-key:1708

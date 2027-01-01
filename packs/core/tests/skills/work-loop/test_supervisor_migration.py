@@ -553,3 +553,25 @@ def test_bootstrap_reader_without_posix_open_flags(tmp_path: Path, monkeypatch: 
     linked.symlink_to(source)
     with pytest.raises(module.MigrationRefused):
         module._bootstrap_read(tmp_path, linked)
+
+
+def test_retained_gate_output_is_never_read_or_fingerprinted(tmp_path: Path) -> None:
+    """gate-output.json is listed but never read, at the run-store and store-base roots."""
+    repo, _skill, module, run_id = _adopter(tmp_path)
+    retained = _store(repo, run_id) / "gate-output.json"
+    retained.write_bytes(b'{"executions": []}')
+    real_read = module._read
+    roots: list[Path] = []
+
+    def guarded(ws: Any, root: Path, path: Path, limit: int = module.MAX_RECORD) -> bytes:
+        assert path.name != "gate-output.json", f"read {path}"
+        roots.append(root)
+        return real_read(ws, root, path, limit)
+
+    with patch.object(module, "_read", guarded):
+        preview = _preview(module, repo)
+        retained.write_bytes(b'{"executions": ["changed after the preview"]}')
+        code, result = _apply(module, repo, preview["digest"])
+    assert code == 0, result
+    store = _store(repo, run_id)
+    assert store in roots and store.parent in roots  # both fingerprint roots were walked

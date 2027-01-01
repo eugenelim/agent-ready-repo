@@ -10,12 +10,20 @@ cmd.exe: no locator text can end a quote, run a command, or expand a variable.
 Usage::
 
     read-locator.py --root <repo> [--approved-root <dir>]... --locator-b64 <base64>
+                    [--lines N-M | --lines N-] [--max-output-bytes B]
 
 Exit codes:
-  0  locator read; stdout: received: / root: / source: lines then file bytes
-  2  usage error (missing or repeated --locator-b64); usage on stderr, nothing
-     on stdout
-  3  locator refused; stdout: received: / refused: lines
+  0  locator read; stdout: received: / root: / source: lines, then the file as
+     numbered lines under --max-output-bytes (65536-200000, default 65536),
+     ending with a ``# status=`` line and, when more exists, a ``# next:`` line
+     whose arguments (pasted after this script's path) return the next part;
+     a located line starts the window 40 lines above it, and --lines N-M picks
+     a range after every locator check
+  2  usage error (missing or repeated --locator-b64, a locator over 2048
+     base64 characters, roots over 1024 bytes in total, a budget out of range,
+     or a malformed --lines); usage on stderr, nothing on stdout
+  3  locator refused; stdout: received: / refused: lines (a resolved root or
+     source over 4096 bytes is refused as unsafe-file)
 """
 
 from __future__ import annotations
@@ -70,6 +78,34 @@ def _load_file_safety():
 
 # MAX_READ_BYTES is loaded from explore-grounding.py; not copied here.
 MAX_READ_BYTES: int = _load_explore_grounding().MAX_READ_BYTES
+
+
+def _load_bounded_output():
+    """Load the co-located answer renderer once; cached in sys.modules."""
+    name = "packs_core_repository_grounding_bounded_output"
+    existing = sys.modules.get(name)
+    if existing is not None:
+        return existing
+    spec = importlib.util.spec_from_file_location(name, _SCRIPTS / "_bounded_output.py")
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+# The body budget covers every printed line. Its floor fits the largest fixed
+# lines the caps below allow: received (2048 base64 characters decode to at
+# most 1536 bytes, each at most 6 bytes once JSON-escaped), root and source
+# (resolved paths of at most 4096 bytes), the next line and the status line.
+OUTPUT_MIN = 65_536
+OUTPUT_MAX = 200_000
+LOCATOR_B64_CAP = 2048
+ROOTS_CAP = 1024
+RESOLVED_PATH_CAP = 4096
+WINDOW_ABOVE = 40
+_LOCATED_HASH = re.compile(r"#L(\d+)$")
+_LOCATED_COLON = re.compile(r":(\d+)(?::\d+)?$")
+_LINES_ARG = re.compile(r"^(\d+)-(\d*)$")
 
 # ── result type ──────────────────────────────────────────────────────────────
 
@@ -398,7 +434,35 @@ def main(argv: list[str] | None = None, *, max_bytes: int = MAX_READ_BYTES) -> i
         metavar="BASE64",
         help="Standard base64 encoding of the locator's UTF-8 bytes.",
     )
+    parser.add_argument(
+        "--lines",
+        metavar="N-M",
+        help="Print this line range (N- for to the end) instead of the default window.",
+    )
+    # Carried only by ``next``: where a located window started, so the last page
+    # can still offer the lines above it.
+    parser.add_argument("--window-start", type=int, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--max-output-bytes",
+        type=int,
+        default=OUTPUT_MIN,
+        help=f"Byte budget for everything printed ({OUTPUT_MIN}-{OUTPUT_MAX}).",
+    )
     args = parser.parse_args(argv)
+    if not OUTPUT_MIN <= args.max_output_bytes <= OUTPUT_MAX:
+        parser.error(f"--max-output-bytes must be between {OUTPUT_MIN} and {OUTPUT_MAX}")
+    if len(args.locator_b64) > LOCATOR_B64_CAP:
+        parser.error(f"--locator-b64 must be at most {LOCATOR_B64_CAP} characters")
+    if sum(len(os.fsencode(r)) for r in [args.root, *args.approved_root]) > ROOTS_CAP:
+        parser.error(f"--root and --approved-root must total at most {ROOTS_CAP} bytes")
+    lines_range: tuple[int, int | None] | None = None
+    if args.lines is not None:
+        match = _LINES_ARG.match(args.lines)
+        if match is None or int(match[1]) < 1 or (match[2] and int(match[2]) < int(match[1])):
+            parser.error("--lines must be N-M or N- with 1 <= N <= M")
+        lines_range = (int(match[1]), int(match[2]) if match[2] else None)
+    if args.window_start is not None and (args.window_start < 1 or lines_range is None):
+        parser.error("--window-start is carried by next with --lines")
 
     # Decode base64, then UTF-8; both failures are refused as "encoding".
     raw_b64: str = args.locator_b64
@@ -418,7 +482,7 @@ def main(argv: list[str] | None = None, *, max_bytes: int = MAX_READ_BYTES) -> i
     # Print the decoded locator as an ASCII-only JSON string so every
     # non-ASCII character, U+0085, U+2028, and U+2029 appears only as a
     # \u escape.  No hostile text can forge a later output line.
-    print(f"received: {json.dumps(locator_text, ensure_ascii=True)}")
+    received = f"received: {json.dumps(locator_text, ensure_ascii=True)}"
 
     root = Path(args.root)
     approved_roots = [Path(r) for r in args.approved_root]
@@ -428,15 +492,119 @@ def main(argv: list[str] | None = None, *, max_bytes: int = MAX_READ_BYTES) -> i
         assert result.root is not None
         assert result.path is not None
         assert result.data is not None
-        print(f"root: {json.dumps(str(result.root), ensure_ascii=True)}")
-        print(f"source: {json.dumps(result.path.as_posix(), ensure_ascii=True)}")
-        # The header lines must reach the byte stream before any file bytes,
-        # or piped output would lead with untrusted text.
-        sys.stdout.flush()
-        sys.stdout.buffer.write(result.data)
+        if (len(os.fsencode(str(result.root))) > RESOLVED_PATH_CAP
+                or len(os.fsencode(result.path.as_posix())) > RESOLVED_PATH_CAP):
+            print(received)
+            print("refused: unsafe-file")
+            return 3
+        headers = [
+            received,
+            f"root: {json.dumps(str(result.root), ensure_ascii=True)}",
+            f"source: {json.dumps(result.path.as_posix(), ensure_ascii=True)}",
+        ]
+        # The ``--flag=value`` form keeps a value that starts with "-" a value.
+        repeated = [f"--root={args.root}"]
+        repeated += [f"--approved-root={approved}" for approved in args.approved_root]
+        repeated.append(f"--locator-b64={raw_b64}")
+        body = _render_body(
+            headers, result.path.as_posix(), result.data, repeated,
+            args.max_output_bytes, lines_range, _located_line(locator_text),
+            args.window_start,
+        )
+        if body is None:
+            # The escaped header lines alone leave no room for the file.
+            print(received)
+            print("refused: unsafe-file")
+            return 3
+        sys.stdout.write(body)
         return 0
+    print(received)
     print(f"refused: {result.reason}")
     return 3
+
+
+def _located_line(locator_text: str) -> int | None:
+    """The line a locator points at (``#L<n>`` or ``:<n>[:<col>]``), if any."""
+    match = _LOCATED_HASH.search(locator_text) or _LOCATED_COLON.search(locator_text)
+    return int(match[1]) if match else None
+
+
+def _render_body(
+    headers: list[str], label: str, data: bytes, repeated: list[str], budget: int,
+    lines_range: tuple[int, int | None] | None, located: int | None,
+    window_start: int | None = None,
+) -> str | None:
+    """Render the header lines and the file as a bounded, numbered answer.
+
+    Returns None when the header lines do not fit the budget.
+    """
+    bo = _load_bounded_output()
+    answer = bo.Answer.for_args(budget, repeated)
+    if not answer.add(headers):
+        return None
+    answer.mark_base()
+    shown = bo.show_path(label)
+    fields = {"budget": "output"}
+    text: str | None
+    if b"\0" in data:
+        text, reason = None, "binary"
+    else:
+        try:
+            text, reason = data.decode("utf-8"), ""
+        except UnicodeDecodeError:
+            text, reason = None, "not-utf8"
+    if text is None:
+        answer.add([f"@ {shown} unavailable {reason}"])
+        return answer.finish("unavailable", fields=fields)[0]
+    lines, crlf = bo.split_lines(text)
+    total = len(lines)
+    if lines_range is not None:
+        first, last_wanted = lines_range
+    else:
+        first, last_wanted = (max(1, located - WINDOW_ABOVE) if located else 1), None
+    if total == 0:
+        answer.add([f"@ {shown} empty 0/0"])
+        return answer.finish("complete", fields=fields)[0]
+    if first > total:
+        answer.add([f"@ {shown} unavailable past-end"])
+        return answer.finish("unavailable", fields=fields)[0]
+    last = total if last_wanted is None else min(last_wanted, total)
+    header = f"@ {shown} {first}-{last}/{total}" + (f" crlf={crlf}" if crlf else "")
+    result = bo.add_source_range(answer, header, shown, lines, first, last)
+    tail = "" if last_wanted is None else str(last_wanted)
+    budget_args = ["--max-output-bytes", str(budget)]
+    # A located window skipped the lines above it; every forward page carries its
+    # start so the final page offers those lines.
+    start = first if lines_range is None and first > 1 else window_start
+    above = min(start, total + 1) - 1 if start else 0
+    carry = ["--window-start", str(start)] if above else []
+
+    def offer_above(reason: str) -> str:
+        if not above:
+            if reason == "complete":
+                return answer.finish("complete", fields=fields)[0]
+            return answer.finish("incomplete", fields={"reason": reason, **fields})[0]
+        return answer.finish("incomplete", fields={"reason": "window", **fields},
+                             next_args=[*repeated, "--lines", f"1-{above}",
+                                        *budget_args])[0]
+
+    if result.next_line is None:
+        return offer_above("complete")
+    if result.oversize is not None:
+        line, size = result.oversize
+        needed = bo.raised_budget(answer, size + len(header.encode()) + 1, OUTPUT_MAX)
+        if needed is not None:
+            return answer.finish("incomplete", fields={"reason": "budget", **fields},
+                                 next_args=[*repeated, "--lines", f"{line}-{tail}", *carry,
+                                            "--max-output-bytes", str(needed)])[0]
+        if line >= last:
+            return offer_above("oversize")
+        return answer.finish("incomplete", fields={"reason": "oversize", **fields},
+                             next_args=[*repeated, "--lines", f"{line + 1}-{tail}", *carry,
+                                        *budget_args])[0]
+    return answer.finish("incomplete", fields={"reason": "budget", **fields},
+                         next_args=[*repeated, "--lines", f"{result.next_line}-{tail}",
+                                    *carry, *budget_args])[0]
 
 
 if __name__ == "__main__":
