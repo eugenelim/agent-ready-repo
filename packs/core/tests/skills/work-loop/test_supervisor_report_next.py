@@ -73,6 +73,7 @@ def test_an_admitted_report_prints_the_next_a_separate_call_prints(tmp_path: Pat
 
     assert set(combined) == {"admitted", "next"}, combined
     assert combined["next"] == separate
+    assert combined["next"]["route"] == h.cli._ROUTE_NEXT_REQUEST, combined
     assert code == twin_code == 0
 
 
@@ -96,6 +97,8 @@ def test_a_refusing_next_keeps_admitted_and_prints_what_a_separate_next_prints(
     assert set(combined) == {"admitted", "next"}, combined
     assert combined["next"] == separate
     assert combined["next"]["refusal"]["code"] == "fixture-refusal"
+    assert combined["next"]["route"] == h.cli._ROUTE_REFUSED.format(
+        code="fixture-refusal", owner="controller")
     assert code == separate_code == 1
 
 
@@ -112,6 +115,7 @@ def test_a_lock_error_in_next_keeps_admitted_and_exits_1(
     assert code == 1
     assert set(out) == {"admitted", "next"}, out
     assert out["next"]["refusal"]["code"] == "run-locked", out
+    assert out["next"]["route"].startswith("Refused (run-locked, "), out
     # The report was admitted: a plain ``next`` now issues the following request.
     code, payload = h.run_cli(repo, "next", SPEC)
     assert code == 0 and payload["request"]["request_id"] != request["request_id"], payload
@@ -129,6 +133,7 @@ def test_a_refused_report_prints_the_refusal_and_changes_nothing(tmp_path: Path)
 
     assert code == 1
     assert "refusal" in out and "next" not in out and "admitted" not in out, out
+    assert "route" not in out, out
     assert _attempt_bytes(repo, request["run_id"]) == before
     # The open request is still the one issued.
     assert h.run_cli(repo, "next", SPEC)[1]["request"] == request

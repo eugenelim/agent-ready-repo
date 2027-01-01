@@ -82,6 +82,7 @@ def test_squash_needs_no_supervisor_ancestry(
     assert code == 0 and out["terminal"] and out["readiness"]["ready"], out
     assert out["verification"] == "committed-records-only"
     assert out["publication"]["status"] == "current"
+    assert out["route"] == h.cli._ROUTE_TERMINAL
 
 
 @pytest.mark.parametrize("target", [
@@ -106,6 +107,7 @@ def test_changed_content_is_stale_not_a_replayed_run(
     code, out = check(repo)
     assert code == 0 and not out["terminal"] and not out["readiness"]["ready"], out
     assert out["publication"]["status"] == "stale" and out["request"] is None
+    assert out["route"] == h.cli._ROUTE_STALE
 
 
 def test_executable_bit_is_part_of_completion(completed: Path, tmp_path: Path) -> None:
