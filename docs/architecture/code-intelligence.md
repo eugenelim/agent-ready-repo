@@ -18,7 +18,7 @@ no provider logic.[^2]
 | Seam | Question it owns | Baseline without a provider |
 | --- | --- | --- |
 | `repository-grounding` | "What already governs these paths?" Seed-bounded probes over a change's touched paths | Probes report governing files, references, phrase pins, gates, co-change partners, and dead links, and report without deciding |
-| `repository-exploration` | An open question about behavior, dependencies, impact, or context | Repository search, with load-bearing claims checked against source |
+| `repository-exploration` | An open question about behavior, dependencies, impact, or context | Repository search through `inspect-repo.py` and `git-context.py`, whose answers stay under a byte budget, with load-bearing claims checked against source |
 
 Both seams share one posture:
 

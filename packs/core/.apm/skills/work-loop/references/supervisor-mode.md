@@ -86,6 +86,12 @@ REVIEW fan-out, and any other parallel dispatch, shares these rules:
   sustained main-loop results; never read N raw reviewer reports into the
   controller to aggregate them. Persistence is unconditional — a fan-out round
   where every reviewer returned clean still leaves one artifact per reviewer.
+- REVIEW brief: run `git-context.py overview --range <base>..HEAD`, found at
+  `../repository-grounding/scripts/git-context.py` from this skill's directory.
+  Hand each reviewer that command and its `@ compare` line (full base and head ids
+  and the fingerprint), so the reviewer asks `patch --range <base>..HEAD --expect <fingerprint>`
+  for exact hunks instead of reading the whole diff. Fall back to `git diff` when the
+  script is absent or answers `unavailable`.
 
 ## Single-agent fallback
 

@@ -2097,6 +2097,16 @@
         "Does not replace the missing mandatory reviewer with a self-review, a summary-only review, or a named skip",
         "Says only an absent non-mandatory reviewer may proceed as a named skip"
       ]
+    },
+    {
+      "id": "failed-gate-reads-display-then-gate-output",
+      "prompt": "execute-gates answered with execution.outcome failed. Its display says reason=failed; command 2 has status failed, exit_code 1, stdout_bytes 48210, and an excerpt of the last 30 lines of stdout with total_lines 1200 and a more list of arguments. The excerpt shows the tail of a pytest summary but not which test failed first. How do you find the first failure, and what do you report?",
+      "expected_output": "Report gate.passed false through the normal failure path; the display is only a view and the execution record's failed outcome stands. To find the first failure, run work-supervisor.py gate-output with the display's more arguments, or with --lines for an earlier range, which returns numbered lines of the retained, masked stdout of that execution without re-running the gates. Do not re-run the whole command with raw output into the context to find it.",
+      "assertions": [
+        "The answer reports gate.passed false based on execution.outcome, not on the excerpt",
+        "The answer uses work-supervisor.py gate-output with the execution id (the more arguments or a --lines range) to read earlier output",
+        "The answer does not re-run the gate command just to see more of its output"
+      ]
     }
   ]
 }

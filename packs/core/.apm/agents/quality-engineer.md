@@ -64,7 +64,10 @@ pass, or interrupted report is not that gate.
    are the contract.
 3. The targeted `plan.md` if any — task list, per-task **Tests:**
    subsections, declared verification modes.
-4. The diff (`git diff <base>..HEAD` if not enumerated), plus the
+4. The diff (if not enumerated: when the brief supplies a `git-context.py
+   overview` command and comparison identity, use `overview`, then `patch`
+   with the same selector and `--expect <fingerprint>` for chosen paths; otherwise, or when the script
+   answers `unavailable`, `git diff <base>..HEAD`), plus the
    nearest existing tests to the changed files (so you understand the
    local test style before recommending against it).
 5. Any `packages/<name>/AGENTS.md` for the package being changed —

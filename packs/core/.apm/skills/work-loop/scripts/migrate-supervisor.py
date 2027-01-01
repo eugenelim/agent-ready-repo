@@ -36,6 +36,8 @@ MAX_BYTES = 64 * 1024 * 1024
 MAX_RECORD = 16 * 1024 * 1024
 HEX = re.compile(r"[0-9a-f]{64}")
 RUN = re.compile(r"run-[0-9a-f]{16}")
+# The run store's retained gate output: display only, and replaced by every execution.
+GATE_OUTPUT = "gate-output.json"
 
 
 class MigrationRefused(ValueError):
@@ -268,6 +270,10 @@ def _tree(ws: Any, root: Path, *, installed: bool = False) -> dict[str, str]:
         relative = path.relative_to(root)
         if installed and "__pycache__" in relative.parts:
             continue
+        if not installed and relative.name == GATE_OUTPUT and (
+                len(relative.parts) == 1
+                or (len(relative.parts) == 2 and RUN.fullmatch(relative.parts[0]))):
+            continue  # display-only output that gate execution rewrites; never read
         data = _read(ws, root, path, min(MAX_RECORD, remaining))
         remaining -= len(data)
         found[relative.as_posix()] = _digest(data)

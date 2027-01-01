@@ -346,18 +346,28 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 def _observe(
     command: dict[str, Any], directory: Path, budget: float,
     on_start: Callable[[dict[str, Any]], None] | None = None,
+    detail: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], bool]:
-    """Drain both pipes within one combined output cap and the remaining run budget."""
+    """Drain both pipes within one combined output cap and the remaining run budget.
+
+    *detail*, when given, receives the seconds taken, the overflow and stream-error
+    flags and the captured bytes, for display only; it never changes the result.
+    """
     observed: dict[str, Any] = {**command, "exit_code": None, "timed_out": False,
                 "stdout_digest": hashlib.sha256(b"").hexdigest(),
                 "stderr_digest": hashlib.sha256(b"").hexdigest()}
+    if detail is None:
+        detail = {}
+    detail.update({"seconds": 0.0, "overflow": False, "stream_error": False,
+                   "stdout": b"", "stderr": b""})
     if budget <= 0:
         observed["timed_out"] = True
         return observed, False
     cwd = (directory / command["cwd"]).resolve()
     if not cwd.is_relative_to(directory) or not cwd.is_dir():
         return observed, False
-    deadline = monotonic() + budget
+    began = monotonic()
+    deadline = began + budget
     try:
         process = subprocess.Popen(
             [sys.executable, "-I", str(Path(__file__).resolve()), "--gate", *command["argv"]],
@@ -435,6 +445,10 @@ def _observe(
     with mutex:
         for name, data in captured.items():
             observed[name + "_digest"] = hashlib.sha256(data).hexdigest()
+            detail[name] = bytes(data)
+    detail["seconds"] = round(monotonic() - began, 3)
+    detail["overflow"] = overflow.is_set()
+    detail["stream_error"] = read_error.is_set() or any(r.is_alive() for r in readers)
     observed["exit_code"] = process.returncode
     passed = (not observed["timed_out"] and not overflow.is_set() and not read_error.is_set()
               and not any(reader.is_alive() for reader in readers)
@@ -593,8 +607,14 @@ def _cleanup(directory: Path, budget: float) -> bool:
 
 def execute(
     ws: Any, state: Any, request: dict[str, Any], issuance: Any, loop: Any, lock_started: float,
+    display_sink: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run only committed approved commands; leave started alone on interruption."""
+    """Run only committed approved commands; leave started alone on interruption.
+
+    With *display_sink*, a compact display is stored under ``"display"`` after the
+    completed record is written; building it, or retaining output, can never
+    change the record or the outcome.
+    """
     if os.name != "posix":
         raise ExecutionRefused("gate execution is not supported on this platform")
     # Reserve a whole bounded Git call plus cleanup before the lock can become stale.
@@ -643,12 +663,15 @@ def execute(
                          encode_execution(started), replace=True)
     passed = True
     remaining = GATE_BUDGET_SECONDS
+    details: list[dict[str, Any]] = []
     try:
         _materialize(ws, tree, directory, deadline)
         for command in commands:
             before = monotonic()
+            details.append({})
             observed, successful = _observe(
                 command, directory, min(remaining, deadline - lock_clock()), on_start,
+                details[-1],
             )
             remaining -= monotonic() - before
             record["commands"].append(observed)
@@ -659,11 +682,452 @@ def execute(
                 break
     finally:
         cleaned = _cleanup(directory, deadline - lock_clock())
-    record["outcome"] = "passed" if passed and cleaned and lock_clock() < deadline else "failed"
+    in_time = lock_clock() < deadline
+    record["outcome"] = "passed" if passed and cleaned and in_time else "failed"
     ws.attempts._put(
         state.run_id, record["execution_id"] + ".completed.json", encode_execution(record),
     )
+    if display_sink is not None:
+        flags = {"cleanup_ok": cleaned, "gate_budget_exhausted": remaining <= 0,
+                 "lock_deadline_passed": not in_time}
+        try:
+            display_sink["display"] = present(ws, record, commands, details, flags)
+        except Exception as exc:  # noqa: BLE001 - a display never changes the result
+            display_sink["display"] = {"available": False, "reason": type(exc).__name__,
+                                       "detail": failure_detail(exc)}
     return record
+
+
+# ── compact display and retained output ──────────────────────────────────────
+# Everything below runs after the outcome is fixed and the completed record is on
+# disk, over copies of the captured bytes; none of it feeds back into the record.
+
+EXCERPT_FAILED_BYTES = 4096
+EXCERPT_PASSED_BYTES = 512
+EXCERPT_PASSED_LINES = 5
+EXCERPT_TOTAL_BYTES = 8192
+RETAIN_EXECUTION_BYTES = 512 * 1024
+RETAIN_FILE_BYTES = 2 * 1024 * 1024
+RETAIN_EXECUTIONS = 3
+GATE_OUTPUT_FILE = "gate-output.json"
+MASK = "[masked]"
+_SECRET_NAME = re.compile(
+    r"TOKEN|SECRET|PASSW|KEY|CREDENTIAL|AUTH|COOKIE|SESSION|PAT|PWD|PRIVATE", re.I)
+_PEM = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?"
+                  r"(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.S)
+_B64_LINE = r"[ \t]*[A-Za-z0-9+/]{40,}={0,2}[ \t]*"
+_B64_RUN = re.compile(rf"(?m)^{_B64_LINE}(?:\r?\n{_B64_LINE})+$")
+_TOKEN = re.compile(r"\b(?:gh[pousr]_|github_pat_|AKIA|xox[bpars]-|sk-|sk_live_|sk_test_"
+                    r"|rk_live_|glpat-|npm_|pypi-)[A-Za-z0-9_\-]+")
+_JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")
+_URL_CREDENTIAL = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]+:)[^\s@/]+(@)")
+_BEARER = re.compile(r"(Bearer\s+)\S+")
+_ASSIGNED = re.compile(r"(?i)\b(password|passwd|pwd|secret|token|api_key|apikey)(\s*[=:]\s*)"
+                       r"(?:\"[^\"\n]*\"|'[^'\n]*'|\S+)")
+# A masked value may only end a stream early when capture stopped mid-value.
+_PREFIX_MIN = 4
+
+
+def mask_stream(data: bytes, env: dict[str, str]) -> str:
+    """Mask credential-shaped text in one whole captured stream.
+
+    Runs before any excerpt, cut, slice or retention so no window boundary can
+    split a secret out of its pattern. Undecodable bytes are kept as escapes.
+    """
+    text = data.decode("utf-8", "backslashreplace")
+    values = sorted({v for k, v in env.items() if _SECRET_NAME.search(k) and len(v) >= 8},
+                    key=len, reverse=True)
+    for value in values:
+        text = text.replace(value, _same_lines(value))
+    for value in values:
+        # Capture can stop mid-value (the output cap); no prefix may survive it.
+        for size in range(len(value) - 1, _PREFIX_MIN - 1, -1):
+            if text.endswith(value[:size]):
+                text = text[:-size] + MASK
+                break
+    text = _PEM.sub(lambda m: _same_lines(m.group(0)), text)
+    text = _B64_RUN.sub(
+        lambda m: _same_lines(m.group(0)) if re.search(r"[^0-9a-fA-F\s]", m.group(0))
+        else m.group(0), text)
+    text = _TOKEN.sub(MASK, text)
+    text = _JWT.sub(MASK, text)
+    text = _URL_CREDENTIAL.sub(lambda m: m.group(1) + MASK + m.group(2), text)
+    text = _BEARER.sub(lambda m: m.group(1) + MASK, text)
+    return _ASSIGNED.sub(lambda m: m.group(1) + m.group(2) + MASK, text)
+
+
+def _same_lines(secret: str) -> str:
+    """``[masked]`` once per line of *secret*, so line numbers match the raw stream."""
+    return "\n".join(MASK for _ in secret.split("\n"))
+
+
+def command_status(observed: dict[str, Any] | None, detail: dict[str, Any] | None) -> str:
+    """The display status of one declared command."""
+    if observed is None:
+        return "not-run"
+    detail = detail or {}
+    if observed["timed_out"]:
+        return "timed-out"
+    if detail.get("overflow"):
+        return "output-overflow"
+    if detail.get("stream_error"):
+        return "stream-error"
+    if observed["exit_code"] is None:
+        return "launch-failed"
+    if observed["exit_code"] < 0:
+        return "signalled"
+    return "failed" if observed["exit_code"] != 0 else "passed"
+
+
+def _cut(line: str, limit: int) -> str:
+    """Keep the start of *line* within *limit* bytes and say how much was cut."""
+    raw = line.encode("utf-8")
+    for _ in range(3):
+        marker = f" [cut: {len(raw)} bytes]"
+        keep = max(0, limit - len(marker.encode()))
+        head = raw[:keep].decode("utf-8", "ignore")
+        marker = f" [cut: {len(raw) - len(head.encode())} bytes]"
+        if len((head + marker).encode()) <= limit:
+            return head + marker
+    return ""
+
+
+def tail_excerpt(text: str, limit: int, max_lines: int | None = None) -> tuple[str, int, int]:
+    """The last whole lines of *text* within *limit* bytes: (excerpt, shown, total)."""
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    kept: list[str] = []
+    used = 0
+    for line in reversed(lines):
+        size = len(line.encode("utf-8")) + 1
+        if used + size > limit or (max_lines is not None and len(kept) >= max_lines):
+            break
+        kept.append(line)
+        used += size
+    if not kept and lines and limit > 0:
+        cut = _cut(lines[-1], limit - 1)
+        return (cut + "\n", 1, len(lines)) if cut else ("", 0, len(lines))
+    kept.reverse()
+    return ("\n".join(kept) + "\n" if kept else ""), len(kept), len(lines)
+
+
+def _window(masked: str, limit: int) -> tuple[str, bool]:
+    """The tail of *masked* within *limit* bytes, from a line start or after a cut marker."""
+    raw = masked.encode("utf-8")
+    if len(raw) <= limit:
+        return masked, True
+    window = raw[len(raw) - limit:] if limit > 0 else b""
+    newline = window.find(b"\n")
+    if newline >= 0:
+        return window[newline + 1:].decode("utf-8", "replace"), False
+    text = window.decode("utf-8", "ignore")
+    return f"[cut: {len(raw) - len(text.encode())} bytes]" + text, False
+
+
+def retained_entry(record: dict[str, Any], details: list[dict[str, Any]],
+                   masked: list[dict[str, str]]) -> dict[str, Any]:
+    """One execution's masked stream tails, shrunk until its JSON fits the limit."""
+    streams = [(i, name) for i, m in enumerate(masked) for name in ("stdout", "stderr")
+               if details[i].get(name)]
+    share = RETAIN_EXECUTION_BYTES // max(1, len(streams))
+    entry: dict[str, Any] = {}
+    for _ in range(40):
+        commands = []
+        for i, observed in enumerate(record["commands"]):
+            kept: dict[str, Any] = {}
+            for name in ("stdout", "stderr"):
+                raw = details[i].get(name) or b""
+                if not raw:
+                    continue
+                text, whole = _window(masked[i][name], share)
+                digest_ok = hashlib.sha256(raw).hexdigest() == observed[name + "_digest"]
+                kept[name] = {
+                    "text": text, "total_bytes": len(raw), "whole": whole,
+                    "total_lines": masked[i][name].count("\n")
+                    + (0 if masked[i][name].endswith("\n") or not masked[i][name] else 1),
+                    "digest_check": ("match" if digest_ok else "mismatch") if whole
+                    else "not-checkable",
+                }
+            commands.append({"index": i + 1, "streams": kept})
+        entry = {"execution_id": record["execution_id"], "commands": commands}
+        size = len(json.dumps(entry, separators=(",", ":")).encode())
+        if size <= RETAIN_EXECUTION_BYTES:
+            return entry
+        share = int(share * RETAIN_EXECUTION_BYTES / size * 0.9)
+    raise ValueError("retained output could not be bounded")
+
+
+def retain(ws: Any, record: dict[str, Any], entry: dict[str, Any]) -> str:
+    """Keep the latest executions' entries in the run store's gate-output.json.
+
+    Returns ``kept``, or says that an unreadable current file was replaced.
+    """
+    fs = _launcher()._supervisor("_supervisor_admission.py").sibling("_file_safety.py")
+    store = ws.git._store_dir(record["run_id"])
+    path = store / GATE_OUTPUT_FILE
+    others: list[dict[str, Any]] = []
+    note = "kept"
+    if os.path.lexists(path):
+        try:
+            current = json.loads(bytes(fs.read_confined_regular_file(
+                store, path, max_bytes=RETAIN_FILE_BYTES)))
+            found = current["executions"] if current.get("run_id") == record["run_id"] else []
+            others = [e for e in found if isinstance(e, dict)
+                      and isinstance(e.get("execution_id"), str)
+                      and e["execution_id"] != record["execution_id"]]
+        except Exception:  # noqa: BLE001 - an unreadable file is replaced, never trusted
+            others, note = [], "kept; replaced an unreadable gate-output.json"
+    kept = [*others[-(RETAIN_EXECUTIONS - 1):], entry] if RETAIN_EXECUTIONS > 1 else [entry]
+    data = json.dumps({"schema_version": 1, "type": "gate-output.v1",
+                       "run_id": record["run_id"], "executions": kept},
+                      separators=(",", ":")).encode()
+    if len(data) > RETAIN_FILE_BYTES:
+        data = json.dumps({"schema_version": 1, "type": "gate-output.v1",
+                           "run_id": record["run_id"], "executions": [entry]},
+                          separators=(",", ":")).encode()
+    ws.attempts._put(record["run_id"], GATE_OUTPUT_FILE, data, replace=True)
+    return note
+
+
+def _reason(record: dict[str, Any], statuses: list[str], flags: dict[str, bool]) -> str:
+    if record["outcome"] == "passed":
+        return "passed"
+    for status in statuses:
+        if status != "passed":
+            return status
+    if not flags["cleanup_ok"]:
+        return "cleanup-failed"
+    if flags["gate_budget_exhausted"]:
+        return "gate-budget-exhausted"
+    if flags["lock_deadline_passed"]:
+        return "lock-deadline"
+    return "failed"
+
+
+def failure_detail(exc: BaseException) -> str:
+    """An exception as a bounded, masked one-line note for the display."""
+    text = f"{type(exc).__name__}: {exc}"[:200]
+    try:
+        return mask_stream(text.encode("utf-8"), dict(os.environ)).replace("\n", " ")
+    except Exception:  # noqa: BLE001 - the class name alone carries no secret
+        return type(exc).__name__
+
+
+def present(ws: Any, record: dict[str, Any], declared: list[dict[str, Any]],
+            details: list[dict[str, Any]], flags: dict[str, bool]) -> dict[str, Any]:
+    """Mask each whole stream, retain it, then lay out the display."""
+    ran = len(record["commands"])
+    masked: list[dict[str, str]] | None
+    mask_error = ""
+    try:
+        masked = [{name: mask_stream(d.get(name) or b"", dict(os.environ))
+                   for name in ("stdout", "stderr")} for d in details[:ran]]
+    except Exception as exc:  # noqa: BLE001 - no excerpt is safer than an unmasked one
+        masked, mask_error = None, type(exc).__name__
+    retained = False
+    retention = "off"
+    if masked is not None and RETAIN_EXECUTION_BYTES > 0:
+        try:
+            retention = retain(ws, record, retained_entry(record, details[:ran], masked))
+            retained = True
+        except Exception as exc:  # noqa: BLE001 - retention never changes the result
+            retention = "failed: " + failure_detail(exc)
+    elif masked is None:
+        retention = "skipped: masking failed"
+    return build_display(record, declared, details, masked, flags, spec_rel=ws.spec_rel,
+                         retained=retained, retention=retention, mask_error=mask_error)
+
+
+def build_display(
+    record: dict[str, Any], declared: list[dict[str, Any]], details: list[dict[str, Any]],
+    masked: list[dict[str, str]] | None, flags: dict[str, bool], *, spec_rel: str,
+    retained: bool, retention: str, mask_error: str = "",
+) -> dict[str, Any]:
+    """Lay out the display from the record, the details and the masked text. Pure."""
+    ran = len(record["commands"])
+    statuses = [command_status(record["commands"][i] if i < ran else None,
+                               details[i] if i < len(details) else None)
+                for i in range(len(declared))]
+    left = EXCERPT_TOTAL_BYTES
+    rows = []
+    for i, status in enumerate(statuses):
+        row: dict[str, Any] = {"index": i + 1, "status": status}
+        if i < ran:
+            observed, detail = record["commands"][i], details[i]
+            row.update({"exit_code": observed["exit_code"], "seconds": detail.get("seconds"),
+                        "stdout_bytes": len(detail.get("stdout") or b""),
+                        "stderr_bytes": len(detail.get("stderr") or b"")})
+            names = [n for n in ("stdout", "stderr") if detail.get(n)]
+            if names and masked is None:
+                row["excerpt"] = "unavailable"
+                row["excerpt_reason"] = "masking failed: " + mask_error
+            elif names and masked is not None:
+                limit = EXCERPT_PASSED_BYTES if status == "passed" else EXCERPT_FAILED_BYTES
+                lines = EXCERPT_PASSED_LINES if status == "passed" else None
+                share = max(0, min(limit, left)) // len(names)
+                excerpt: dict[str, Any] = {}
+                for name in names:
+                    text, shown, total = tail_excerpt(masked[i][name], share, lines)
+                    left -= len(text.encode())
+                    part: dict[str, Any] = {"text": text}
+                    if shown < total:
+                        part["total_lines"] = total
+                        if retained:
+                            part["more"] = [
+                                "gate-output", spec_rel, "--execution",
+                                record["execution_id"], "--command", str(i + 1),
+                                "--stream", name, "--lines", f"1-{total - shown}"]
+                    excerpt[name] = part
+                row["excerpt"] = excerpt
+        rows.append(row)
+    return {"available": True, "outcome": record["outcome"],
+            "reason": _reason(record, statuses, flags), "retention": retention,
+            "commands": rows}
+
+
+# ── gate-output: slices of retained output ───────────────────────────────────
+
+EXECUTION_ID = re.compile(r"exec-[0-9a-f]{32}")
+SLICE_MIN_BYTES = 2048
+SLICE_MAX_BYTES = 200_000
+
+
+def _store_read(fs: Any, store: Path, name: str, cap: int) -> bytes | None:
+    path = store / name
+    if not os.path.lexists(path):
+        return None
+    return bytes(fs.read_confined_regular_file(store, path, max_bytes=cap))
+
+
+def _cut_row(row: str, room: int) -> str:
+    """Cut *row* so its printed JSON form, with a ``[cut: N bytes]`` note, fits *room*."""
+    whole = len(row.encode("utf-8"))
+    keep = row
+    while True:
+        cut = f"{keep} [cut: {whole - len(keep.encode('utf-8'))} bytes]"
+        over = len(json.dumps(cut).encode()) + 8 - room
+        if over <= 0 or not keep:
+            return cut
+        keep = keep[:max(0, len(keep) - over // 6 - 1)]  # an escape prints as 6 bytes at most
+
+
+def gate_output(ws: Any, execution_id: str, command: int, stream: str, *,
+                lines: tuple[int, int | None] | None = None, tail: int | None = None,
+                max_bytes: int = 12000) -> dict[str, Any]:
+    """Return one slice of a retained, masked gate stream, or why there is none.
+
+    Read-only. States: ``retained`` (with a slice), ``running``, ``interrupted``
+    and ``not-retained``. Line numbers count from the start of the whole stream;
+    lines before ``first_retained_line`` were not kept.
+    """
+    if not EXECUTION_ID.fullmatch(execution_id):
+        raise ExecutionRefused("the execution id must be exec- and 32 lowercase hex digits")
+    approvals = ws.approvals()
+    if not approvals:
+        raise ExecutionRefused("no admitted run holds gate executions")
+    run_id = approvals[0]["run_id"]
+    store = ws.git._store_dir(run_id)
+    fs = _launcher()._supervisor("_supervisor_admission.py").sibling("_file_safety.py")
+    if not os.path.lexists(store):
+        raise ExecutionRefused("the run store is absent")
+    fs.validate_confined_directory(ws.git.hardened.pins.git_dir, store)
+    answer: dict[str, Any] = {"execution_id": execution_id}
+    completed = _store_read(fs, store, execution_id + ".completed.json", 1024 * 1024)
+    if completed is None:
+        started = _store_read(fs, store, execution_id + ".started.json", 1024 * 1024)
+        if started is None:
+            raise ExecutionRefused("the run store holds no such execution")
+        runtime = decode_execution(started).get("runtime") or {}
+        pid, start = runtime.get("supervisor_pid"), runtime.get("supervisor_start")
+        live = isinstance(pid, int) and start is not None and _process_start(pid) == start
+        return {**answer, "state": "running" if live else "interrupted"}
+    record = decode_execution(completed)
+    if not 1 <= command <= len(record["commands"]):
+        raise ExecutionRefused(f"the execution holds no command {command}")
+    try:
+        retained = json.loads(_store_read(fs, store, GATE_OUTPUT_FILE, RETAIN_FILE_BYTES)
+                              or b"{}")
+        entry = next(e for e in retained.get("executions", [])
+                     if e.get("execution_id") == execution_id)
+        streams: Any = next((c.get("streams", {}) for c in entry.get("commands", [])
+                        if c.get("index") == command), {})
+        if not isinstance(streams, dict):
+            raise TypeError("streams")
+    except Exception:  # noqa: BLE001 - a missing or unreadable file retains nothing
+        return {**answer, "state": "not-retained"}
+    if stream not in streams:
+        raise ExecutionRefused(f"command {command} holds no retained {stream}")
+    try:
+        kept = streams[stream]
+        stored = kept["text"]
+        total = kept["total_lines"]
+        if (not isinstance(stored, str) or not isinstance(total, int) or total < 0
+                or kept["digest_check"] not in ("match", "mismatch", "not-checkable")
+                or not isinstance(kept["total_bytes"], int)
+                or not isinstance(kept["whole"], bool)):
+            raise TypeError("retained stream")
+    except Exception:  # noqa: BLE001 - a malformed entry retains nothing usable
+        return {**answer, "state": "not-retained"}
+    # Masked before it was stored; masked again here as defence in depth.
+    text = mask_stream(stored.encode("utf-8"), dict(os.environ))
+    rows = text.split("\n")
+    if rows and rows[-1] == "":
+        rows.pop()
+    offset = max(0, total - len(rows))
+    first_kept = offset + 1
+    if tail is not None:
+        first, last = max(first_kept, total - tail + 1), total
+    else:
+        assert lines is not None
+        first, last = max(lines[0], first_kept), min(lines[1] or total, total)
+    tail_text = "" if lines is None or lines[1] is None else str(lines[1])
+
+    cut = False
+
+    def build(shown: list[str], next_line: int | None) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            **answer, "state": "retained", "command": command, "stream": stream,
+            "total_lines": total, "total_bytes": kept["total_bytes"],
+            "first_retained_line": first_kept, "digest_check": kept["digest_check"],
+            "first": first, "last": first + len(shown) - 1 if shown else None,
+            "whole": (bool(kept["whole"]) and not cut and first == 1
+                      and first + len(shown) - 1 == total),
+            "lines": shown,
+        }
+        if next_line is not None:
+            result["next"] = ["gate-output", ws.spec_rel, "--execution", execution_id,
+                              "--command", str(command), "--stream", stream,
+                              "--lines", f"{next_line}-{tail_text or last}",
+                              "--max-bytes", str(max_bytes)]
+        return result
+
+    def printed(result: dict[str, Any]) -> int:
+        # Measured exactly as the command line prints it.
+        return len(json.dumps(result, indent=2, sort_keys=True).encode()) + 1
+
+    shown: list[str] = []
+    used = printed(build([], last)) + 16
+    number = first
+    while number <= last:
+        row = f"{number}:{rows[number - 1 - offset]}"
+        size = len(json.dumps(row).encode()) + 8  # indent, comma and line feed
+        if used + size > max_bytes:
+            if not shown:
+                # One line larger than the page: show its cut start and move past
+                # it, so ``next`` never repeats a page that cannot grow.
+                shown.append(_cut_row(row, max_bytes - used))
+                cut = True
+                number += 1
+            break
+        shown.append(row)
+        used += size
+        number += 1
+    result = build(shown, number if number <= last else None)
+    while shown and printed(result) > max_bytes:
+        shown.pop()
+        result = build(shown, first + len(shown))
+    return result
 
 
 if __name__ == "__main__":

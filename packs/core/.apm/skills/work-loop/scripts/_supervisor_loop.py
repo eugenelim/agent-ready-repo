@@ -1361,8 +1361,11 @@ def execute_gates(
                     )
             _refuse_protected_change(ws, state)
             try:
-                return {"execution": execution.execute(ws, state, request, ws.attempts.open,
-                                                        sys.modules[__name__], lock_started)}
+                sink: dict[str, Any] = {}
+                record = execution.execute(ws, state, request, ws.attempts.open,
+                                           sys.modules[__name__], lock_started, sink)
+                return {"execution": record, "display": sink.get(
+                    "display", {"available": False, "reason": "not-built"})}
             except _projector.ProjectionRefused as exc:
                 raise Refusal(exc.code, exc.owner, exc.detail) from exc
     except execution.ExecutionRefused as exc:

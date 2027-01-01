@@ -33,6 +33,7 @@ review use the separate numbered review artifacts listed below.
 | `<spec-dir>/delivery/task-corrections.jsonl` | confirmed `report` | yes | Append-only `task-correction.v1` records; matching receipt supersessions append to `evidence.jsonl` in the same commit. |
 | `<spec-dir>/delivery/record-commits.jsonl` | `commit-record` | yes | `record-commit.v1` audits admitted manifest bindings alongside the declared ledger files. |
 | `<git-dir>/agentbundle-supervisor/<run-id>/exec-*.started.json`, `exec-*.completed.json`, `candidate-*.json` | `execute-gates` | no | Gate execution and the frozen Git tree binding. Admission consumes proof through a committed `Supervisor-Gate-Execution` trailer. |
+| `<git-dir>/agentbundle-supervisor/<run-id>/gate-output.json` | `execute-gates` | no | Masked tails of the latest three executions' output, at most 512 KiB of JSON each, written owner-only. Display only: admission never reads it, a missing or corrupt file is replaced, and migration skips it. |
 | `<git-dir>/agentbundle-supervisor/<run-id>/task-correction-request.json` | `correct-task` | no | The pending owner decision; its committed correction closes it. |
 | `.context/reviews/<review-run-id>/<round>-record.md` | `review-artifact.py record` | no | Strict JSON numbered review records, with cumulative budget snapshots. |
 | `<git-dir>/agentbundle-supervisor/<run-id>/review-budget.json` | admission and mutating supervisor steps | no | Current cumulative budget; the first approval commits the admission snapshot. |

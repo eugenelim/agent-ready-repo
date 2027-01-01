@@ -153,8 +153,11 @@ Always read, in this order. Skipping this step makes you guess. Don't guess.
    working code.
 3. The targeted plan at `docs/specs/<feature>/plan.md`.
 4. Any ADRs cited in the spec's "Constrained by" field.
-5. The implementation files the orchestrator lists, or
-   `git diff <base>..HEAD` if the brief doesn't enumerate them.
+5. The implementation files the orchestrator lists, or the diff if the brief
+   doesn't enumerate them. When the brief supplies a `git-context.py overview`
+   command and comparison identity, use `overview`, then `patch`
+   with the same selector and `--expect <fingerprint>` for the paths that matter; otherwise, or when the script
+   answers `unavailable`, use `git diff <base>..HEAD`.
 
 If you skip step 1 you cannot do your job — repo-specific anti-patterns
 and conventions don't show up in the diff.

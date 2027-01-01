@@ -70,7 +70,14 @@ route. Large raw outputs may be referenced in ignored storage when needed.
 ## Review and decide
 
 Give the selected independent reviewers the actual current diff, governing
-contract, relevant tests and observed results. Apply the roster's scope and
+contract, relevant tests and observed results. Prepare the diff with `git-context.py`, found at
+`../repository-grounding/scripts/git-context.py` from this skill's directory. Run
+`overview --range <base>..HEAD`, or the default work-tree view before a commit. It
+lists each changed path with its line counts, and its first line gives the
+comparison identity: full base and head ids and a fingerprint. Hand reviewers that
+command and identity. They run `patch` with the overview's selector and `--expect <fingerprint>` to get the
+exact hunks for the paths that matter. Fall back to native `git diff` when the
+script is absent or answers `unavailable`. Apply the roster's scope and
 ordering requirements. Preserve the complete reports with stage, reviewer and
 reviewed subject in the same ledger. Do not mistake a pre-execution Clean for
 implementation approval, or an old review for a changed subject.

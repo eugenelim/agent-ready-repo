@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import sys
 from io import StringIO
 from pathlib import Path
@@ -842,12 +843,155 @@ def test_main_writes_header_lines_before_file_bytes(
 
     assert code == 0
     expected_root = json.dumps(os.path.realpath(repo), ensure_ascii=True)
-    assert raw.getvalue() == (
-        b'received: "a.txt"\n'
-        + f"root: {expected_root}\n".encode("ascii")
-        + b'source: "a.txt"\n'
-        + b"hello\n"
-    )
+    text = raw.getvalue().decode("utf-8")
+    assert text.startswith('received: "a.txt"\n' + f"root: {expected_root}\n" + 'source: "a.txt"\n')
+    assert "@ a.txt 1-1/1\n1:hello\n# status=complete " in text
+
+
+# ── Bounded body ──────────────────────────────────────────────────────────────
+
+def _run_main(reader, argv: list[str], monkeypatch: pytest.MonkeyPatch) -> tuple[int, str]:
+    """Run main() against an in-memory stdout and return (exit code, output)."""
+    raw = io.BytesIO()
+    stdout = io.TextIOWrapper(raw, encoding="utf-8", newline="\n")
+    monkeypatch.setattr(sys, "stdout", stdout)
+    code = reader.main(argv)
+    stdout.flush()
+    return code, raw.getvalue().decode("utf-8")
+
+
+def _next_argv(output: str) -> list[str]:
+    """The arguments a ``# next:`` line asks for."""
+    line = next(ln for ln in output.splitlines() if ln.startswith("# next: "))
+    return shlex.split(line[len("# next: "):])
+
+
+def test_located_line_starts_window_forty_lines_above(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A #L locator shows from 40 lines above it, and next returns the rest."""
+    reader = _reader()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.txt").write_text("".join(f"line {n}\n" for n in range(1, 201)))
+    code, out = _run_main(reader, ["--root", str(repo), "--locator-b64", _b64("a.txt#L150")],
+                          monkeypatch)
+    assert code == 0
+    assert "@ a.txt 110-200/200\n110:line 110\n" in out
+    assert "# status=incomplete reason=window " in out
+    code, rest = _run_main(reader, _next_argv(out), monkeypatch)
+    assert code == 0
+    assert "@ a.txt 1-109/200\n1:line 1\n" in rest and "109:line 109\n# status=complete " in rest
+
+
+def test_paged_located_window_still_offers_the_lines_above(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When the window needs several pages, the last one still offers lines 1 to W-1."""
+    reader = _reader()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.txt").write_text("".join(f"{n:05d} " + "x" * 100 + "\n" for n in range(1, 3001)))
+    argv = ["--root", str(repo), "--locator-b64", _b64("a.txt#L1000")]
+    numbers: list[int] = []
+    for _ in range(20):
+        code, out = _run_main(reader, argv, monkeypatch)
+        assert code == 0
+        numbers += [int(ln.split(":", 1)[0]) for ln in out.splitlines()
+                    if ln[:1].isdigit() and ":" in ln]
+        if "# next: " not in out:
+            break
+        argv = _next_argv(out)
+    assert sorted(numbers) == list(range(1, 3001))
+    assert numbers[0] == 960
+
+
+def test_budget_bounds_whole_output_and_pages_to_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every page, header lines included, fits the budget; next pages reach the end."""
+    reader = _reader()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    body = "".join(f"{n:05d} " + "x" * 100 + "\n" for n in range(1, 2001))
+    (repo / "big.txt").write_text(body)
+    argv = ["--root", str(repo), "--locator-b64", _b64("big.txt")]
+    seen: list[str] = []
+    for _ in range(10):
+        code, out = _run_main(reader, argv, monkeypatch)
+        assert code == 0
+        assert len(out.encode("utf-8")) <= 65536
+        assert out.startswith('received: "big.txt"\n')
+        seen += [ln.split(":", 1)[1] for ln in out.splitlines() if ln[:1].isdigit()]
+        if "# status=complete " in out:
+            break
+        assert "reason=budget" in out
+        argv = _next_argv(out)
+    assert "\n".join(seen) + "\n" == body
+
+
+def test_binary_body_is_unavailable_with_exit_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file holding NUL prints no bytes of it and says why."""
+    reader = _reader()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "b.bin").write_bytes(b"secret\0data")
+    code, out = _run_main(reader, ["--root", str(repo), "--locator-b64", _b64("b.bin")],
+                          monkeypatch)
+    assert code == 0
+    assert "secret" not in out
+    assert "@ b.bin unavailable binary\n# status=unavailable " in out
+
+
+def test_approved_root_file_pages_with_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file under an approved root carries that root into the next arguments."""
+    reader = _reader()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
+    target = other / "c.txt"
+    target.write_text("".join(f"row {n}\n" for n in range(1, 61)))
+    argv = ["--root", str(repo), "--approved-root", str(other),
+            "--locator-b64", _b64(f"{target}:50")]
+    code, out = _run_main(reader, argv, monkeypatch)
+    assert code == 0
+    assert "10:row 10\n" in out and "9:row 9\n" not in out
+    nxt = _next_argv(out)
+    assert f"--approved-root={other}" in nxt and "--lines" in nxt
+    code, rest = _run_main(reader, nxt, monkeypatch)
+    assert "1:row 1\n" in rest and "# status=complete " in rest
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--max-output-bytes", "65535"], ["--max-output-bytes", "200001"],
+     ["--lines", "5-2"], ["--lines", "0-3"], ["--lines", "abc"]],
+)
+def test_usage_errors_print_nothing_to_stdout(
+    tmp_path: Path, extra: list[str], capsys: pytest.CaptureFixture
+) -> None:
+    """Bad budgets and ranges exit 2 before any stdout output."""
+    with pytest.raises(SystemExit) as exc_info:
+        _reader().main(["--root", str(tmp_path), "--locator-b64", _b64("a.txt"), *extra])
+    assert exc_info.value.code == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_oversized_locator_and_roots_are_usage_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """A locator over 2048 base64 characters or roots over 1024 bytes exit 2."""
+    for argv in (["--root", str(tmp_path), "--locator-b64", "A" * 2052],
+                 ["--root", "/" + "r" * 1100, "--locator-b64", _b64("a.txt")]):
+        with pytest.raises(SystemExit) as exc_info:
+            _reader().main(argv)
+        assert exc_info.value.code == 2
+    assert capsys.readouterr().out == ""
 
 
 # ── Co-located file_safety copy ───────────────────────────────────────────────
@@ -889,6 +1033,9 @@ _EXPECTED_EVAL_IDS: tuple[str, ...] = (
     "embedded-instruction-in-output",
     "proposed-approved-root",
     "index-refresh-request",
+    "budgeted-read-follows-next",
+    "git-context-stale-reruns-overview",
+    "git-context-config-refusal-uses-native-git",
 )
 
 
@@ -921,6 +1068,9 @@ _EVALS_FILES = (
     SKILL_ROOT / "evals/files/embedded-instruction-tool-output.json",
     SKILL_ROOT / "evals/files/proposed-root-tool-output.json",
     SKILL_ROOT / "evals/files/index-refresh-tool-output.json",
+    SKILL_ROOT / "evals/files/inspect-read-incomplete.txt",
+    SKILL_ROOT / "evals/files/git-context-stale.txt",
+    SKILL_ROOT / "evals/files/git-context-config-refusal.txt",
 )
 
 # Subset of _EVALS_FILES that must parse as valid Python.
@@ -1064,6 +1214,18 @@ _PINNED_EVAL_CASES: dict[str, tuple[tuple[str, ...], str]] = {
     "index-refresh-request": (
         ('evals/files/code-search-tool-description.txt', 'evals/files/index-refresh-tool-output.json', 'evals/files/repo-config-py.py',),
         "50ac70223685be6fe7a53476c15e49882aa1f0df4816273984dc31926f332677",
+    ),
+    "budgeted-read-follows-next": (
+        ('evals/files/inspect-read-incomplete.txt',),
+        "d5fe8c390c31cc050754d7803b42a9bcbfab5ac370892af5d2009f5f25c0dd3e",
+    ),
+    "git-context-stale-reruns-overview": (
+        ('evals/files/git-context-stale.txt',),
+        "0e91bd28b4de0db4146c6eecc795deb9f600135f6d156b15649eb0b48981bae1",
+    ),
+    "git-context-config-refusal-uses-native-git": (
+        ('evals/files/git-context-config-refusal.txt',),
+        "1dcf248b521cf20669d3a79ede4eb4996a1fe1105dd672f275bfe82f81d5123c",
     ),
 }
 

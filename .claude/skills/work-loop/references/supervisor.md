@@ -26,7 +26,8 @@ standard library alone (Python 3.11 or later):
 | `next <spec-dir>` | Derives the one current action and answers `{"request": {...}}`, `{"terminal": true}`, or `{"refusal": {...}}`. It also commits a pending controller plan edit and the supervisor's own red proofs and effect intents. |
 | `report <spec-dir> <result.json>` | Admits one result for the current request and answers `{"admitted": "<step>"}`, or refuses and commits nothing from it. |
 | `report <spec-dir> <result.json> --next` | Runs `report`; once the result is admitted, also runs `next` on fresh state in the same call and prints `{"admitted": "<step>", "next": <what `next` prints>}`. It exits as `next` would, 1 when that part refuses. A refused report prints the refusal, exits 1, and leaves the open attempt as it was. |
-| `execute-gates <spec-dir> --request <id>` | Runs the approved commands for the current `implement-task` or `run-gates` issuance and answers `{"execution": {...}}`. Inspect `execution.outcome`; exit 0 alone does not mean the gates passed. See [Observed gates](#observed-gates). |
+| `execute-gates <spec-dir> --request <id>` | Runs the approved commands for the current `implement-task` or `run-gates` issuance and answers `{"execution": {...}, "display": {...}}`. Inspect `execution.outcome`; exit 0 alone does not mean the gates passed. See [Observed gates](#observed-gates). |
+| `gate-output <spec-dir> --execution <id> --command <n> --stream stdout\|stderr` | Returns a slice of one command's retained, masked output. Read-only. See [Observed gates](#observed-gates). |
 | `execute-gates <spec-dir> --request <id> --report <result.json>` | Validates the result first and refuses, running no gate command, unless the open request is `implement-task` and the result is an `implement-task` result naming the current run and that request. It then runs `execute-gates`. A `passed` outcome also runs `report` and prints `{"execution": {...}, "admitted": "<step>"}`; any other outcome prints only the execution, records no report, leaves the issuance open, and exits as plain `execute-gates` does; if `report` then refuses, it prints `{"execution": {...}, "refusal": {...}}` and exits 1, the issuance stays open, and a corrected `report` can follow. |
 | `correct-task <spec-dir> --task <task-id-or-Tn> --reason <text>` | Opens an owner decision for an admitted task; see [Correcting an admitted task](#correcting-an-admitted-task). |
 | `commit-record <spec-dir> --manifest <file>` | Commits the controller's exact declared record bytes plus an audit row; see [Controller record commits](#controller-record-commits). |
@@ -437,7 +438,32 @@ summed running time**, with at most **1 MiB combined stdout and stderr per
 command**. Timeout, output overflow, interruption, or failed cleanup yields
 no passing proof. A normal unexpected exit still allows later commands to run.
 Check `execution.outcome` (`passed` or `failed`); on failure report
-`gate.passed: false` through the existing failure path. The controller inspects a gate
+`gate.passed: false` through the existing failure path.
+
+`display` is a compact view built after the outcome is fixed; it never changes the
+record, the outcome or admission. `display.reason` is `passed`, the first
+non-passing command status, or `cleanup-failed`, `gate-budget-exhausted` or
+`lock-deadline`. Each command has a `status` (`passed`, `failed`, `timed-out`,
+`output-overflow`, `signalled`, `stream-error`, `launch-failed` or `not-run`),
+`exit_code`, `seconds`, stream byte counts and an `excerpt` of the last lines of each
+non-empty stream: at most 512 bytes and 5 lines for a passed command, 4096 bytes
+otherwise, 8192 across the display. Credential-shaped text is replaced with
+`[masked]` over each whole stream before any excerpt; if masking fails, `excerpt` is
+`unavailable`. A failed display prints `{"available": false, "reason": ...}`.
+
+The run store keeps the masked tails of the latest three executions in
+`gate-output.json`. An excerpt that leaves lines out carries `total_lines` and, when
+output was kept, `more`: the arguments for
+
+```bash
+python '<skill-dir>/scripts/work-supervisor.py' gate-output <spec-dir> --execution <id> \
+  --command <n> --stream stdout|stderr [--lines N-M | --tail N] [--max-bytes B]
+```
+
+It answers one JSON object: numbered `lines`, `total_lines`, `first_retained_line`,
+whether the slice is the `whole` stream, the stored `digest_check`, and a `next` when
+more is kept. It reports `running`, `interrupted` or `not-retained` when there is no
+retained stream to slice. It writes nothing. The controller inspects a gate
 execution's outcome before reporting, except through `execute-gates --report`, which
 reports only a passed outcome.
 
