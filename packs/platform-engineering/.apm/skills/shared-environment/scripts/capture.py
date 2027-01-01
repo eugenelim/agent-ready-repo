@@ -420,9 +420,23 @@ def run_capture(
     return r
 
 
-def _call_errors(rows: list, plan: dict) -> list[str]:
+def _ran_as_planned(argv, step: dict) -> bool:
+    """True when a call row's recorded argv is the command the runner builds from `step`: `aws`,
+    its credential and region options, the step's read and args, then `--output json`."""
+    return (
+        isinstance(argv, list)
+        and all(isinstance(x, str) for x in argv)
+        and len(argv) == len(step["args"]) + 9
+        and argv[0] == "aws"
+        and argv[1] == "--profile"
+        and argv[3] == "--region"
+        and argv[5:] == [step["service"], step["verb"], *step["args"], "--output", "json"]
+    )
+
+
+def _call_errors(rows: list, plan: dict, withhold: dict) -> list[str]:
     """One message per call row that is not a read this skill captures in a plan step that says
-    the same.
+    the same, as the runner would have run it.
 
     A message names the chain line and the fault; only the off-list message names the read, and
     only when both its parts match `[a-z0-9-]{2,40}`.
@@ -452,6 +466,11 @@ def _call_errors(rows: list, plan: dict) -> list[str]:
             errors.append(where + "plan step names another read")
         elif not aws.check_step(planned)[0]:
             errors.append(where + "plan step fails the plan check")
+        elif withhold.get(read[0] + " " + read[1]) and has_query_flag(planned["args"]):
+            # --query reshapes the output so a withheld path matches nothing; the runner refuses it
+            errors.append(where + "a read with withheld fields is planned with --query")
+        elif not _ran_as_planned(row.get("argv"), planned):
+            errors.append(where + "recorded command differs from its plan step")
     return errors
 
 
@@ -490,7 +509,7 @@ def seal_capture(
         errors.append("invalid input")
     if checked.info["begin"]["environment"] != settings.get("environment"):
         errors.append("chain.jsonl line 1: environment differs from the profile's")
-    errors += _call_errors(checked.info["rows"], plan)
+    errors += _call_errors(checked.info["rows"], plan, settings.get("withhold") or {})
     if not allow_unscanned:
         for path, text in texts.items():
             for line, step, kind in e.decoded_address_hits(text):

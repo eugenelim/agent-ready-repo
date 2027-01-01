@@ -164,6 +164,8 @@ class SealTimeChecksDocsTests(unittest.TestCase):
             "`withhold_sha256`",
             "letter case",
             "capture allow-list",
+            "may not be planned with `--query`",
+            "recorded `argv` must be the command the runner builds",
             "JSON `\\u` escapes",
             "HTML character references",
             "percent-encoding",

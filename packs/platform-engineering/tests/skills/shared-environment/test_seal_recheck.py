@@ -249,6 +249,57 @@ class AllowListTests(Base):
                     self.line(run, f"call to a read a capture never makes ({service} {verb})"),
                 )
 
+    def test_a_withheld_read_planned_with_query_is_refused(self):
+        # a faulty runner that let --query through: the reshaped output hides the value from the
+        # withheld path, which then counts 0
+        for flag in ("--query", "--que"):
+            with self.subTest(flag=flag):
+                run = self.capture(body(instances(SECRET, "x")))
+                name = self.calls(run)[0]["stdout_file"]
+                query = [flag, "Reservations[].Instances[].Description"]
+
+                def plan(p, query=query):
+                    p["steps"][0]["args"] = p["steps"][0]["args"] + query
+
+                def rows(all_rows, query=query):
+                    call = [x for x in all_rows if x["kind"] == "call"][0]
+                    call["argv"] = call["argv"][:-2] + query + call["argv"][-2:]
+                    call["withheld"] = [{"path": DESC, "count": 0}]
+
+                rewrite_chain(
+                    run,
+                    rows,
+                    outputs={name: json.dumps({"d": [SECRET]}).encode()},
+                    plan_edit=plan,
+                )
+                self.assertTrue(v.verify_capture(run, profile=self.sealing_profile()).ok)
+                errors = self.refused(self.seal(run), SECRET)
+                self.assertEqual(
+                    errors, self.line(run, "a read with withheld fields is planned with --query")
+                )
+
+    def test_a_recorded_command_that_differs_from_its_plan_step_is_refused(self):
+        def swap(argv):
+            return argv[:5] + ["secretsmanager", "get-secret-value"] + argv[7:]
+
+        for label, change in (
+            ("another read", swap),
+            ("extra arg", lambda argv: argv[:-2] + ["--max-items", "1"] + argv[-2:]),
+            ("no output option", lambda argv: argv[:-2]),
+            ("not a list", lambda argv: " ".join(argv)),
+        ):
+            with self.subTest(label):
+                run = self.plain(body(instances("x")))
+                argv = self.calls(run)[0]["argv"]
+                errors = self.refused_after(run, argv=change(argv))
+                self.assertEqual(
+                    errors, self.line(run, "recorded command differs from its plan step")
+                )
+        run = self.plain(body(instances("x")))
+        rewrite_chain(run, lambda rows: [x for x in rows if x["kind"] == "call"][0].pop("argv"))
+        errors = self.refused(self.seal(run, paths=()))
+        self.assertEqual(errors, self.line(run, "recorded command differs from its plan step"))
+
     def test_a_read_that_is_not_a_name_is_shown_as_a_placeholder(self):
         run = self.plain(body(instances("x")))
         errors = self.refused_after(run, service="Bad_Read", verb="x" * 41)

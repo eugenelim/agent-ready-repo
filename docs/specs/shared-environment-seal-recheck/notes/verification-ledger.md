@@ -48,7 +48,9 @@ Each mutant applied to the source, `test_seal_recheck.py` run, source restored. 
 | Profile digest | `ProfileTests::test_a_profile_that_sets_withhold_field_for_a_run_that_has_none_is_refused`, `::test_a_profile_whose_withhold_digest_differs_is_refused`, `::test_a_profile_with_none_for_a_run_that_withheld_is_refused` |
 | Allow-list check | `AllowListTests::test_a_call_row_for_a_read_off_the_allow_list_is_refused_with_its_line`, `::test_a_missing_or_unusable_step_is_refused`, `::test_a_plan_step_that_fails_the_plan_check_is_refused`, `::test_a_read_that_is_not_a_name_is_shown_as_a_placeholder`, `::test_a_step_that_names_another_read_is_refused`, `::test_an_off_list_read_is_refused_with_and_without_allow_unscanned` |
 | Decoding scan | `DecodingTests::test_a_line_that_one_more_pass_would_still_change_is_refused_as_still_encoded`, `::test_allow_unscanned_skips_the_decoded_scan_and_the_scan_finds_it_without`, `::test_an_encoded_public_address_is_refused_at_its_decoding_step` |
-| Still-encoded rule | `DecodingTests::test_a_line_that_one_more_pass_would_still_change_is_refused_as_still_encoded` |
+| Still-encoded rule | `DecodingTests::test_a_line_that_one_more_pass_would_still_change_is_refused_as_still_encoded`; both subtests of `DecodingTests::test_a_second_html_layer_written_with_amp_before_a_hash_is_still_encoded` |
+| Withheld-read `--query` check | `AllowListTests::test_a_withheld_read_planned_with_query_is_refused` (both subtests) |
+| Recorded-command check | `AllowListTests::test_a_recorded_command_that_differs_from_its_plan_step_is_refused` (all five cases) |
 | Legacy-name skip (`html.unescape` used directly) | `DecodingTests::test_text_that_decodes_to_no_public_address_seals` |
 | `&amp` before `#` (and, separately, `&AMP`) | `DecodingTests::test_a_second_html_layer_written_with_amp_before_a_hash_is_still_encoded` (the `&AMP` subtest for the second) |
 
@@ -63,3 +65,9 @@ The tests were written after the production code; these mutants are the red evid
 - The gate chain's pack-test shape check refused a `__main__` guard in the new test module; it was removed.
 
 AC1–AC7 rest on `test_seal_recheck.py` and the existing seal, verify and withholding suites; AC8 on the mutant table above; AC9 on the `test_skill_text.py` pin; AC10 on the eval query; AC11 on the gates above.
+
+## PR review (2027-01-01)
+
+- Downstream adversarial review of head `6bcf256eb`: 1 Blocker, 2 Concerns, 1 Nit; leak scan clean. Blocker: a withheld read planned with `--query` sealed its value, because the reshaped output made the withheld path match nothing and `_call_errors` checked only `check_step`. Concern: a call row's recorded `argv` was never checked, so a chain recording a denied read under an allowed `service`/`verb` sealed. Concern: Testing Strategy said red first while the tests came after the code. Nit: the still-encoded mutant's red list was incomplete. All sustained. Disposition: `_call_errors` refuses a withheld read whose plan step carries `--query` or a prefix, and a row whose `argv` is not the command the runner builds from its plan step; AC4 and AC8 amended within the Outcome's "a call to a read the skill never captures" (amendment recorded here, no scope change beyond the Outcome); Testing Strategy records the tests-after-code mode with mutants as the red evidence; mutant table completed. The local count in the PR body was 822 with `tools/test_build_gate_chain.py` included; the reviewer's 821 plus 1 skipped is the same set.
+- Security round 5 (PR fixes): Clean — ready to commit.
+- Gates after the PR fixes (2027-01-01): `test_seal_recheck.py` 33 passed, 41 subtests (also on Python 3.11); shared-environment, roster and gate-chain 824 passed, 1,044 subtests, 132 s; lint and changelog validate exit 0; `make precheck` with tests exit 0 (7,051 passed, 1,024 subtests, 317 s).
