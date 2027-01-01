@@ -55,29 +55,33 @@ def _exclusive(path: Path, data: bytes) -> None:
         raise
 
 
-def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
+def _exclusive_at(dirfd: int, name: str, data: bytes) -> int:
     """Create `name` inside the folder `dirfd` names, write `data`, and leave it read-only. The
-    file is made and changed only through its own descriptor, never by path. Returns the file's
-    device and inode."""
+    file is made and changed only through its own descriptor, never by path. Returns that
+    descriptor, still open: while it is open the file's inode number cannot be reused, so the
+    caller can later prove a name still shows this file. The caller closes it."""
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dirfd)
     try:
-        made = os.fstat(fd)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view) :]
+        os.fsync(fd)
+        os.fchmod(fd, 0o400)
+        return fd
     except BaseException:
-        os.close(fd)
-        raise  # the name stays: without its identity it cannot be proved ours
-    identity = (made.st_dev, made.st_ino)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-            os.fchmod(stream.fileno(), 0o400)
-        return identity
-    except BaseException:
-        now = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
-        if (now.st_dev, now.st_ino) == identity:  # only the file this call made goes
-            os.unlink(name, dir_fd=dirfd)
+        try:
+            if _shows(dirfd, name, fd):  # only the file this call made goes
+                os.unlink(name, dir_fd=dirfd)
+        finally:
+            os.close(fd)
         raise
+
+
+def _shows(dirfd: int, name: str, fd: int) -> bool:
+    """True when `name` in the folder `dirfd` is the file open as `fd`."""
+    made = os.fstat(fd)
+    now = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+    return (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino)
 
 
 def _seal_contents(
@@ -222,18 +226,23 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
                 report = _may_remain(refused())
                 report.errors.append(NOT_NEW_FOLDER)
                 return report
-            # The files this call created, with device and inode: the only ones it may remove.
-            written: list[tuple[str, tuple[int, int]]] = []
+            # The files this call created, each held open until clean-up: the only ones it may
+            # remove.
+            written: list[tuple[str, int]] = []
             try:
-                for name, value in contents.items():
-                    written.append((name, _exclusive_at(dirfd, name, value)))
-                os.fchmod(dirfd, 0o500)
-                report = e.verify_seal(root)  # reads by path
-            except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
-                report = refused()
-            if not report.ok and not _discard(parentfd, root.name, dirfd, identity, written):
-                _may_remain(report)
-            return report
+                try:
+                    for name, value in contents.items():
+                        written.append((name, _exclusive_at(dirfd, name, value)))
+                    os.fchmod(dirfd, 0o500)
+                    report = e.verify_seal(root)  # reads by path
+                except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
+                    report = refused()
+                if not report.ok and not _discard(parentfd, root.name, dirfd, identity, written):
+                    _may_remain(report)
+                return report
+            finally:
+                for _, fd in written:
+                    os.close(fd)
         finally:
             os.close(dirfd)
     finally:
@@ -257,10 +266,11 @@ def _discard(
     name: str,
     dirfd: int,
     identity: tuple[int, int],
-    written: list[tuple[str, tuple[int, int]]],
+    written: list[tuple[str, int]],
 ) -> bool:
     """Remove the folder `name` this call made and the files it wrote; True when the folder is
-    gone. Files go by name through the folder's own descriptor. The name is removed only while it
+    gone. `written` pairs each written name with its still-open descriptor. Files go by name
+    through the folder's own descriptor. The folder name is removed only while it
     still shows the kept device and inode. Residual gap: it could be swapped between that check
     and the rmdir, but rmdir takes only an empty folder, so the worst case is an empty folder.
     With nothing written, the folder's mode and entries are never changed. A written name that no
@@ -269,12 +279,12 @@ def _discard(
         kept = False
         if written:
             os.fchmod(dirfd, 0o700)
-            for entry, made in written:
+            for entry, fd in written:
                 try:
-                    now = os.stat(entry, dir_fd=dirfd, follow_symlinks=False)
+                    same = _shows(dirfd, entry, fd)
                 except FileNotFoundError:
                     continue
-                if (now.st_dev, now.st_ino) != made:
+                if not same:
                     kept = True  # residual gap: a swap between this stat and the unlink
                     continue
                 os.unlink(entry, dir_fd=dirfd)

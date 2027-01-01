@@ -287,13 +287,40 @@ class SealCleanupTests(Base):
                 os.rmdir(path, dir_fd=kwargs.get("dir_fd"))
                 _make(self.dest)
 
-            with self.subTest(make=make), patch.object(envwrite.os, "mkdir", swapping_mkdir):
-                r = self.seal()
-            self.assertIn(MAY_REMAIN, r.errors)
-            self.assertIn(NOT_NEW, r.errors)
-            self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o750)
-            self.assertEqual(list(other.iterdir()), [])
-            self.dest.unlink()
+            with self.subTest(make=make):
+                with patch.object(envwrite.os, "mkdir", swapping_mkdir):
+                    r = self.seal()
+                self.dest.unlink()
+                self.assertIn(MAY_REMAIN, r.errors)
+                self.assertIn(NOT_NEW, r.errors)
+                self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o750)
+                self.assertEqual(list(other.iterdir()), [])
+
+    def test_written_files_stay_open_until_clean_up(self) -> None:
+        """An open file's inode number cannot be reused, so a file deleted and made again under a
+        written name can never show the identity clean-up compares."""
+        real = envwrite._exclusive_at
+        held: list[tuple[str, int]] = []
+        checked: list[str] = []
+
+        def recording(dirfd, name, data):
+            fd = real(dirfd, name, data)
+            held.append((name, fd))
+            return fd
+
+        def check(root: Path) -> None:
+            for name, fd in held:
+                self.assertEqual(os.fstat(fd).st_ino, (root / name).stat().st_ino)
+                checked.append(name)
+
+        with patch.object(envwrite, "_exclusive_at", recording):
+            r = self.refuse_with(check)
+        self.assertEqual(r.errors, ["invalid seal"])
+        self.assertEqual(sorted(checked), sorted(n for n, _ in held))
+        self.assertGreaterEqual(len(held), 4)
+        for _, fd in held:
+            with self.assertRaises(OSError):
+                os.fstat(fd)
 
     def test_a_write_error_never_removes_a_file_put_over_the_name_being_written(self) -> None:
         real_fsync = os.fsync
