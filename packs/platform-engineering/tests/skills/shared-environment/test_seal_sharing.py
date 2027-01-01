@@ -221,6 +221,27 @@ class SealCleanupTests(Base):
     def test_a_swapped_folder_of_another_owner_is_not_touched(self) -> None:
         self.assert_refused_untouched(self.swap_after_mkdir(0o700, uid_shift=1), 0o700, [])
 
+    def test_a_listing_error_never_changes_a_swapped_folder_that_is_not_empty(self) -> None:
+        self.addCleanup(lambda: self.dest.chmod(0o700))
+        with patch.object(envwrite, "_is_empty", side_effect=OSError):
+            r = self.swap_after_mkdir(0o500, content=True)
+        self.assertEqual(r.errors, ["invalid input", MAY_REMAIN])
+        self.assertEqual(stat.S_IMODE(self.dest.stat().st_mode), 0o500)
+        self.assertEqual([p.name for p in self.dest.iterdir()], ["keep"])
+        self.assertEqual((self.dest / "keep").read_bytes(), b"keep")
+
+    def test_a_listing_error_never_removes_a_folder_swapped_in_after_the_check(self) -> None:
+        def swap_then_fail(dirfd):
+            self.dest.rename(self.root / "moved")
+            self.dest.mkdir(mode=0o700)
+            raise OSError
+
+        with patch.object(envwrite, "_is_empty", swap_then_fail):
+            r = self.seal()
+        self.assertEqual(r.errors, ["invalid input", MAY_REMAIN])
+        self.assertTrue(self.dest.is_dir())
+        self.assertTrue((self.root / "moved").is_dir())
+
     def test_a_link_or_file_swapped_in_after_mkdir_is_not_the_new_folder(self) -> None:
         other = self.root / "other"
         other.mkdir(mode=0o750)
@@ -366,6 +387,48 @@ class ParityTests(Base):
                 path = self.events(principal="arn:aws:iam::111111111111:" + user)
                 r = parity.parity(path, self.run, "observer-role")
                 self.assertEqual(r.errors, ["no event matches the observer tag"])
+
+    def lookup_events(self, names=("GetCallerIdentity", "DescribeInstances")):
+        """Write events in the `aws cloudtrail lookup-events` shape: `Username` holds only the
+        session name and the role ARN is only in `CloudTrailEvent.userIdentity.arn`."""
+        arn = "arn:aws:sts::111111111111:assumed-role/observer-role/s"
+        inner = {"userIdentity": {"type": "AssumedRole", "arn": arn}}
+        rows = [
+            {
+                "EventId": str(i),
+                "EventName": n,
+                "Username": "s",
+                "CloudTrailEvent": json.dumps({**inner, "eventName": n}),
+            }
+            for i, n in enumerate(names)
+        ]
+        return self.write("events.json", json.dumps({"Events": rows}).encode())
+
+    def test_the_role_in_the_cloudtrail_event_alone_matches(self) -> None:
+        r = parity.parity(self.lookup_events(), self.run, "observer-role")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.warnings, [])
+
+    def test_a_call_outside_capture_is_found_from_the_cloudtrail_event_alone(self) -> None:
+        path = self.lookup_events(names=("GetCallerIdentity", "DescribeInstances", "DeleteBucket"))
+        r = parity.parity(path, self.run, "observer-role")
+        self.assertEqual(r.errors, ["observer events outside capture"])
+        self.assertEqual(r.info["findings"], [{"event_id": "2", "event_name": "DeleteBucket"}])
+
+    def test_the_role_in_a_records_user_identity_alone_matches(self) -> None:
+        arn = "arn:aws:sts::111111111111:assumed-role/observer-role/s"
+        rows = [
+            {
+                "eventID": str(i),
+                "eventName": n,
+                "userIdentity": {"type": "AssumedRole", "arn": arn},
+            }
+            for i, n in enumerate(("GetCallerIdentity", "DescribeInstances", "DeleteBucket"))
+        ]
+        path = self.write("events.json", json.dumps({"Records": rows}).encode())
+        r = parity.parity(path, self.run, "observer-role")
+        self.assertEqual(r.errors, ["observer events outside capture"])
+        self.assertEqual(r.info["findings"], [{"event_id": "2", "event_name": "DeleteBucket"}])
 
     def test_no_match_is_fine_when_the_chain_has_no_call_or_identity_row(self) -> None:
         (self.run / "chain.jsonl").write_text(json.dumps({"kind": "start"}) + "\n")

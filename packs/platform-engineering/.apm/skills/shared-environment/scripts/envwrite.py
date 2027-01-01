@@ -247,12 +247,14 @@ def _discard(
     """Remove the folder `name` this call made and the files it wrote; True when the folder is
     gone. Files go by name through the folder's own descriptor. The name is removed only while it
     still shows the kept device and inode. Residual gap: it could be swapped between that check
-    and the rmdir, but rmdir takes only an empty folder, so the worst case is an empty folder."""
+    and the rmdir, but rmdir takes only an empty folder, so the worst case is an empty folder.
+    With nothing written, the folder's mode and entries are never changed."""
     try:
-        os.fchmod(dirfd, 0o700)
-        for entry in written:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(entry, dir_fd=dirfd)
+        if written:
+            os.fchmod(dirfd, 0o700)
+            for entry in written:
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(entry, dir_fd=dirfd)
         found = os.stat(name, dir_fd=parentfd, follow_symlinks=False)
         if not stat.S_ISDIR(found.st_mode) or (found.st_dev, found.st_ino) != identity:
             return False
