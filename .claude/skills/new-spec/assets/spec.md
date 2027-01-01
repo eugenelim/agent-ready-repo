@@ -113,7 +113,7 @@ exit never passes. See work-loop/references/supervisor.md, Observed gates.
 
 ### Always do
 
-<!-- Defaults the agent applies without asking. -->
+<!-- Defaults the agent applies without asking. Write `none beyond effective AGENTS.md` when the repository guidance already covers them. -->
 
 -
 -
@@ -121,7 +121,7 @@ exit never passes. See work-loop/references/supervisor.md, Observed gates.
 
 ### Ask first
 
-<!-- Changes that need human sign-off before proceeding. -->
+<!-- Changes that need human sign-off before proceeding. Write `none beyond effective AGENTS.md` when the repository guidance already covers them. -->
 
 -
 -
