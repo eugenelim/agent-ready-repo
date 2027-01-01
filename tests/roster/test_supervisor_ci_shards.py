@@ -405,3 +405,22 @@ def test_a_manual_run_can_force_every_supervisor_suite(workflow: str) -> None:
     """workflow_dispatch is the documented route to run the suites when a skip is in doubt."""
     on_block = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", _workflow(workflow))
     assert on_block and re.search(r"^  workflow_dispatch:", on_block.group(1), flags=re.M)
+
+
+# ── Stale pull-request runs: a new commit cancels the older run of the same PR ──
+
+
+@pytest.mark.parametrize(("workflow", "prefix"), [
+    ("build-check-windows.yml", "build-check-windows"),
+    ("catalogue-tooling-ci-gates.yml", "catalogue-tooling-ci-gates"),
+    ("docs.yml", "docs"),
+])
+def test_a_new_pull_request_commit_cancels_only_that_pull_requests_older_run(
+    workflow: str, prefix: str
+) -> None:
+    text = _workflow(workflow)
+    assert (
+        "\nconcurrency:\n"
+        f"  group: {prefix}-${{{{ github.event_name == 'pull_request' && github.ref || github.run_id }}}}\n"
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"
+    ) in text

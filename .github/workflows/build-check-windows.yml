@@ -66,6 +66,15 @@ on:
 permissions:
   contents: read
 
+# A new commit on a pull request cancels that pull request's older, now-stale run,
+# so superseded runs cannot pile up in the shared runner queue. Every other event
+# gets its own group (github.run_id), so a push to main is never cancelled. Do NOT
+# use github.head_ref: it is fork-supplied, so two fork PRs on the same branch
+# name would share a group. Same shape as build-check.yml.
+concurrency:
+  group: build-check-windows-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   agentbundle-windows:
     name: AgentBundle compatibility (windows)
