@@ -1,0 +1,21 @@
+# Verification ledger: lean-spec-ceremony
+
+- Base freshness: `check-base-freshness.py` → ok (head current with origin/HEAD).
+- Mode: full — edits change what a reviewer finding may block and what counts as clean (authority or gate in agent guidance). Reviewers: shaping-reviewer (spec), adversarial-reviewer (always). security-reviewer not selected: no tool, permission, untrusted-input or data-handling change. quality-engineer not selected: not high-risk under `review-rules.json`.
+- Owner decision: derive the spec class from protected classes and `Shape: mixed`; no `Tier:` header.
+- T1 red: `test_lean_spec_ceremony.py` 10 failed before guidance edits.
+- Shaping review round 1 (spec mode, untracked draft): 11 findings, all accepted. Dispositions: F2 demote-the-claim — all ten ACs were sentence-presence rules, moved to plan Design + T1 content pins, spec now `Acceptance Criteria: none`; F7 moot by F2. F1 repair — prune no longer reuses `cheap-with-an-oracle`. F3 repair — Ask first rescoped to pinned bytes; owner's request settles the 5a/round-cap rule changes. F4 repair — real Always do entry. F5 repair — class decided by protected `Risk triggers:` tokens or `Shape: mixed`. F6 repair — review-repair limit admits shared-substrate consumer classes. F8 repair — suppression framed to function-level helpers, fewer than three call sites in diff + touched code; structural stays surfaced. F9, F10, F11 repair.
+- Review round 1 (subject: draft): 11 supported.
+- Shaping review round 2 (spec mode, rewritten draft): F1–F8 of round 1 confirmed resolved; 5 new findings. Dispositions: R2-1 repair — Never do scoped to the three relaxations, Outcome corrected, token list single-homed in Proportionality. R2-2 repair — step 3a relaxation names what is skipped (role-by-role assessment); owner's request (item 4 of the analysis) covers 3a. R2-3 repair — missing `Risk triggers:` is complex, missing `Shape:` is not. R2-4 route — Check 5 alignment is owner-requested scope; Outcome now names it. R2-5 repair — Testing Strategy requires one test per Design rule.
+- Review round 2 (subject: rewritten draft): 5 supported.
+- Shaping review round 3 (delta): R2-1..R2-3 resolved; 2 findings. R3-1 repair — not the proposed fix (it would contradict the spec-status lint's ship-transition rule); (c)'s legal historical marker is scoped to specs already `Shipped` on the base, so (b) and (c) no longer overlap. R3-2 repair — one test per Design bullet asserting every rule it names, in spec and plan.
+- Review round 3 (subject: delta): 2 supported.
+- Shaping review round 4 (delta): R3-1 and R3-2 resolved; 2 findings in plan Design working material, both repaired as prescribed (clause moved, duplicate cut). Nonmaterial pre-seal correction to plan working material; no redispatch per new-spec step 6. Shaping review closed.
+- Review round 4 (subject: delta): 2 supported.
+- T1 green: test_lean_spec_ceremony.py 10 passed; new-spec suites, test_shaping_review_contract.py, test_reviewer_project_knowledge_boundary.py: 362 passed total.
+- Authorization: the owner's request in this session authorizes the change and its scope; the session route adds no second approval ceremony. Spec status `Shipped`, plan `Done` with this PR.
+- Adversarial review round 1 (mixed mode, uncommitted diff): 5 findings, all accepted and repaired. A1 — pins strengthened; 7 rule deletions in a scratch copy each turned the suite red. A2 — status headers moved. A3 — class decided from headers known when a relaxed step runs; a later change to complex reruns skipped 3a/5a work. A4 — `## Session authoring` extends the review-repair limit and deletion pass to session-route reviews. A5 — step 7 points to the standard-spec two-round cap after its pinned three-pass sentence.
+- Review round 1 (adversarial, subject: uncommitted diff): 5 supported.
+- Adversarial review round 2 (delta): A1–A5 resolved; 2 Concerns, both repaired. B1 — `## Session authoring` and `## Proportionality` name step 7's rule by its title; the test pins title and reference. B2 — reclassification to complex at any point before approval reruns skipped 3a/5a work and restores the three-round cap.
+- Review round 2 (adversarial, subject: delta): 2 supported.
+- Adversarial review round 3 (delta): Clean — ready to commit.
