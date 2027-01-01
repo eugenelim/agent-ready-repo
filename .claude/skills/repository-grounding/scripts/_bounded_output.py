@@ -353,10 +353,10 @@ def _safe_override_path(value: str | None) -> Path | None:
 
     The XDG base-directory rules ignore a relative value, and Git does the same.
     """
-    if not value or "\0" in value or not os.path.isabs(value):
+    if not value or "\0" in value:
         return None
     path = Path(value)
-    return None if ".." in path.parts else path
+    return path if path.is_absolute() and ".." not in path.parts else None
 
 
 def user_values(root: Path) -> dict[str, list[str]]:
