@@ -303,8 +303,9 @@ def _discard(
                 except OSError:  # a link or other non-file now holds the name
                     same = False
                 if not same:
-                    kept = True  # residual gap: a swap between this stat and the unlink
+                    kept = True
                     continue
+                # Residual gap: the name could be swapped between `_still_ours` and this unlink.
                 os.unlink(entry, dir_fd=dirfd)
         if kept:
             return False

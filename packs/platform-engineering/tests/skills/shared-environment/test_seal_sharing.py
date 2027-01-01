@@ -309,6 +309,23 @@ class SealCleanupTests(Base):
         self.assertIn(MAY_REMAIN, r.errors)
         self.assertEqual((self.dest / "note.txt").read_bytes(), b"HELLO\n")
 
+    def test_a_link_put_over_a_written_name_is_never_removed(self) -> None:
+        outside = self.root / "outside-file"
+        outside.write_bytes(b"outside")
+        outside.chmod(0o640)
+
+        def link(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "note.txt").unlink()
+            (root / "note.txt").symlink_to(outside)
+
+        r = self.refuse_with(link)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertTrue((self.dest / "note.txt").is_symlink())
+        self.assertEqual(os.readlink(self.dest / "note.txt"), str(outside))
+        self.assertEqual(outside.read_bytes(), b"outside")
+        self.assertEqual(stat.S_IMODE(outside.stat().st_mode), 0o640)
+
     def test_a_copy_with_the_same_bytes_put_over_a_written_name_is_never_removed(self) -> None:
         def copy(root: Path) -> None:
             root.chmod(0o700)
