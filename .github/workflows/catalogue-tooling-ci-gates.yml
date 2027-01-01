@@ -35,9 +35,21 @@ on:
       - 'llms.txt'
   push:
     branches: [main]
+  # A manual run on any branch runs every supervisor suite (the relevance script
+  # reads true for any event but pull_request): use it when a skip is in doubt.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new commit on a pull request cancels that pull request's older, now-stale run,
+# so superseded runs cannot pile up in the shared runner queue. Every other event
+# gets its own group (github.run_id), so a push to main is never cancelled. Do NOT
+# use github.head_ref: it is fork-supplied, so two fork PRs on the same branch
+# name would share a group. Same shape as build-check.yml.
+concurrency:
+  group: catalogue-tooling-ci-gates-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
@@ -231,6 +243,34 @@ jobs:
           PYTHONIOENCODING: "utf-8"
         run: python -m pytest packs/core/tests/hooks/ -q
 
+  # ── Supervisor relevance: skip the supervisor suites on pull requests that cannot change them ──
+  # tools/supervisor_ci_relevance.py reads the pull request's diff and prints
+  # supervisor=true|false. Its list holds every path a supervisor job's commands read;
+  # tests/roster/test_supervisor_ci_shards.py checks the list covers every test file
+  # the jobs run. A job below skips only when this job succeeded AND reported false:
+  # any other event, an unreadable diff, or a failed or cancelled decision runs them.
+  # spec: docs/specs/supervisor-ci-path-relevance/spec.md
+  supervisor-changes:
+    name: "Gate A-supervisor — decide whether this pull request can change the supervisor"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      supervisor: ${{ steps.decide.outputs.supervisor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full history (trees only) so the diff reaches the pull request's merge-base.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Decide whether the supervisor suites must run
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/supervisor_ci_relevance.py --event "$EVENT_NAME" --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   # ── Gate A-supervisor: work-loop execution supervisor integration suites ──
   # These suites drive whole git-backed supervisor runs; the crash corpus alone is
   # about 190 of them. That does not fit Gate A-packs' 15-minute budget, so they
@@ -245,6 +285,8 @@ jobs:
   # together list every supervisor suite once.
   supervisor-integration:
     name: "Gate A-supervisor — the core suites"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: prior core suites about 8 min (six measured at 307 s); candidate/migration suites passed locally in about 4 min but are not CI-timed; timeout 30 min.
     timeout-minutes: 30
@@ -287,6 +329,8 @@ jobs:
 
   supervisor-integration-product:
     name: "Gate A-supervisor — the product-ref and step-loop suites"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: about 13 min: prior suites 669 s plus publication 93 s locally; timeout 30 min.
     timeout-minutes: 30
@@ -312,6 +356,8 @@ jobs:
 
   supervisor-integration-concurrent:
     name: "Gate A-supervisor — the concurrent-path suites"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: about 11 min: gates5 timed all four suites, 50, 229, 113 and 255 s (646 s); timeout 30 min.
     timeout-minutes: 30
@@ -338,6 +384,8 @@ jobs:
 
   supervisor-integration-launcher:
     name: "Gate A-supervisor — the launcher and unsafe-host suites"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: about 5 min: gates5 timed both suites, 239 s for the launcher suite and 12 s for the unsafe-host suite; timeout 30 min.
     timeout-minutes: 30
@@ -362,6 +410,8 @@ jobs:
 
   supervisor-integration-records:
     name: "Gate A-supervisor — the concurrency-records and loop-cost suites"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: about 8 min: gates5 timed the records suite at 129 s, and the four loop-cost suites took 316 s locally on 2026-12-18; timeout 30 min.
     timeout-minutes: 30
@@ -389,6 +439,8 @@ jobs:
 
   supervisor-integration-permutations:
     name: "Gate A-supervisor — the permutation corpus"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     # Budget: about 7 min: gates5 timed 406 s; one module-scoped fixture builds the whole corpus, so it cannot be sharded and has the one larger timeout; timeout 45 min.
     timeout-minutes: 45
@@ -412,6 +464,8 @@ jobs:
 
   supervisor-integration-corpus:
     name: "Gate A-supervisor — execution supervisor crash corpus (${{ matrix.shard }})"
+    needs: supervisor-changes
+    if: ${{ !cancelled() && (needs.supervisor-changes.result != 'success' || needs.supervisor-changes.outputs.supervisor != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:

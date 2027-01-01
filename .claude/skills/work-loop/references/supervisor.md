@@ -34,6 +34,12 @@ standard library alone (Python 3.11 or later):
 | `status <spec-dir> [--json] [--check]` | View (also reclaims orphan gate processes and scratch): run, stage, retry count and cap, readiness, task list with completion and failed attempts, the current request, and any refusal. The run and readiness include `review_budget`; a non-terminal run also prints `run_store` and `worktree_removal_warning`. With `--check`: exit 0 when the run is sound or terminal, 1 on a refusal, 3 when the retry cap is reached on a run that is not terminal (this wins over 1). |
 | `resolve-effect <spec-dir> --operation <key> --decision effect-confirmed\|do-not-retry\|retry-authorized --authority-ref effect-authority[:<hex>]` | Records a named human's decision about an external effect whose outcome could not be established. |
 
+`--json` goes after the verb on every verb. It is accepted and changes nothing,
+since every verb already prints one JSON object. Separately,
+`status`, `next` and the `next` part of `report --next` carry a `route` field
+naming the next action; its strings are the routing table in session-resumption.md
+([link](session-resumption.md)).
+
 Each action a procedure engine would own has one home among these verbs:
 
 | Action | Verb |

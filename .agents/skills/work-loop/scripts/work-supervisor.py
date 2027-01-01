@@ -8,16 +8,20 @@ Usage, from the repository root:
         --review-authority-ref plan-reviewer[:<hex>]
     work-supervisor.py start ... [--launcher-sha256 <hex> --launcher <path>]
     work-supervisor.py execute-gates <spec-dir> --request <id> [--report <result.json>]
+    work-supervisor.py commit-record <spec-dir> --manifest <file>
+    work-supervisor.py correct-task <spec-dir> --task <task> --reason <text>
     work-supervisor.py run-concurrent <spec-dir> --request <id>
     work-supervisor.py park <spec-dir> --gate spec-approved|plan-approved \\
         --intent code|spec-plan --code-trust trusted|untrusted
     work-supervisor.py gates
     work-supervisor.py next <spec-dir>
     work-supervisor.py report <spec-dir> <result.json> [--next]
-    work-supervisor.py status <spec-dir> [--json] [--check]
+    work-supervisor.py status <spec-dir> [--check]
     work-supervisor.py resolve-effect <spec-dir> --operation <key> \\
         --decision effect-confirmed|do-not-retry|retry-authorized \\
         --authority-ref effect-authority[:<hex>]
+
+Every verb also accepts ``--json`` after the verb; it changes nothing.
 
 Every verb prints one JSON object. A refusal, including a Git or run-lock
 failure, prints ``{"refusal": {"code", "owner", "detail"}}``. Exit codes: 0
@@ -585,7 +589,7 @@ def _parser() -> argparse.ArgumentParser:
     park.add_argument("--gate", required=True, choices=("spec-approved", "plan-approved"))
     park.add_argument("--intent", required=True, choices=("code", "spec-plan"))
     park.add_argument("--code-trust", required=True, choices=("trusted", "untrusted"))
-    verbs.add_parser("gates")
+    gates = verbs.add_parser("gates")
     execution = verbs.add_parser("execute-gates")
     execution.add_argument("spec_dir")
     execution.add_argument("--request", required=True)
@@ -600,7 +604,8 @@ def _parser() -> argparse.ArgumentParser:
     concurrent = verbs.add_parser("run-concurrent")
     concurrent.add_argument("spec_dir")
     concurrent.add_argument("--request", required=True)
-    verbs.add_parser("next").add_argument("spec_dir")
+    nxt = verbs.add_parser("next")
+    nxt.add_argument("spec_dir")
     report = verbs.add_parser("report")
     report.add_argument("spec_dir")
     report.add_argument("result")
@@ -614,6 +619,10 @@ def _parser() -> argparse.ArgumentParser:
     resolve.add_argument("--operation", required=True)
     resolve.add_argument("--decision", required=True)
     resolve.add_argument("--authority-ref", required=True)
+    # Every verb already prints one JSON object, so the flag is read by nothing.
+    for verb in (start, park, gates, execution, records, correction, concurrent, nxt, report,
+                 resolve):
+        verb.add_argument("--json", action="store_true")
     return parser
 
 
@@ -723,7 +732,87 @@ def _next_payload(workspace: Any, admission: Any, loop: Any) -> dict[str, Any]:
     return payload
 
 
+# The routing table is in references/session-resumption.md, step 3; a test pins these strings.
+_ROUTE_STALE = (
+    "Published completion is stale: bound content changed after it; nothing resumes this run."
+)
+_ROUTE_CAP = "Retry cap reached: stop and surface it; no replan or approval resets it."
+_ROUTE_LEFTOVERS = "Remove or restore the paths the refusal detail names, then run next."
+_ROUTE_REFUSED = "Refused ({code}, owner: {owner}): see supervisor.md, Refusals and their owners."
+_ROUTE_PENDING_STEP = "Run next: it commits the pending regenerate step."
+_ROUTE_TERMINAL = "Run status --check, then the Finish checklist and PR."
+_ROUTE_HUMAN = (
+    "Read this request's reason under Human decisions in supervisor.md: a named human "
+    "answers some; for the rest fix the cause, then run next."
+)
+_ROUTE_STATUS_REQUEST = "Run next and answer the request it issues."
+_ROUTE_NEXT_REQUEST = (
+    "Do what supervisor.md, Request kinds says for this kind, then report the result with "
+    "report <spec-dir> <result.json> --next."
+)
+_ROUTE_IDLE = "Run next."
+
+# The running call: its verb and, once the workspace exists, the retry cap. ``_main``
+# clears it on entry and exit, so an in-process caller never inherits another call's.
+_ROUTING: dict[str, Any] = {}
+
+
+def _route_for(verb: str, payload: dict[str, Any], cap: int | None) -> str:
+    """The routing table's first matching row for a ``status`` or ``next`` answer, or ``""``.
+
+    Rows are decided by value, not key presence: a status view always carries
+    ``refusal: {}`` and ``request: None``.
+    """
+    refusal = payload.get("refusal")
+    refusal = refusal if isinstance(refusal, dict) and refusal else None
+    request = payload.get("request")
+    request = request if isinstance(request, dict) else None
+    human = request is not None and request.get("kind") == "human-decision"
+    publication = payload.get("publication")
+    if verb == "status":
+        if isinstance(publication, dict) and publication.get("status") == "stale":
+            return _ROUTE_STALE
+        count = payload.get("retry_count")
+        capped = (
+            cap is not None
+            and isinstance(count, int)
+            and count >= cap
+            and not payload.get("terminal")
+            and publication is None
+        )
+    else:
+        capped = human and request is not None and request.get("reason") == "retry-cap"
+    if capped:
+        return _ROUTE_CAP
+    if refusal is not None:
+        if refusal.get("code") == "recovery-leftovers":
+            return _ROUTE_LEFTOVERS
+        return _ROUTE_REFUSED.format(code=refusal.get("code"), owner=refusal.get("owner"))
+    if verb == "status" and payload.get("pending_step"):
+        return _ROUTE_PENDING_STEP
+    if payload.get("terminal"):
+        return _ROUTE_TERMINAL
+    if human:
+        return _ROUTE_HUMAN
+    if request is not None:
+        return _ROUTE_STATUS_REQUEST if verb == "status" else _ROUTE_NEXT_REQUEST
+    return _ROUTE_IDLE if verb == "status" else ""
+
+
+def _with_route(verb: str | None, payload: dict[str, Any]) -> dict[str, Any]:
+    """*payload* plus ``route`` when it is a ``status`` or ``next`` run view or refusal."""
+    if verb not in ("status", "next") or payload.get("error") == "usage":
+        return payload
+    refused = isinstance(payload.get("refusal"), dict) and bool(payload["refusal"])
+    if not (refused or "run" in payload):
+        return payload
+    route = _route_for(verb, payload, _ROUTING.get("cap"))
+    return {**payload, "route": route} if route else payload
+
+
 def _emit(payload: dict[str, Any]) -> None:
+    """Print one answer; a ``status`` or ``next`` answer also carries ``route``."""
+    payload = _with_route(_ROUTING.get("verb"), payload)
     print(json.dumps(payload, indent=2, sort_keys=True))
 
 
@@ -885,9 +974,18 @@ def _refusal_payload(exc: Exception, workspace: Any) -> dict[str, Any]:
 
 
 def _main(argv: list[str] | None, cwd: Path | None) -> int:
+    _ROUTING.clear()
+    try:
+        return _dispatch(argv, cwd)
+    finally:
+        _ROUTING.clear()
+
+
+def _dispatch(argv: list[str] | None, cwd: Path | None) -> int:
     spec_dir = ""
     try:
         args = _parser().parse_args(argv)
+        _ROUTING["verb"] = args.verb
         if args.verb == "gates":
             return _gates(cwd)
         spec_dir = args.spec_dir
@@ -917,6 +1015,12 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
     except admission.Refusal as exc:  # an invalid installed policy
         _emit({"refusal": exc.as_dict()})
         return EXIT_REFUSED
+    try:
+        # Converted as ``status --check`` converts it; the policy loader does not check it.
+        _ROUTING["cap"] = int(workspace.policy["implementation_retry_cap"])
+    except (LookupError, TypeError, ValueError, ArithmeticError):
+        # An unreadable cap loses only row 2's route; every verb keeps its output.
+        _ROUTING["cap"] = None
     workspace.attempts.installed = installed
     workspace.attempts.pre_import_matched = matched
     try:
@@ -1002,7 +1106,7 @@ def _main(argv: list[str] | None, cwd: Path | None) -> int:
                 payload = _next_payload(workspace, admission, loop)
             except Exception as exc:  # noqa: BLE001 - the report is already committed
                 payload = {"refusal": _refusal_payload(exc, workspace)}
-            _emit({"admitted": outcome["admitted"], "next": payload})
+            _emit({"admitted": outcome["admitted"], "next": _with_route("next", payload)})
             return EXIT_REFUSED if "refusal" in payload else EXIT_OK
         if args.verb == "commit-record":
             _emit(loop.commit_record(workspace, args.manifest))
