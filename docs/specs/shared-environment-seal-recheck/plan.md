@@ -65,7 +65,7 @@ A new `test_seal_recheck.py` builds runs with the fake executor and profile help
 
 ## Rollout
 
-Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. What the owner does about each refusal is listed once, in `formats.md` § Seal-time checks: always seal with the current tracked profile; only a missing or wrong profile file, a missing local overlay, an existing or parentless `--dest`, or a malformed profile line is fixed without a new capture.
+Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. What the owner does about a refusal is stated once, in `formats.md` § Seal-time checks.
 
 ## Risks
 

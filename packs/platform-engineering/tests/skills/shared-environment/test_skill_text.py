@@ -126,7 +126,26 @@ class SkillTextTests(unittest.TestCase):
         )
 
 
+REMEDY = (
+    "A refusal about the seal command's own arguments (a missing `--profile`, a `--profile`"
+    " that is not the current tracked profile, or a wrong `--run-dir` or `--dest`) is fixed"
+    " by running the seal again with the right arguments. Every other refusal means this "
+    "run cannot be sealed: capture again under the current tracked profile. If the current "
+    "profile or its local overlay is broken, fix it first for what it should say from now "
+    "on, never so that one run will seal. Never seal with an older profile: a seal must "
+    "never hold a value, or keep a session name, that the current tracked profile would not"
+    " allow."
+)
+
+
 class AddressDetectionDocsTests(unittest.TestCase):
+    def test_the_seal_refusal_remedy_is_one_exact_rule(self) -> None:
+        """The remedy is pinned word for word: any change to what a refusal sends the owner to do
+        is a reviewed change, never a silent widening."""
+        formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
+        section = formats.split("### Seal-time checks", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(section.split("How to act on a refusal.", 1)[1].strip(), REMEDY)
+
     def test_formats_lists_the_public_rule_and_every_remaining_limit(self) -> None:
         """The detector's public rule and its limits have one home, so a clean scan is not read as proof."""
         formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
@@ -165,15 +184,6 @@ class SealTimeChecksDocsTests(unittest.TestCase):
             "letter case",
             "capture allow-list",
             "may not be planned with `--query`",
-            "Always seal with the current tracked profile, never an older one",
-            "- `profile required`: pass `--profile` with the current tracked profile.",
-            "- The wrong file was passed as `--profile`: pass the current tracked profile.",
-            "restore the overlay the run was captured with, then seal again.",
-            "its parent folder is missing: choose a new `--dest`.",
-            "fix the line in the current tracked profile, then seal again.",
-            "Every other refusal needs a new capture under the current tracked profile.",
-            "`environment`, tracked `region` or `withhold_field` setting that changed since the capture",
-            "a chain that does not end valid or a raw redaction-scan hit.",
             "recorded `argv` must be the command the runner builds",
             "JSON `\\u` escapes",
             "HTML character references",
