@@ -130,19 +130,19 @@ REMEDY = (
     "A refusal about the seal command's own arguments (a missing `--profile`, a `--profile`"
     " that is not the current tracked profile, or a wrong `--run-dir` or `--dest`) is fixed"
     " by running the seal again with the right arguments. Every other refusal means this "
-    "run cannot be sealed for sharing: change what caused it, then capture again under the "
-    "current tracked profile. A decoded address or a `still-encoded` value comes from the "
-    "account's own data, so narrow that step's filters to leave the resource out first; "
-    "until then `--allow-unscanned` can seal the run only as a local original, never "
-    "shared, and a redacted copy of it sealed with `seal_write.py` is not shared either. A "
-    "withheld-field refusal on a key that differs from the listed path only in letter case "
-    "needs one of two changes. When `capture_verify.py --profile` warns that the path "
-    "matched nothing, the path is spelled wrong: fix its case in the profile. When it gives"
-    " no such warning, the object holds both spellings: withhold the enclosing field, or "
-    "narrow the step's filters to leave the resource out. If the current profile or its "
-    "local overlay is broken, fix it first for what it should say from now on, never so "
-    "that one run will seal. Never seal with an older profile: a seal must never hold a "
-    "value, or keep a session name, that the current tracked profile would not allow."
+    "run cannot be sealed for sharing: no seal of the run or of any copy of it is shared, "
+    "including an `--allow-unscanned` seal and a redacted copy sealed with `seal_write.py`."
+    " Change what caused it, then capture again under the current tracked profile. A "
+    "decoded address or a `still-encoded` value comes from the account's own data, so "
+    "narrow that step's filters to leave the resource out. A withheld-field refusal "
+    "(`withheld path <path> not withheld`) does not name its cause. When the output holds a"
+    " key that differs from the listed path only in letter case: if `capture_verify.py "
+    "--profile` warns that the path matched nothing, fix the path's case in the profile; if"
+    " not, some object on the path holds the other spelling, so withhold the enclosing "
+    "field or narrow the step's filters to leave the resource out. If the current profile "
+    "or its local overlay is broken, fix it first for what it should say from now on, never"
+    " so that one run will seal. Never seal with an older profile: a seal must never hold a"
+    " value, or keep a session name, that the current tracked profile would not allow."
 )
 
 
@@ -166,7 +166,9 @@ class AddressDetectionDocsTests(unittest.TestCase):
             "2000::/3",
             "2001:20::/28",
             "192.0.0.9",
-            "one layer of JSON `\\u` escapes is decoded",
+            "the raw scan, `redact.py` and `seal_write.py` decode only one layer of JSON `\\u` escapes",
+            "passes them unread, and so do percent-encoding and HTML character references",
+            "only `capture.py seal` decodes all three",
             "base64",
             "percent-encoding",
             "HTML character references",
@@ -191,7 +193,7 @@ class SealTimeChecksDocsTests(unittest.TestCase):
         section = formats.split("### Seal-time checks", 1)[1].split("\n## ", 1)[0]
         section = " ".join(section.split())
         for phrase in (
-            "`--profile`, the current tracked profile, and refuses without it",
+            "**The current tracked profile.** The seal needs `--profile`, the current tracked profile, and refuses without it",
             "`withhold_sha256`",
             "letter case",
             "capture allow-list",
@@ -207,6 +209,44 @@ class SealTimeChecksDocsTests(unittest.TestCase):
             "skips the whole raw redaction scan and the decoded address scan",
             "never skips the profile, withheld, allow-list or UTF-8 check",
             "so its seal is a local original only and is never shared",
+            "A hit refuses with only `invalid input`, the same message as a `--dest` that already exists",
             "do not stop someone who can rewrite the run folder, chain and plan together",
         ):
             self.assertIn(phrase, section)
+
+
+class ObserverTagDocsTests(unittest.TestCase):
+    def test_review_says_the_tag_is_the_observer_role_name(self) -> None:
+        text = " ".join(resolve("review.md").read_text(encoding="utf-8").split())
+        for phrase in (
+            "the observer role name as it appears after `assumed-role/` in the principal ARN",
+            "never an AWS CLI profile name",
+            "`no event matches the observer tag` is fixed by passing the right tag or fetching a later events window",
+        ):
+            self.assertIn(phrase, text)
+
+
+class SealSharingDocsTests(unittest.TestCase):
+    def test_records_bullets_name_the_unscanned_refusal_and_warning(self) -> None:
+        text = " ".join(resolve("aws.md").read_text(encoding="utf-8").split())
+        for phrase in ("`seal unscanned`", "`unscanned seal: <name>`"):
+            self.assertIn(phrase, text)
+
+    def test_formats_says_what_a_leftover_seal_folder_is(self) -> None:
+        text = " ".join(resolve("formats.md").read_text(encoding="utf-8").split())
+        for phrase in (
+            "`seal folder may remain`",
+            "is not a valid seal",
+            "check it by hand, remove it and never share it",
+        ):
+            self.assertIn(phrase, text)
+
+    def test_formats_says_seals_are_written_on_a_local_disk(self) -> None:
+        text = " ".join(resolve("formats.md").read_text(encoding="utf-8").split())
+        for phrase in (
+            "Write seals on a local disk",
+            "reports fixed owners or modes",
+            "FAT, exFAT or many network mounts",
+            "`destination is not a new private folder`",
+        ):
+            self.assertIn(phrase, text)

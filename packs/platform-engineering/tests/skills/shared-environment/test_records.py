@@ -263,6 +263,66 @@ class RecordsTests(unittest.TestCase):
         # an existing destination is refused
         self.assertTrue(records.pull(self.profile_dict(), str(dest), self.fake).errors)
 
+    def unscanned_seal(self, name="seal-u") -> Path:
+        src = self.root / ("src-" + name)
+        src.mkdir()
+        (src / "journal").write_bytes(b'{"x":1}\n')
+        dest = self.root / name
+        r = module("envwrite").write_seal(
+            str(dest), [str(src / "journal")], subject=str(src / "journal"), allow_unscanned=True
+        )
+        self.assertTrue(r.ok, r.errors)
+        return dest
+
+    def reseal_with(self, seal: Path, meta_edit: dict, name: str) -> Path:
+        """A copy of `seal` whose SEAL.json has `meta_edit` applied and SHA256SUMS recomputed."""
+        out = self.root / name
+        out.mkdir(mode=0o700)
+        for p in seal.iterdir():
+            (out / p.name).write_bytes(p.read_bytes())
+        meta = json.loads((out / "SEAL.json").read_text())
+        meta.update(meta_edit)
+        (out / "SEAL.json").write_bytes(e.canonical(meta) + b"\n")
+        sums = "".join(
+            hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name + "\n"
+            for p in sorted(out.iterdir())
+            if p.name != "SHA256SUMS"
+        )
+        (out / "SHA256SUMS").write_text(sums)
+        for p in out.iterdir():
+            p.chmod(0o400)
+        out.chmod(0o500)
+        return out
+
+    def test_push_refuses_an_unscanned_seal_before_any_provider_call(self) -> None:
+        seal = self.unscanned_seal()
+        self.assertTrue(e.verify_seal(seal).ok)
+        r = records.push(self.profile_dict(), str(seal), self.fake)
+        self.assertEqual(r.errors, ["seal unscanned"])
+        self.assertEqual((self.fake.verbs, self.fake.objects), ([], {}))
+
+    def test_verify_seal_fails_an_unscanned_value_other_than_true(self) -> None:
+        base = self.unscanned_seal()
+        for n, value in enumerate((1, "true", False, None, [True])):
+            bad = self.reseal_with(base, {"unscanned": value}, f"bad-{n}")
+            self.assertFalse(e.verify_seal(bad).ok, repr(value))
+            self.assertEqual(
+                records.push(self.profile_dict(), str(bad), self.fake).errors, ["seal invalid"]
+            )
+        self.assertEqual(self.fake.verbs, [])
+
+    def test_pull_warns_for_each_unscanned_seal_it_fetches(self) -> None:
+        plain, flagged = self.seal("seal-p"), self.unscanned_seal("seal-u")
+        for seal in (plain, flagged):
+            for p in seal.iterdir():
+                self.fake.objects[f"synthetic/alpha/{seal.name}/{p.name}"] = p.read_bytes()
+        r = records.pull(self.profile_dict(), str(self.root / "pulled-u"), self.fake)
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.info["seals"], ["seal-p", "seal-u"])
+        self.assertEqual(
+            [w for w in r.warnings if w.startswith("unscanned")], ["unscanned seal: seal-u"]
+        )
+
     def test_pull_refuses_keys_off_the_layout_and_other_lanes_unless_asked(self) -> None:
         for key in (
             "synthetic/alpha/seal-1",

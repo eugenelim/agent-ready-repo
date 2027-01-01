@@ -31,6 +31,9 @@ One code task with three checks, then docs and release. The withheld re-walk alr
 - **Encoding.** `seal_capture` first checks every file it will seal (`chain.jsonl`, `plan.json` and each output file) for UTF-8, before `load_plan` and `verify_capture`, so a non-UTF-8 file refuses as `<file>: not UTF-8` rather than `invalid input`, whether or not `--allow-unscanned` is given. Tests cover `plan.json` and a listed read's output file that are not UTF-8.
 - **Tests that seal without a profile.** Existing `seal_capture` calls without one gain the fixture's profile.
 - **Refusal.** `seal_capture` collects every error from the three checks and returns them before calling `write_seal`, so no folder is created.
+- **Unscanned seals.** `verify_seal` puts `unscanned: true` in its report's `info` when `SEAL.json` carries it, keeps its warning, and raises (seal invalid) when the key holds any other value. `records.push` refuses `seal unscanned` when that `info` flag is set, after `verify_seal` and before `check_cli`, its first provider call. `records.pull` adds `unscanned seal: <name>` to its warnings for each fetched seal whose verification sets the flag.
+- **Seal clean-up.** `write_seal` opens the destination's parent with `O_DIRECTORY`, makes the folder with `mkdir(name, 0o700, dir_fd=parent)` and opens it with `O_NOFOLLOW` through the parent descriptor. If the opened folder is not an empty directory owned by the caller with no group or other mode bits, it refuses (AC23) and touches nothing. Every seal file is created through the folder descriptor and made read-only with `fchmod` on its own descriptor; the folder is set to `0o500` with `fchmod`. On a refusal it `fchmod`s the folder to `0o700`, unlinks each written name with `dir_fd`, then removes the folder with `rmdir(name, dir_fd=parent)` only when `stat(name, dir_fd=parent, follow_symlinks=False)` shows the kept device and inode. Any failed step adds `seal folder may remain`. No `shutil.rmtree`, no chmod or write by path. An empty, same-user, private folder swapped in between `mkdir` and open, or between the final `stat` and `rmdir`, cannot be told apart; the code comments say so.
+- **Parity limit.** `parity` checks the events file's size against `e.CAPTURE_FILE_LIMIT` before reading and refuses `events file too large`; it passes `limit=e.CAPTURE_FILE_LIMIT + len(b'{"data":}')` to `load_json_line`, so the wrapper does not count. After the loop, when `names` is not empty and no event matched the tag, it adds the error `no event matches the observer tag`.
 - **Evidence.** `html.unescape` and `unquote` leave `100%` and `a=1&b=2` unchanged, and `unquote("x%2541")` gives `x%41`, which the still-encoded rule refuses; `%2538.8.8.8` is refused by the raw scan already (it holds `38.8.8.8`), so the still-encoded example is `8%252E8%252E8%252E8` (probe, not committed).
 
 ## Construction tests
@@ -44,6 +47,7 @@ A new `test_seal_recheck.py` builds runs with the fake executor and profile help
 | Operations (`formats.md`) | T2 |
 | Skill evaluation | T2 |
 | Release history | T2 |
+| Operations (`review.md`) | T3 |
 
 ## Tasks
 
@@ -57,15 +61,23 @@ A new `test_seal_recheck.py` builds runs with the fake executor and profile help
 
 ### T2 — Docs, eval and release
 
-- **Depends on:** T1
+- **Depends on:** T1, T3
 - **Spec mapping:** AC9–AC11.
 - **Verification mode:** goal-based.
 - **Tests:** the `formats.md` content pin; changelog validate; roster pin; `make lint-ruff lint-mypy`; `make precheck PRECHECK_ARGS="--with-tests --base origin/main"`.
 - **Done when:** those exit 0.
 
+### T3 — Seal-sharing and parity tool fixes
+
+- **Depends on:** none
+- **Spec mapping:** AC12–AC24.
+- **Verification mode:** TDD for the red-first cases the spec's Testing Strategy names; regression guards for the plain push and the existing destination; then the AC22 mutants.
+- **Tests:** `test_records.py`: a push of an `--allow-unscanned` seal refuses `seal unscanned` with no provider call; a seal rewritten to `"unscanned": 1` (with matching `SHA256SUMS`) fails `verify_seal`; a pull of an unscanned seal warns. A `write_seal` test: a plain-text subject refuses and the destination does not exist; a patched final check that swaps the destination for a link to an outside folder holding same-named files leaves those files and their modes unchanged and the refusal says `seal folder may remain`; a patched final check that renames the created folder away and puts an empty real folder at the destination leaves that folder in place and says `seal folder may remain` (the test that reds the folder-identity mutant); a patched final check that adds a foreign file, a link and a hard link to an outside file inside the created folder leaves all three names and their modes unchanged, and the outside file's content, mode and link count unchanged, keeps the folder and says `seal folder may remain` (the test that reds the names-it-wrote mutant); a swap right after `mkdir` to an owner-held, empty folder with a group or other bit set (`0o750`), to a non-empty owner-only folder, and to a folder owned by another user (via a patched `os.getuid`) each refuse with both AC23 messages and leave that folder unchanged; a write error after one file was written removes the folder without `seal folder may remain`; an existing destination is untouched; a `formats.md` pin for the local-disk rule. An `observer_parity` test: a valid events file just over 1 MiB gives a report; a file over a patched size cap refuses `events file too large`; a tag that matches nothing refuses. A `review.md` content pin for the tag (AC21).
+- **Done when:** those pass and the AC22 mutants are recorded.
+
 ## Rollout
 
-Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. What the owner does about a refusal is stated once, in `formats.md` § Seal-time checks.
+Patch release 1.5.3. A run that sealed before may now refuse: one that withholds fields sealed without `--profile`, or one whose stored text holds an encoded public address. A seal without `--profile` refuses. `capture_verify.py --profile` can newly fail on an existing run folder whose output holds a key that differs from a listed path only in case. What the owner does about a refusal is stated once, in `formats.md` § Seal-time checks. `records_push.py` refuses a seal made with `--allow-unscanned`, which only the docs forbade before. `verify_seal`, and so `seal_verify.py` and `records_pull.py`, fails a seal whose `unscanned` value is not `true`. A seal written on a drive that reports fixed owners or modes (FAT, exFAT, many network or remapped container mounts) now refuses with `destination is not a new private folder: write seals on a local disk`; `formats.md` states the local-disk rule. `observer_parity.py` now fails a run whose events match no observer tag, where it passed before: a wrong tag or an events window fetched too early (`review.md` says what to do).
 
 ## Risks
 
@@ -75,3 +87,5 @@ Patch release 1.5.3. A run that sealed before may now refuse: one that withholds
 ## Changelog
 - 2026-12-29: owner approved the spec after spec reviews (security 5, 2, 0 findings; shaping 6, 3, 1, 1, 0).
 - 2027-01-01: owner approved the amendment after downstream PR review: AC4 adds the withheld-read `--query`, recorded-command and recorded credential and region refusals; AC8 adds their mutants and the UTF-8 check; Testing Strategy records tests after code with mutants as red evidence; Outcome and Rollout widened to match (shaping 3, 0 findings; security clean).
+- 2027-01-01: owner approved amendment 2 (AC12–AC22: unscanned push refusal, `verify_seal` other-value rejection, pull warning, `write_seal` clean-up, `observer_parity.py` limit, size cap and no-match error, `review.md` pin, mutants) after spec reviews (shaping 7, 5, 2, 0, 1; security 5, 0, 1, 1; the last findings fixed in the plan's T3 tests).
+- 2027-01-01: owner chose to keep the new-folder check (owner, mode bits, empty) and state the local-disk rule: AC15 lists the AC23 case, AC23 (refusal) and AC24 (local-disk doc rule) are added, after downstream and implementation review.

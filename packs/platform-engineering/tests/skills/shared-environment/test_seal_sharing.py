@@ -1,0 +1,277 @@
+"""Seal clean-up after a refused write, and the observer-parity limit, size cap and tag check."""
+
+import importlib.util
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS = (
+    Path(__file__).resolve().parents[3] / ".apm" / "skills" / "shared-environment" / "scripts"
+)
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(
+        "platform_engineering_shared_environment_" + name + "_sharing_test",
+        SCRIPTS / (name + ".py"),
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+sys.path.insert(0, str(SCRIPTS))
+envwrite = load("envwrite")
+parity = load("observer_parity")
+e = envwrite.e
+MAY_REMAIN = "seal folder may remain"
+NOT_NEW = "destination is not a new private folder: write seals on a local disk"
+
+
+class Base(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+
+    def write(self, name: str, data: bytes) -> str:
+        path = self.root / name
+        path.write_bytes(data)
+        return str(path)
+
+
+class SealCleanupTests(Base):
+    def setUp(self) -> None:
+        super().setUp()
+        self.subject = self.write("journal", b'{"x":1}\n')
+        self.note = self.write("note.txt", b"hello\n")
+        self.dest = self.root / "seal"
+
+    def seal(self):
+        return envwrite.write_seal(str(self.dest), [self.subject, self.note], subject=self.subject)
+
+    def refuse_with(self, action):
+        """Run a seal whose final check first does `action(dest)` and then refuses."""
+
+        def final_check(root):
+            action(Path(root))
+            return e.Report(errors=["invalid seal"])
+
+        with patch.object(e, "verify_seal", final_check):
+            return self.seal()
+
+    def outside(self, names=("journal", "note.txt", "SEAL.json", "SHA256SUMS")) -> Path:
+        folder = self.root / "outside"
+        folder.mkdir()
+        folder.chmod(0o750)
+        for name in names:
+            (folder / name).write_bytes(b"keep " + name.encode())
+            (folder / name).chmod(0o640)
+        return folder
+
+    def assert_outside_kept(self, folder: Path, names) -> None:
+        for name in names:
+            self.assertEqual((folder / name).read_bytes(), b"keep " + name.encode())
+            self.assertEqual(stat.S_IMODE((folder / name).stat().st_mode), 0o640)
+
+    def test_a_subject_that_is_not_json_lines_leaves_no_folder(self) -> None:
+        text = self.write("plain.txt", b"just some words\n")
+        r = envwrite.write_seal(str(self.dest), [text], subject=text)
+        self.assertFalse(r.ok)
+        self.assertFalse(self.dest.exists() or self.dest.is_symlink())
+        self.assertNotIn(MAY_REMAIN, json.dumps(r.errors))
+
+    def test_an_existing_destination_is_refused_and_left_as_it_was(self) -> None:
+        self.dest.mkdir()
+        (self.dest / "mine").write_bytes(b"mine")
+        (self.dest / "mine").chmod(0o640)
+        r = self.seal()
+        self.assertFalse(r.ok)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["mine"])
+        self.assertEqual(
+            ((self.dest / "mine").read_bytes(), stat.S_IMODE((self.dest / "mine").stat().st_mode)),
+            (b"mine", 0o640),
+        )
+        self.assertNotIn(MAY_REMAIN, json.dumps(r.errors))
+
+    def test_a_destination_swapped_for_a_link_leaves_the_linked_folder_alone(self) -> None:
+        outside = self.outside()
+
+        def swap(root: Path) -> None:
+            root.rename(self.root / "moved")
+            root.symlink_to(outside)
+
+        r = self.refuse_with(swap)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assert_outside_kept(outside, ("journal", "note.txt", "SEAL.json", "SHA256SUMS"))
+        self.assertEqual(len(list(outside.iterdir())), 4)
+        self.assertEqual(stat.S_IMODE(outside.stat().st_mode), 0o750)
+
+    def test_a_destination_swapped_for_another_real_folder_stays(self) -> None:
+        def swap(root: Path) -> None:
+            root.rename(self.root / "moved")
+            root.mkdir(mode=0o700)
+
+        r = self.refuse_with(swap)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertTrue(self.dest.is_dir() and not self.dest.is_symlink())
+        self.assertEqual(list(self.dest.iterdir()), [])
+
+    def test_entries_added_inside_the_folder_are_never_removed(self) -> None:
+        outside = self.root / "outside-file"
+        outside.write_bytes(b"outside")
+        outside.chmod(0o640)
+        links = {}
+
+        def add(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "foreign").write_bytes(b"foreign")
+            (root / "foreign").chmod(0o640)
+            (root / "soft").symlink_to(outside)
+            os.link(outside, root / "hard")
+            links["nlink"] = outside.stat().st_nlink
+
+        r = self.refuse_with(add)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["foreign", "hard", "soft"])
+        self.assertEqual(stat.S_IMODE((self.dest / "foreign").stat().st_mode), 0o640)
+        self.assertTrue((self.dest / "soft").is_symlink())
+        self.assertEqual(outside.read_bytes(), b"outside")
+        self.assertEqual(stat.S_IMODE(outside.stat().st_mode), 0o640)
+        self.assertEqual(outside.stat().st_nlink, links["nlink"])
+        self.assertEqual(stat.S_IMODE((self.dest / "hard").lstat().st_mode), 0o640)
+
+    def test_a_plain_refusal_after_the_folder_exists_removes_it(self) -> None:
+        r = self.refuse_with(lambda root: None)
+        self.assertEqual(r.errors, ["invalid seal"])
+        self.assertFalse(self.dest.exists())
+
+    def test_a_failed_clean_up_step_says_the_folder_may_remain(self) -> None:
+        with patch.object(envwrite.os, "rmdir", side_effect=OSError):
+            r = self.refuse_with(lambda root: None)
+        self.assertIn(MAY_REMAIN, r.errors)
+
+    def swap_after_mkdir(self, mode: int, content: bool = False, uid_shift: int = 0):
+        """Run a seal whose destination is swapped, right after mkdir, for another real folder of
+        `mode` (holding one file when `content`); `uid_shift` makes the caller look like another
+        owner. Returns the report."""
+        real_mkdir = os.mkdir
+
+        def swapping_mkdir(path, *args, **kwargs):
+            real_mkdir(path, *args, **kwargs)
+            if Path(path) == self.dest or str(path) == self.dest.name:
+                self.dest.rename(self.root / "moved")
+                real_mkdir(self.dest)
+                if content:
+                    (self.dest / "keep").write_bytes(b"keep")
+                    (self.dest / "keep").chmod(0o640)
+                self.dest.chmod(mode)
+
+        real_uid = os.getuid()
+        with (
+            patch.object(envwrite.os, "mkdir", swapping_mkdir),
+            patch.object(envwrite.os, "getuid", lambda: real_uid + uid_shift),
+        ):
+            return self.seal()
+
+    def assert_refused_untouched(self, r, mode: int, names: list) -> None:
+        self.assertFalse(r.ok)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertIn(NOT_NEW, r.errors)
+        self.assertTrue(self.dest.is_dir() and not self.dest.is_symlink())
+        self.assertEqual(stat.S_IMODE(self.dest.stat().st_mode), mode)
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), names)
+        for name in names:
+            self.assertEqual((self.dest / name).read_bytes(), b"keep")
+            self.assertEqual(stat.S_IMODE((self.dest / name).stat().st_mode), 0o640)
+
+    def test_a_swapped_folder_open_to_the_group_is_not_touched(self) -> None:
+        self.assert_refused_untouched(self.swap_after_mkdir(0o750), 0o750, [])
+
+    def test_a_swapped_folder_that_is_not_empty_is_not_touched(self) -> None:
+        self.assert_refused_untouched(self.swap_after_mkdir(0o700, content=True), 0o700, ["keep"])
+
+    def test_a_swapped_folder_of_another_owner_is_not_touched(self) -> None:
+        self.assert_refused_untouched(self.swap_after_mkdir(0o700, uid_shift=1), 0o700, [])
+
+    def test_a_write_error_after_a_file_was_written_removes_the_folder(self) -> None:
+        calls = []
+        real_fsync = os.fsync
+
+        def failing_fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            real_fsync(fd)
+
+        with patch.object(envwrite.os, "fsync", failing_fsync):
+            r = self.seal()
+        self.assertFalse(r.ok)
+        self.assertGreaterEqual(len(calls), 2)
+        self.assertFalse(self.dest.exists() or self.dest.is_symlink())
+        self.assertNotIn(MAY_REMAIN, json.dumps(r.errors))
+
+    def test_a_good_seal_is_still_written(self) -> None:
+        r = self.seal()
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(stat.S_IMODE(self.dest.stat().st_mode), 0o500)
+
+
+class ParityTests(Base):
+    def setUp(self) -> None:
+        super().setUp()
+        self.run = self.root / "run"
+        self.run.mkdir()
+        rows = [
+            {"kind": "identity", "verb": "get-caller-identity"},
+            {"kind": "call", "verb": "describe-instances"},
+        ]
+        (self.run / "chain.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    def events(self, tag="observer-role", pad=0, names=("GetCallerIdentity", "DescribeInstances")):
+        rows = [
+            {"EventId": str(i), "EventName": n, "Username": "role/" + tag}
+            for i, n in enumerate(names)
+        ]
+        if pad:
+            rows[0]["Padding"] = "x" * pad
+        return self.write("events.json", json.dumps({"Events": rows}).encode())
+
+    def test_an_events_file_over_one_mebibyte_gives_a_report(self) -> None:
+        path = self.events(pad=(1 << 20) + 10)
+        self.assertGreater(Path(path).stat().st_size, 1 << 20)
+        r = parity.parity(path, self.run, "observer-role")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.warnings, [])
+
+    def test_a_file_over_the_size_cap_is_refused_before_parsing(self) -> None:
+        path = self.write("big.json", b"{" + b"x" * 300)  # not JSON: only the cap can name it
+        with patch.object(parity.e, "CAPTURE_FILE_LIMIT", 100):
+            r = parity.parity(path, self.run, "observer-role")
+        self.assertEqual(r.errors, ["events file too large"])
+
+    def test_a_linked_events_file_is_refused_like_any_unreadable_one(self) -> None:
+        link = self.root / "link.json"
+        link.symlink_to(self.events())
+        r = parity.parity(link, self.run, "observer-role")
+        self.assertEqual(r.errors, ["invalid input"])
+
+    def test_a_file_at_the_cap_is_read(self) -> None:
+        path = self.events()
+        with patch.object(parity.e, "CAPTURE_FILE_LIMIT", Path(path).stat().st_size):
+            self.assertTrue(parity.parity(path, self.run, "observer-role").ok)
+
+    def test_a_tag_that_matches_no_event_is_refused(self) -> None:
+        r = parity.parity(self.events(tag="someone-else"), self.run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+
+    def test_no_match_is_fine_when_the_chain_has_no_call_or_identity_row(self) -> None:
+        (self.run / "chain.jsonl").write_text(json.dumps({"kind": "start"}) + "\n")
+        r = parity.parity(self.events(tag="someone-else"), self.run, "observer-role")
+        self.assertTrue(r.ok, r.errors)

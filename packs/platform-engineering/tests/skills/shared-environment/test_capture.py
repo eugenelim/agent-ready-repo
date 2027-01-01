@@ -407,6 +407,9 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(parity.parity(events, run, "observer-role").ok)
         events.write_text(json.dumps({"Records": []}))
         r = parity.parity(events, run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+        events.write_text(json.dumps({"Events": rows[:1]}))
+        r = parity.parity(events, run, "observer-role")
         self.assertTrue(r.ok)
         self.assertTrue(r.warnings)
         rows.append({

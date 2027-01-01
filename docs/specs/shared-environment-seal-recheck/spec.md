@@ -20,18 +20,24 @@
 
 `capture.py seal` refuses to seal a capture run whose stored output still holds a withheld value, whose chain records a call to a read the skill never captures or a call not made as its plan step and the profile's credential and region say, or whose stored text holds a public IPv4 address, public IPv6 address or public EC2 DNS name behind up to three decoding steps (JSON `\u` escapes, HTML character references, percent-encoding). Each refusal names the file, line and check, and never a captured value. The checks read the run folder as written, so they catch a faulty runner, an older run or a changed profile; they do not stop someone who can rewrite the folder, chain and plan together, who could share the raw files without a seal anyway.
 
+Beside the seal, the tools that write, share or check seals and captures close gaps that would otherwise undercut it. `records_push.py` refuses a seal marked unscanned, and `records_pull.py` warns about one it fetches. `seal_write.py` leaves no folder behind when it refuses. `observer_parity.py` reads a CloudTrail events file as large as a capture output file and refuses when no event matches its observer tag.
+
 ## What Changes
 
 - `capture.py`: `seal_capture` runs the three checks before it writes a seal.
 - `capture_verify.py` and `envlib.py`: the withheld-field re-walk gains a letter-case check and reports which call failed; a decoding scan for public addresses.
 - `references/formats.md`: one section that states the seal-time checks.
+- `records.py` and `envlib.verify_seal`: `push` refuses a seal marked unscanned, `pull` warns about one, and a seal with another `unscanned` value fails verification.
+- `envwrite.py`: `write_seal` removes what it created when it refuses after making the destination folder.
+- `observer_parity.py`: reads events files up to the capture file limit; refuses an oversize file and a tag that matches no event. `references/review.md` says what the tag is.
 - Eval query, patch release 1.5.3, roster pin, changelog fragment.
 
 ## Durable Outputs
 
 | Semantic role | Applicability | Destination | Owner | Expected evidence | Closeout condition |
 | --- | --- | --- | --- | --- | --- |
-| Operations | Owners seal capture runs and must know what refuses | `references/formats.md` § Seal-time checks | platform-engineering pack | AC9 | The section states the three checks and the profile rule |
+| Operations | Owners seal capture runs and must know what refuses | `references/formats.md` § Seal-time checks | platform-engineering pack | AC9, AC24 | The section states the three checks, the profile rule and the local-disk rule |
+| Operations | Reviewers run `observer_parity.py` and must pass the right tag | `references/review.md` | platform-engineering pack | AC21 | It says the tag is the observer role name |
 | Skill evaluation | Non-cosmetic pack change | `.apm/skills/shared-environment/evals/eval_queries.json` | platform-engineering pack | AC10 | A query covers it |
 | Release history | A patch release | `docs/product/changelog.d/`; `pack.toml`, `plugin.json` at 1.5.3 | platform-engineering pack | AC11 | Fragment names 1.5.3 |
 
@@ -42,6 +48,7 @@
 - Fail closed: a check that cannot decide refuses the seal.
 - Keep every refusal message free of captured output; it may name a file, a line number, a withhold path from the profile, a read name that matches `[a-z0-9-]{2,40}`, a decoding step and a detector kind.
 - Use made-up values or well-known public service addresses in tests; never a value taken from a real capture.
+- When `write_seal` cleans up after a refusal, remove only the names that call wrote and its folder only when empty, and change the mode of nothing else.
 
 ### Ask first
 
@@ -55,13 +62,16 @@
 - Add a module, a dependency or a profile key.
 - Change what `capture.py run` writes, or the seal format (`SEAL.json`, `SHA256SUMS`).
 - Copy any real address, host name, account number or capture value into the repository.
+- Change the records bucket layout, or what `records_pull.py` accepts beyond AC13's rejection of an `unscanned` value other than `true`.
 
 ## Testing Strategy
 
 - AC1–AC6: refusal tests in a new test module beside `test_capture_withholding.py`, building runs through the existing fake-executor helpers and, for AC4, rewriting a chain row and re-linking the hashes. The tests were written after the code, so each check's red evidence is its AC8 mutant rather than a red-first run.
 - AC7: regression guard — the existing seal, verify and withholding suites stay green, plus one clean run through every check.
 - AC8: mutation proof — each check disabled in turn reds at least one AC1–AC5 test; recorded in the verification ledger.
-- Docs, eval and release: goal-based — a content pin, the changelog validator, the roster version pin, lint and `make precheck`.
+- AC12–AC20, AC23: test-driven — the unscanned refusal, the other-value rejection, the pull warning, the clean-up after the folder is made, the replaced-destination cases, the added-entry case, the AC23 swap cases, the file over 1 MiB, the size cap and the no-match error are each written first and shown red against the current code, in `test_records.py` (AC12–AC14), a `write_seal` test (AC15–AC18, AC23) and an `observer_parity` test (AC19, AC20). The plain push (AC12) and the existing destination (AC18) are regression guards that pass before and after.
+- AC22: mutation proof, recorded in the verification ledger.
+- Docs, eval and release (AC9–AC11, AC21, AC24): goal-based — a content pin, the changelog validator, the roster version pin, lint and `make precheck`.
 
 ## Acceptance Criteria
 
@@ -76,8 +86,22 @@
 - [x] AC9 — `references/formats.md` § Seal-time checks states the three checks, that the seal needs the run's tracked profile, the decoding order, that only the address kinds are rechecked after decoding, that `--allow-unscanned` skips the whole raw redaction scan and the decoded address scan and never the profile, withheld, allow-list or UTF-8 check, and that the checks do not stop someone who can rewrite the whole run folder; a content pin checks it.
 - [x] AC10 — `evals/eval_queries.json` holds a query that should trigger the skill about why a capture run will not seal.
 - [x] AC11 — `pack.toml` and `.claude-plugin/plugin.json` carry version `1.5.3`, the roster pin passes, and `python3 tools/changelog.py validate`, `make lint-ruff lint-mypy` and `make precheck PRECHECK_ARGS="--with-tests --base origin/main"` exit 0.
+- [x] AC12 — `records.push` (`records_push.py`) refuses a seal whose `SEAL.json` carries `"unscanned": true` with the error `seal unscanned`, after the seal verifies and before its first provider call; a seal without the key pushes as before.
+- [x] AC13 — `verify_seal` (and so `seal_verify.py`, `records_push.py` and `records_pull.py`) fails a seal whose `SEAL.json` holds `unscanned` with any value other than `true`.
+- [x] AC14 — `records.pull` (`records_pull.py`) adds the warning `unscanned seal: <name>` for each seal it fetches whose `SEAL.json` carries `"unscanned": true`; apart from a seal AC13 fails, what it fetches and accepts is unchanged.
+- [x] AC15 — when `write_seal` (`seal_write.py`, and `capture.py seal` through it) refuses after it created the destination folder, including when its final seal check fails (for example a subject that is not JSON lines), and the destination still names the folder this call created with nothing else added to it, the destination does not exist afterwards and the refusal does not say `seal folder may remain`; that phrase appears only in the AC16, AC17 and AC23 cases or when a clean-up step fails.
+- [x] AC16 — when the created folder is moved away before clean-up and the destination path then names a link to another folder, or another real folder, that folder, its files and their modes are unchanged afterwards, and the refusal says `seal folder may remain`.
+- [x] AC17 — when another entry (a file, a link or a hard link) is added inside the created folder before clean-up, that entry and its mode are unchanged afterwards, the folder remains, and the refusal says `seal folder may remain`.
+- [x] AC18 — `write_seal` refuses a destination that already exists and leaves it as it was.
+- [x] AC19 — `observer_parity.py` reads an events file of up to `CAPTURE_FILE_LIMIT` bytes (a valid file over 1 MiB gives a report, not `invalid input`) and refuses a larger file as `events file too large` before parsing it.
+- [x] AC20 — `observer_parity.py` refuses with the error `no event matches the observer tag` when the run's chain holds a `call` or `identity` row and no event in the file matches `--observer-tag`.
+- [x] AC21 — `references/review.md` says the `--observer-tag` value is the observer role name as it appears after `assumed-role/` in the principal ARN, not an AWS CLI profile name, and that `no event matches the observer tag` is fixed by the right tag or a later events window; a content pin checks it.
+- [x] AC22 — each of these disabled in turn makes at least one AC12–AC20 or AC23 test fail: the unscanned refusal, the rejection of another `unscanned` value, the pull warning, the folder clean-up, the clean-up's folder-identity check, the clean-up's restriction to names it wrote, the raised events limit, the events size cap, the no-match error and each AC23 check (owner, mode bits, empty); the verification ledger records each mutant and the tests it reds.
+- [x] AC23 — when the folder `write_seal` opens right after making it is not an empty directory owned by the caller with no group or other mode bits, `write_seal` writes nothing into it, changes nothing, and refuses with `seal folder may remain` and `destination is not a new private folder: write seals on a local disk`.
+- [x] AC24 — `references/formats.md` says seals are written on a local disk, and that a drive reporting fixed owners or modes refuses with `destination is not a new private folder`; a content pin checks it.
 
 ## Assumptions
 
 - Process: no profile key adds blocked reads; the allow-list fixed in the skill is the only source — default: as stated; if wrong: a later change adds a profile key.
 - Technical: a run captured without a `step` field on its call rows cannot be sealed — default: refuse, since every runner version writes `step`; if wrong: older runs need a re-capture.
+- Process: an unscanned seal can still be shared by hand copy, and seals pushed by older copies of the skill stay in the write-once bucket — default: the docs forbid sharing a folder whose `SEAL.json` carries `"unscanned": true`, and `records_pull.py` warns about each one it fetches; if wrong: a later change refuses them on pull.

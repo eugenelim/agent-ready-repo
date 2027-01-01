@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import stat
 import sys
 from pathlib import Path
 
@@ -9,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import envlib as e
 
 
-def principal_strings(value):
+def principal_strings(value: object) -> list[str]:
+    """Every string inside a nested JSON value."""
     if isinstance(value, str):
         return [value]
     if isinstance(value, dict):
@@ -19,7 +22,31 @@ def principal_strings(value):
     return []
 
 
-def parity(events_path, run_dir, observer_tag):
+def _read_events(path: Path) -> bytes | None:
+    """The events file's bytes, or None when it is larger than `CAPTURE_FILE_LIMIT`. It is opened
+    without following a link, and never read past the limit."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("invalid input")
+        if info.st_size > e.CAPTURE_FILE_LIMIT:
+            return None
+        chunks, total = [], 0
+        while total <= e.CAPTURE_FILE_LIMIT:
+            chunk = os.read(fd, min(1 << 20, e.CAPTURE_FILE_LIMIT + 1 - total))
+            if not chunk:
+                return b"".join(chunks)
+            chunks.append(chunk)
+            total += len(chunk)
+        return None
+    finally:
+        os.close(fd)
+
+
+def parity(events_path: str | Path, run_dir: str | Path, observer_tag: str) -> e.Report:
+    """Compare a CloudTrail events file with a run's chain: events by the observer tag that the
+    chain does not explain are findings; calls with no event are lag warnings."""
     try:
         if not observer_tag:
             raise ValueError()
@@ -34,14 +61,16 @@ def parity(events_path, run_dir, observer_tag):
         }
         if any(row.get("kind") == "identity" for row in rows):
             names.add("getcalleridentity")
-        events = e.load_json_line(b'{"data":' + e.read_bytes(e.safe_path(events_path)) + b"}")[
-            "data"
-        ]
+        raw = _read_events(e.safe_path(events_path))
+        if raw is None:
+            return e.Report(errors=["events file too large"])
+        wrapped = b'{"data":' + raw + b"}"
+        events = e.load_json_line(wrapped, limit=e.CAPTURE_FILE_LIMIT + len(b'{"data":}'))["data"]
         if isinstance(events, dict):
             events = events.get("Records", events.get("Events"))
         if not isinstance(events, list):
             raise ValueError()
-        findings, seen = [], set()
+        findings, seen, matched = [], set(), False
         for row in events:
             if not isinstance(row, dict):
                 raise ValueError()
@@ -63,11 +92,15 @@ def parity(events_path, run_dir, observer_tag):
                 row.get("arn"),
             ]
             if any("/" + observer_tag in s for s in principal_strings(principals)):
+                matched = True
                 seen.add(name.lower())
                 if name.lower() not in names and name != "AssumeRole":
                     findings.append({"event_id": identity, "event_name": name})
+        errors = ["observer events outside capture"] if findings else []
+        if names and not matched:
+            errors.append("no event matches the observer tag")
         return e.Report(
-            errors=["observer events outside capture"] if findings else [],
+            errors=errors,
             warnings=["CloudTrail lag: " + name for name in sorted(names - seen)],
             info={"findings": findings},
         )

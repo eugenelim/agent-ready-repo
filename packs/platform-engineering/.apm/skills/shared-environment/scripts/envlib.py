@@ -815,7 +815,9 @@ def check_explain(row, open_before, journal_bytes, decisions_path, seals_root):
     return report, seal
 
 
-def verify_seal(directory, live=None):
+def verify_seal(directory, live=None) -> Report:
+    """Check a sealed folder: modes, checksums, `SEAL.json` and, with `live`, the subject's head.
+    Its `info` carries `unscanned: True` for a seal written without the redaction scan."""
     r = Report()
     try:
         root = safe_path(directory)
@@ -866,7 +868,10 @@ def verify_seal(directory, live=None):
         if any(sha256_hex(contents[n]) != digest for n, digest in expected.items()):
             raise ValueError()
         meta = load_json_line(contents["SEAL.json"])
-        if meta.get("unscanned") is True:
+        if "unscanned" in meta:
+            if meta["unscanned"] is not True:
+                raise ValueError()
+            r.info["unscanned"] = True
             r.warnings.append("seal was written without the redaction scan")
         for key in ("capture_plan_sha256", "expectations_sha256"):
             if key in meta:
