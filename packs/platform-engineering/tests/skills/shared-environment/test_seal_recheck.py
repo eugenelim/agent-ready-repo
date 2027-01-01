@@ -315,6 +315,19 @@ class AllowListTests(Base):
                     self.line(run, "recorded credential or region differs from the profile's"),
                 )
 
+    def test_an_unfilled_local_credential_is_refused_even_when_the_row_records_it(self):
+        # the runner never records `<local>`; a row that does, sealed with a profile still holding
+        # `<local>`, matches on value and is refused by the `<local>` rule alone
+        run = self.plain(body(instances("x")))
+        argv = list(self.calls(run)[0]["argv"])
+        argv[2] = "<local>"
+        self.change_read(run, argv=argv)
+        profile = test_capture.seal_profile(self.root, credential="<local>", name="local-profile")
+        errors = self.refused(self.seal(run, profile=profile, paths=()))
+        self.assertEqual(
+            errors, self.line(run, "recorded credential or region differs from the profile's")
+        )
+
     def test_a_read_that_is_not_a_name_is_shown_as_a_placeholder(self):
         run = self.plain(body(instances("x")))
         errors = self.refused_after(run, service="Bad_Read", verb="x" * 41)
