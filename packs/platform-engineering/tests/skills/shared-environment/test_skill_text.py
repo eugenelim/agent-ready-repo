@@ -134,9 +134,12 @@ REMEDY = (
     "current tracked profile. A decoded address or a `still-encoded` value comes from the "
     "account's own data, so narrow that step's filters to leave the resource out first; "
     "until then `--allow-unscanned` can seal the run only as a local original, never "
-    "shared. A withheld-field refusal on a key that differs from the listed path only in "
-    "letter case (`capture_verify.py --profile` also warns that the path matched nothing) "
-    "means the path is wrong: fix its case in the profile. If the current profile or its "
+    "shared, and a redacted copy of it sealed with `seal_write.py` is not shared either. A "
+    "withheld-field refusal on a key that differs from the listed path only in letter case "
+    "needs one of two changes. When `capture_verify.py --profile` warns that the path "
+    "matched nothing, the path is spelled wrong: fix its case in the profile. When it gives"
+    " no such warning, the object holds both spellings: withhold the enclosing field, or "
+    "narrow the step's filters to leave the resource out. If the current profile or its "
     "local overlay is broken, fix it first for what it should say from now on, never so "
     "that one run will seal. Never seal with an older profile: a seal must never hold a "
     "value, or keep a session name, that the current tracked profile would not allow."
@@ -203,6 +206,7 @@ class SealTimeChecksDocsTests(unittest.TestCase):
             "Only the address kinds are rechecked after decoding",
             "skips the whole raw redaction scan and the decoded address scan",
             "never skips the profile, withheld, allow-list or UTF-8 check",
+            "so its seal is a local original only and is never shared",
             "do not stop someone who can rewrite the run folder, chain and plan together",
         ):
             self.assertIn(phrase, section)

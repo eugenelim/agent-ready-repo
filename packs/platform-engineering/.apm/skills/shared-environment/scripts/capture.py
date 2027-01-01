@@ -571,8 +571,8 @@ def main():
             sub.add_argument(
                 "--profile",
                 required=True,
-                help="the current tracked profile, never an older one: its withhold_field lines, "
-                "environment and keep_session_prefix (`formats.md` § `Seal-time checks`)",
+                help="the current tracked profile, never an older one "
+                "(`formats.md` § `Seal-time checks`)",
             )
     args = p.parse_args()
     try:

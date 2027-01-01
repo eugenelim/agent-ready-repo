@@ -69,7 +69,7 @@ Patch release 1.5.3. A run that sealed before may now refuse: one that withholds
 
 ## Risks
 
-- Percent and HTML decoding of ordinary text can expose digits that read as a public address; the seal then refuses a run that held no address. The seal fails closed; the owner narrows that step's filters to leave the resource out and captures again, or seals a local original only with `--allow-unscanned`.
+- Percent and HTML decoding of ordinary text can expose digits that read as a public address; the seal then refuses a run that held no address. The seal fails closed; what the owner does then is in `formats.md` § Seal-time checks.
 - A field whose value is legitimately double-encoded refuses as still encoded.
 
 ## Changelog
