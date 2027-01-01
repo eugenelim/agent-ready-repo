@@ -400,7 +400,7 @@ class CaptureTests(unittest.TestCase):
         _, run, _ = self.run_one()
         events = self.root / "events.json"
         rows = [
-            {"EventId": str(i), "EventName": name, "Username": "role/observer-role"}
+            {"EventId": str(i), "EventName": name, "Username": "arn:aws:sts::111111111111:assumed-role/observer-role/s"}
             for i, name in enumerate(("GetCallerIdentity", "DescribeInstances"))
         ]
         events.write_text(json.dumps({"Events": rows}))
@@ -415,7 +415,7 @@ class CaptureTests(unittest.TestCase):
         rows.append({
             "EventId": "extra",
             "EventName": "DeleteVpc",
-            "Username": "role/observer-role",
+            "Username": "arn:aws:sts::111111111111:assumed-role/observer-role/s",
         })
         events.write_text(json.dumps({"Events": rows}))
         self.assertFalse(parity.parity(events, run, "observer-role").ok)

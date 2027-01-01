@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import stat
 import sys
 from pathlib import Path
@@ -73,8 +72,8 @@ def parity(events_path: str | Path, run_dir: str | Path, observer_tag: str) -> e
             events = events.get("Records", events.get("Events"))
         if not isinstance(events, list):
             raise ValueError()
-        # The tag is a whole path segment (the role name after `assumed-role/`), never a substring.
-        tag_segment = re.compile("/" + re.escape(observer_tag) + "(?:/|$)")
+        # The tag is the whole role name after `assumed-role/`, never part of it or a session name.
+        role = ":assumed-role/" + observer_tag + "/"
         findings, seen, matched = [], set(), False
         for row in events:
             if not isinstance(row, dict):
@@ -96,7 +95,7 @@ def parity(events_path: str | Path, run_dir: str | Path, observer_tag: str) -> e
                 row.get("userName"),
                 row.get("arn"),
             ]
-            if any(tag_segment.search(s) for s in principal_strings(principals)):
+            if any(role in s for s in principal_strings(principals)):
                 matched = True
                 seen.add(name.lower())
                 if name.lower() not in names and name != "AssumeRole":

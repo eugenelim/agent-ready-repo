@@ -186,9 +186,9 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
         try:
             try:
                 made = os.fstat(dirfd)
-                fresh = _is_empty(dirfd)
             except OSError:
                 return _may_remain(refused())
+            identity = (made.st_dev, made.st_ino)
             # Residual gap: the name could be swapped between mkdir and open. Only a folder that
             # looks freshly made by this user (ours, empty, no group or other access) is used; a
             # swapped-in empty 0o700 folder of the same user cannot be told apart.
@@ -196,8 +196,18 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
                 not stat.S_ISDIR(made.st_mode)
                 or made.st_uid != os.getuid()
                 or made.st_mode & 0o077
-                or not fresh
             ):
+                report = _may_remain(refused())
+                report.errors.append(NOT_NEW_FOLDER)
+                return report
+            try:
+                fresh = _is_empty(dirfd)
+            except OSError:  # the folder looks like ours: remove it if it is still empty
+                report = refused()
+                if not _discard(parentfd, root.name, dirfd, identity, []):
+                    _may_remain(report)
+                return report
+            if not fresh:
                 report = _may_remain(refused())
                 report.errors.append(NOT_NEW_FOLDER)
                 return report
@@ -210,9 +220,7 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
                 report = e.verify_seal(root)  # reads by path
             except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
                 report = refused()
-            if not report.ok and not _discard(
-                parentfd, root.name, dirfd, (made.st_dev, made.st_ino), written
-            ):
+            if not report.ok and not _discard(parentfd, root.name, dirfd, identity, written):
                 _may_remain(report)
             return report
         finally:

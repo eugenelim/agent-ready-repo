@@ -159,10 +159,24 @@ class SealCleanupTests(Base):
             r = self.refuse_with(lambda root: None)
         self.assertIn(MAY_REMAIN, r.errors)
 
-    def test_an_error_reading_the_new_folder_says_it_may_remain(self) -> None:
+    def test_an_error_listing_the_new_folder_removes_it(self) -> None:
         with patch.object(envwrite, "_is_empty", side_effect=OSError):
             r = self.seal()
-        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual(r.errors, ["invalid input"])
+        self.assertFalse(self.dest.exists())
+
+    def test_an_error_reading_the_new_folder_says_it_may_remain(self) -> None:
+        real_fstat = os.fstat
+
+        def failing_on_folders(fd):
+            st = real_fstat(fd)
+            if stat.S_ISDIR(st.st_mode):
+                raise OSError
+            return st
+
+        with patch.object(envwrite.os, "fstat", failing_on_folders):
+            r = self.seal()
+        self.assertEqual(r.errors, ["invalid input", MAY_REMAIN])
 
     def swap_after_mkdir(self, mode: int, content: bool = False, uid_shift: int = 0):
         """Run a seal whose destination is swapped, right after mkdir, for another real folder of
@@ -260,11 +274,18 @@ class ParityTests(Base):
         ]
         (self.run / "chain.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
 
-    def events(self, tag="observer-role", pad=0, names=("GetCallerIdentity", "DescribeInstances")):
-        rows = [
-            {"EventId": str(i), "EventName": n, "Username": "role/" + tag}
-            for i, n in enumerate(names)
-        ]
+    def events(
+        self,
+        tag="observer-role",
+        pad=0,
+        names=("GetCallerIdentity", "DescribeInstances"),
+        session="s",
+        principal=None,
+    ):
+        """Write an events file whose rows are by `principal`, by default the assumed role `tag`
+        with session `session`."""
+        who = principal or "arn:aws:sts::111111111111:assumed-role/" + tag + "/" + session
+        rows = [{"EventId": str(i), "EventName": n, "Username": who} for i, n in enumerate(names)]
         if pad:
             rows[0]["Padding"] = "x" * pad
         return self.write("events.json", json.dumps({"Events": rows}).encode())
@@ -296,11 +317,24 @@ class ParityTests(Base):
             st = real_fstat(fd)
             return os.stat_result((st.st_mode, *st[1:6], 1, *st[7:]))
 
-        with patch.object(parity.e, "CAPTURE_FILE_LIMIT", 100), patch.object(
-            parity.os, "fstat", small_fstat
+        real_read = os.read
+        asked: list[int] = []
+
+        events_ino = Path(path).stat().st_ino
+
+        def counting_read(fd, size):
+            if real_fstat(fd).st_ino == events_ino:
+                asked.append(size)
+            return real_read(fd, size)
+
+        with (
+            patch.object(parity.e, "CAPTURE_FILE_LIMIT", 100),
+            patch.object(parity.os, "fstat", small_fstat),
+            patch.object(parity.os, "read", counting_read),
         ):
             r = parity.parity(path, self.run, "observer-role")
         self.assertEqual(r.errors, ["events file too large"])
+        self.assertLessEqual(sum(asked), 101)
 
     def test_a_file_at_the_cap_is_read(self) -> None:
         path = self.events()
@@ -317,6 +351,22 @@ class ParityTests(Base):
         r = parity.parity(self.events(tag="observer-role"), self.run, "observer")
         self.assertEqual(r.errors, ["no event matches the observer tag"])
 
+    def test_a_session_name_equal_to_the_tag_is_not_the_observer(self) -> None:
+        path = self.events(tag="other-role", session="observer-role")
+        r = parity.parity(path, self.run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+
+    def test_a_role_name_that_only_ends_with_the_tag_is_not_the_observer(self) -> None:
+        r = parity.parity(self.events(tag="x-observer-role"), self.run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+
+    def test_an_iam_user_named_like_the_tag_is_not_the_observer(self) -> None:
+        for user in ("user/observer-role", "user/observer-role/example-user"):
+            with self.subTest(user=user):
+                path = self.events(principal="arn:aws:iam::111111111111:" + user)
+                r = parity.parity(path, self.run, "observer-role")
+                self.assertEqual(r.errors, ["no event matches the observer tag"])
+
     def test_no_match_is_fine_when_the_chain_has_no_call_or_identity_row(self) -> None:
         (self.run / "chain.jsonl").write_text(json.dumps({"kind": "start"}) + "\n")
         r = parity.parity(self.events(tag="someone-else"), self.run, "observer-role")
@@ -326,7 +376,8 @@ class ParityTests(Base):
 class Python39Tests(unittest.TestCase):
     def test_no_script_needs_python_3_10_to_import(self) -> None:
         """The skill supports Python 3.9, which evaluates annotations at definition time: a
-        `X | Y` annotation needs `from __future__ import annotations`."""
+        `X | Y` annotation needs `from __future__ import annotations`. This guard covers
+        annotations only; a `X | Y` type alias outside one fails on 3.9 even with that import."""
         import ast
 
         for path in sorted(SCRIPTS.glob("*.py")):
@@ -341,7 +392,16 @@ class Python39Tests(unittest.TestCase):
                 a
                 for n in ast.walk(tree)
                 for a in (
-                    [n.returns, *[x.annotation for x in n.args.args + n.args.kwonlyargs]]
+                    [
+                        n.returns,
+                        *[
+                            x.annotation
+                            for x in n.args.posonlyargs
+                            + n.args.args
+                            + n.args.kwonlyargs
+                            + [v for v in (n.args.vararg, n.args.kwarg) if v]
+                        ],
+                    ]
                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
                     else [n.annotation]
                     if isinstance(n, ast.AnnAssign)
