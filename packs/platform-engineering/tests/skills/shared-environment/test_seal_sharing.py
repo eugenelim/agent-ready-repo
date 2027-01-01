@@ -14,11 +14,13 @@ SCRIPTS = (
     Path(__file__).resolve().parents[3] / ".apm" / "skills" / "shared-environment" / "scripts"
 )
 
+SCRIPT_FILES = {p.stem: p for p in SCRIPTS.glob("*.py")}
+
 
 def load(name):
     spec = importlib.util.spec_from_file_location(
         "platform_engineering_shared_environment_" + name + "_sharing_test",
-        SCRIPTS / (name + ".py"),
+        SCRIPT_FILES[name],
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -157,6 +159,11 @@ class SealCleanupTests(Base):
             r = self.refuse_with(lambda root: None)
         self.assertIn(MAY_REMAIN, r.errors)
 
+    def test_an_error_reading_the_new_folder_says_it_may_remain(self) -> None:
+        with patch.object(envwrite, "_is_empty", side_effect=OSError):
+            r = self.seal()
+        self.assertIn(MAY_REMAIN, r.errors)
+
     def swap_after_mkdir(self, mode: int, content: bool = False, uid_shift: int = 0):
         """Run a seal whose destination is swapped, right after mkdir, for another real folder of
         `mode` (holding one file when `content`); `uid_shift` makes the caller look like another
@@ -199,6 +206,25 @@ class SealCleanupTests(Base):
 
     def test_a_swapped_folder_of_another_owner_is_not_touched(self) -> None:
         self.assert_refused_untouched(self.swap_after_mkdir(0o700, uid_shift=1), 0o700, [])
+
+    def test_a_link_or_file_swapped_in_after_mkdir_is_not_the_new_folder(self) -> None:
+        other = self.root / "other"
+        other.mkdir(mode=0o750)
+        real_mkdir = os.mkdir
+        for make in (lambda p: p.symlink_to(other), lambda p: p.write_bytes(b"x")):
+
+            def swapping_mkdir(path, *args, _make=make, **kwargs):
+                real_mkdir(path, *args, **kwargs)
+                os.rmdir(path, dir_fd=kwargs.get("dir_fd"))
+                _make(self.dest)
+
+            with self.subTest(make=make), patch.object(envwrite.os, "mkdir", swapping_mkdir):
+                r = self.seal()
+            self.assertIn(MAY_REMAIN, r.errors)
+            self.assertIn(NOT_NEW, r.errors)
+            self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o750)
+            self.assertEqual(list(other.iterdir()), [])
+            self.dest.unlink()
 
     def test_a_write_error_after_a_file_was_written_removes_the_folder(self) -> None:
         calls = []
@@ -262,6 +288,20 @@ class ParityTests(Base):
         r = parity.parity(link, self.run, "observer-role")
         self.assertEqual(r.errors, ["invalid input"])
 
+    def test_a_file_that_grows_after_the_size_check_is_never_read_past_the_cap(self) -> None:
+        path = self.events(pad=400)
+        real_fstat = os.fstat
+
+        def small_fstat(fd):
+            st = real_fstat(fd)
+            return os.stat_result((st.st_mode, *st[1:6], 1, *st[7:]))
+
+        with patch.object(parity.e, "CAPTURE_FILE_LIMIT", 100), patch.object(
+            parity.os, "fstat", small_fstat
+        ):
+            r = parity.parity(path, self.run, "observer-role")
+        self.assertEqual(r.errors, ["events file too large"])
+
     def test_a_file_at_the_cap_is_read(self) -> None:
         path = self.events()
         with patch.object(parity.e, "CAPTURE_FILE_LIMIT", Path(path).stat().st_size):
@@ -271,7 +311,48 @@ class ParityTests(Base):
         r = parity.parity(self.events(tag="someone-else"), self.run, "observer-role")
         self.assertEqual(r.errors, ["no event matches the observer tag"])
 
+    def test_a_tag_that_is_only_part_of_the_role_name_matches_nothing(self) -> None:
+        r = parity.parity(self.events(tag="observer-role-2"), self.run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+        r = parity.parity(self.events(tag="observer-role"), self.run, "observer")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+
     def test_no_match_is_fine_when_the_chain_has_no_call_or_identity_row(self) -> None:
         (self.run / "chain.jsonl").write_text(json.dumps({"kind": "start"}) + "\n")
         r = parity.parity(self.events(tag="someone-else"), self.run, "observer-role")
         self.assertTrue(r.ok, r.errors)
+
+
+class Python39Tests(unittest.TestCase):
+    def test_no_script_needs_python_3_10_to_import(self) -> None:
+        """The skill supports Python 3.9, which evaluates annotations at definition time: a
+        `X | Y` annotation needs `from __future__ import annotations`."""
+        import ast
+
+        for path in sorted(SCRIPTS.glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            future = any(
+                isinstance(n, ast.ImportFrom)
+                and n.module == "__future__"
+                and any(a.name == "annotations" for a in n.names)
+                for n in tree.body
+            )
+            annotations = [
+                a
+                for n in ast.walk(tree)
+                for a in (
+                    [n.returns, *[x.annotation for x in n.args.args + n.args.kwonlyargs]]
+                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    else [n.annotation]
+                    if isinstance(n, ast.AnnAssign)
+                    else []
+                )
+                if a is not None
+            ]
+            union = any(
+                isinstance(x, ast.BinOp) and isinstance(x.op, ast.BitOr)
+                for a in annotations
+                for x in ast.walk(a)
+            )
+            with self.subTest(script=path.name):
+                self.assertFalse(union and not future)

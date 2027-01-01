@@ -1,5 +1,7 @@
 """Record a frozen metadata plan using the profile's observer credentials."""
 
+from __future__ import annotations
+
 import argparse
 import contextlib
 import json
@@ -487,7 +489,8 @@ def seal_capture(
     Refuses, naming the file, line and check but never a captured value, when a file is not
     UTF-8, no profile is given or it does not match the run, a call row's output is not withheld
     as the profile says, a call is to a read a capture never makes, or (unless `allow_unscanned`)
-    stored text decodes to a public address. No seal folder is made on a refusal.
+    stored text decodes to a public address. A refusal leaves no seal folder unless it also says
+    `seal folder may remain`.
     """
     import envwrite
 

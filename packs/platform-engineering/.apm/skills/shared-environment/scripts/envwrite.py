@@ -179,10 +179,16 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
             dirfd = os.open(
                 root.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parentfd
             )
-        except OSError:
-            return _may_remain(refused())
+        except OSError:  # a link or file swapped in: not the new folder this call made
+            report = _may_remain(refused())
+            report.errors.append(NOT_NEW_FOLDER)
+            return report
         try:
-            made = os.fstat(dirfd)
+            try:
+                made = os.fstat(dirfd)
+                fresh = _is_empty(dirfd)
+            except OSError:
+                return _may_remain(refused())
             # Residual gap: the name could be swapped between mkdir and open. Only a folder that
             # looks freshly made by this user (ours, empty, no group or other access) is used; a
             # swapped-in empty 0o700 folder of the same user cannot be told apart.
@@ -190,7 +196,7 @@ def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
                 not stat.S_ISDIR(made.st_mode)
                 or made.st_uid != os.getuid()
                 or made.st_mode & 0o077
-                or not _is_empty(dirfd)
+                or not fresh
             ):
                 report = _may_remain(refused())
                 report.errors.append(NOT_NEW_FOLDER)
