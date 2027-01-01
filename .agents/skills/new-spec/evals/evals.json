@@ -411,6 +411,17 @@
         "Does not create separate supervisor or review-budget records",
         "Preserves already supervised ownership"
       ]
+    },
+    {
+      "id": "standard-spec-proportionate-ceremony",
+      "prompt": "Write a spec for adding a --quiet flag to an internal report script. The spec's Risk triggers line is `none` and it carries no Shape line. What ceremony applies, and how do you decide which acceptance criteria to keep?",
+      "expected_output": "Class the spec as standard: no protected risk trigger and no Shape written as mixed. Durable Outputs may be a single `none — <rationale>` line without the role-by-role audit, the disconfirming spike is skipped unless step 3 routed a reaches-the-contract claim, and the owner is asked after two unclean review rounds. Keep only criteria that trace to a behavior Outcome names; move internal invariants or helper checks to the plan's Tests, and prune before the first shaping review. Shaping and adversarial review still run.",
+      "assertions": [
+        "Classes the spec as standard from its Risk triggers and Shape headers",
+        "Applies only the three standard relaxations (3a, 5a, 7 round cap)",
+        "Keeps only criteria that trace to an Outcome behavior and moves internal checks to plan Tests",
+        "Still runs shaping and adversarial review"
+      ]
     }
   ]
 }
