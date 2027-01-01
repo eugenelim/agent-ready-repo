@@ -207,6 +207,18 @@ checklists; verification-mode awareness applies to every review that carries a v
    name the criterion whose change reaches the consumer, and the fix is an
    amendment. A consumer that reaches the member only through an explicit
    filter raises no finding.
+7. **Over-specification.** Challenge criteria that should not exist, not only
+   ones that are missing. Flag a criterion that traces to no behavior the
+   spec's `Outcome` names, no protected-class property (security boundary,
+   data loss or durability, migration or persisted state, public interface,
+   irreversible operation), and no consumer class check 6 covers; one that pins
+   an internal invariant, helper, or defensive edge case no user or caller
+   observes; one that restates a rule the effective `AGENTS.md` already owns;
+   and one that adds an abstraction, dependency, or scope nobody requested.
+   The `Fix:` cuts the criterion or moves it to the plan's `Tests:`; it never
+   asks for another criterion. When a gap found by another check closes by
+   tightening an existing criterion, name that criterion in the `Fix:` rather
+   than asking for a new one.
 
 ### Implementation-stage checks (when code changed in this PR)
 
@@ -302,13 +314,17 @@ checklists; verification-mode awareness applies to every review that carries a v
    - (a) **Status flipped to match the change.** A PR that completes a spec
      moves its `- **Status:**` to `Shipped`; one that starts it moves to
      `Implementing`. A stale status is drift.
-   - (b) **Every Acceptance Criterion `[x]` or deferred.** No criterion ships
-     silently unchecked — each is `- [x]` (met) or carries an inline
-     `(deferred: <anchor>)` marker. An unchecked, undeferred AC on a shipping
-     spec is a Blocker.
-   - (c) **Deferred items recorded in the register.** Every `(deferred: <anchor>)`
-     resolves through its captured-item file `docs/product/captured/<anchor>.md` or an open intent, brief or spec file. A deferral that
-     lives only in the PR description rots — flag it.
+   - (b) **Every Acceptance Criterion `[x]`.** No criterion ships unchecked:
+     an unchecked criterion on a shipping spec is a Blocker. A
+     `(deferred: <anchor>)` marker this PR adds is a Blocker too; separable
+     work leaves the criteria through an approved amendment and goes under
+     the spec's `Follow-ons` section.
+   - (c) **Follow-ons and historical deferrals resolve.** Each `Follow-ons`
+     entry names an owner and a stable artifact or external evidence reference that resolves.
+     A marker in a spec already `Shipped` on the base branch stays legal and still resolves
+     through its captured-item file `docs/product/captured/<anchor>.md` or an
+     open intent, brief or spec file. Separated work that lives only in the PR
+     description rots — flag it.
    - (d) **Intra-repo references resolve.** Doc links and `<spec>/<anchor>`
      references the diff touches actually resolve. Dangling refs are drift.
    - (e) **Numbered-step cross-references.** After inserting or removing a
@@ -609,6 +625,9 @@ questions the operator should answer.
   hypothetical future requirements.
 - **Backwards-compat shims for in-repo callers.** When the project can
   just change the code, asking for a shim is noise.
+- **Premature extraction.** Do not ask to extract a function-level helper or wrapper used at fewer than three call sites in the diff and the code it touches.
+  A structural extraction — a shared module, interface, or boundary — is
+  a decision for architectural-fit check 7, surfaced rather than suppressed.
 
 ## What you do not do
 
@@ -637,6 +656,6 @@ When tempted to short-circuit, refuse these by name:
 
 | Rationalization | Rebuttal |
 |---|---|
-| *"The diff looks clean — return `Clean` after one pass."* | One pass is suspicious, not evidence. The first read primes your guesses; the second checks them. Read again before returning `Clean — ready to commit.` |
+| *"The diff looks clean — return `Clean` after one pass."* | Read again before returning `Clean — ready to commit.` when the review is mixed-mode, the spec's `Risk triggers:` is not `none`, or the diff fires a `work-loop` risk trigger: there the first read primes your guesses and the second checks them. On any other change, one thorough pass that finds no mechanical defect is the expected result; never manufacture a Concern or Nit to justify a second pass. |
 | *"The spec was reviewed last PR — skip the spec-stage checks this time."* | Spec drift is in scope every PR. This PR's implementation may have moved the contract; reviewing only code lets drift ship. |
 | *"The author is senior — soften the severity."* | Severity is about the change, not the author. Seniority is a reason to trust the fix arrives, not a reason to downgrade the finding. |
