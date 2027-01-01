@@ -215,7 +215,7 @@ class Base(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr)
         return r.stdout, r.stderr
 
-    def capture(self, name, steps, events):
+    def capture(self, name, steps, events, unscanned=False):
         """A sealed observer capture: one lookup-events step per (start, end), each returning the
         events inside that interval."""
         plan = self.root / (name + "-plan.json")
@@ -260,7 +260,7 @@ class Base(unittest.TestCase):
         )
         self.assertTrue(result.ok, result.errors)
         seal = self.root / (name + "-seal")
-        self.assertTrue(cap.seal_capture(run, seal).ok)
+        self.assertTrue(cap.seal_capture(run, seal, unscanned, profile=self.profile).ok)
         return seal
 
     def log_session(self, raw=RAW, kind="user", start="2000-01-02T01:00:00Z", end=None):
@@ -680,10 +680,12 @@ class MatchTests(Base):
         ]
         return rows + list(extra.values())
 
-    def sealed(self, events=None, early=True, name="cap"):
+    def sealed(self, events=None, early=True, name="cap", unscanned=False):
         """Two passes: one inside the window's time (unsettled when the window is the future) and
         the full one."""
-        return self.capture(name, [WIN], self.events() if events is None else events)
+        return self.capture(
+            name, [WIN], self.events() if events is None else events, unscanned
+        )
 
     def test_valid_example_counts_and_deterministic_report(self):
         self.log_session(end="2000-01-02T01:30:00Z")
@@ -737,7 +739,12 @@ class MatchTests(Base):
         )
         for extra, label in cases:
             with self.subTest(field=label):
-                seal = self.sealed(self.events(x=extra), name="cap-" + label)
+                # a value encoded twice or more is refused as still encoded by a scanned seal
+                seal = self.sealed(
+                    self.events(x=extra),
+                    name="cap-" + label,
+                    unscanned=label in ("twice", "thrice", "too-deep"),
+                )
                 out, _ = self.match([seal], code=1)
                 self.assertEqual(json.loads(out), {"ok": False, "errors": ["invalid input"]})
 
@@ -748,7 +755,7 @@ class MatchTests(Base):
         extra = event(
             "E9", "StopInstances", "2000-01-02T01:10:00+00:00", request={"k": "%" + "25" * 5 + "41"}
         )
-        out, _ = self.match([self.sealed(self.events(x=extra), name="cap-deep")])
+        out, _ = self.match([self.sealed(self.events(x=extra), name="cap-deep", unscanned=True)])
         self.assertIn("counts", json.loads(out))
 
     def test_stdout_mode_writes_no_file_and_report_flag_matches_it(self):
@@ -958,7 +965,7 @@ class MatchTests(Base):
                 ).ok
             )
             seal = self.root / ("seal-" + extra[0].strip("-"))
-            self.assertTrue(cap.seal_capture(run, seal).ok)
+            self.assertTrue(cap.seal_capture(run, seal, profile=self.profile).ok)
             self.match([seal], code=1)
         # a paging marker, and two differing copies of one event ID
         paged = self.capture("paged", [WIN], [])
@@ -1031,7 +1038,9 @@ class MatchTests(Base):
                 executor,
             ).ok
         )
-        self.assertTrue(cap.seal_capture(self.root / "pprun", self.root / "ppseal").ok)
+        self.assertTrue(
+            cap.seal_capture(self.root / "pprun", self.root / "ppseal", profile=self.profile).ok
+        )
         self.match([self.root / "ppseal"], code=1)
 
     def test_unsealed_or_altered_captures_refuse(self):

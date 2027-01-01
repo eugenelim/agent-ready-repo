@@ -314,7 +314,7 @@ class ToolTests(unittest.TestCase):
             "verb": "describe-instances",
             "args": [],
         }
-        capture.plan = {"format": 1, "environment": "test", "steps": [capture.step]}
+        capture.plan = {"format": 1, "environment": "synthetic", "steps": [capture.step]}
         plan = capture.frozen()
         body = json.dumps({"Sessions": [SESSION, SESSION.replace("ci-window-1", "alice")]})
 
@@ -325,7 +325,7 @@ class ToolTests(unittest.TestCase):
             return 0, body.encode(), b"", False
 
         profile = {
-            "environment": "test",
+            "environment": "synthetic",
             "region": "us-east-1",
             "observer_identity": "111111111111/observer-role",
             "observer_credential_ref": "observer",
@@ -346,8 +346,20 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(refused.ok)
         self.assertEqual(calls, [])
         self.assertFalse((self.root / "run-bad").exists())
+        with self.assertRaises(SystemExit):  # --profile is required
+            self.run_tool("capture", "seal", "--run-dir", run, "--dest", self.root / "s-no")
+        self.run_tool(
+            "capture",
+            "seal",
+            "--run-dir",
+            run,
+            "--dest",
+            self.root / "s-bare",
+            "--profile",
+            self.profile_with(None),
+            code=1,
+        )
         tracked = self.profile_with("ci-")
-        self.run_tool("capture", "seal", "--run-dir", run, "--dest", self.root / "s-no", code=1)
         self.run_tool(
             "capture", "seal", "--run-dir", run, "--dest", self.root / "s-ok", "--profile", tracked
         )

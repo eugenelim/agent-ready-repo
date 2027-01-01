@@ -1453,9 +1453,11 @@ class LaneTests(unittest.TestCase):
         self.assertFalse(
             capture_verify.verify_capture(self.root / "run-ok", frozen).ok
         )  # a lane capture verified without --lane
-        self.assertTrue(
-            module("capture").seal_capture(self.root / "run-ok", self.root / "sealed-ok").ok
-        )  # the observer can still seal its lane capture
+        with patch.object(Path, "home", return_value=self.root):
+            sealed = module("capture").seal_capture(
+                self.root / "run-ok", self.root / "sealed-ok", profile=self.profile
+            )
+        self.assertTrue(sealed.ok, sealed.errors)  # the observer can still seal its lane capture
         self.run_tool(
             "capture_verify", "--run-dir", self.root / "run-ok", "--plan", frozen, code=1
         )  # the command line never skips the lane check

@@ -1,0 +1,65 @@
+# Verification ledger: shared-environment seal-time re-check
+
+Issue: #1837. Mode: full (security-boundary). Owner decision (2026-12-29): the seal keeps capture's rule that a lone object is walked as a one-item list.
+
+## Spec reviews
+
+### Round 1 (2026-12-29)
+
+- Security (spec stage): 1 Blocker, 1 Concern, 3 Nits. Blocker: a seal without a profile, or with another environment's profile, skipped the withheld check (fail-closed gap). Concern: the checks read a folder its writer controls; the Outcome overclaimed against tampering. Nits: chain text in messages unchecked; decoded scan covers address kinds only, unstated; non-UTF-8 files unpinned. All sustained. Disposition: AC3 makes the profile required and checks environment and digest both ways; the Outcome and AC9 state the threat model; AC6 restricts names to fixed shapes; AC9 names the kinds; AC5 refuses non-UTF-8. Recording the profile digest in every seal and anchoring the plan outside the folder are Ask-first.
+- Shaping: 3 Major, 3 Minor. AC6 line numbers for AC1–AC3 undefined and the check aborted on the first row; "no byte" untestable; no example reds without the still-encoded rule; AC9 misstated `--allow-unscanned`; AC1 restated the withheld rules; Rollout missed the `capture_verify` effect. All sustained. Disposition: AC6 names each check's place and a 12-character-substring test; AC1 cites `formats.md` and reports every failing row; AC5 adds `8%252E8%252E8%252E8`; AC8 adds the case check and still-encoded mutants; AC9 says both scans; Rollout updated.
+
+### Round 2 (2026-12-29)
+
+- Security: round-1 findings resolved; 2 Nits from the repairs. A failing withheld row could return the same `None` as a pass for count or path-list mismatches; AC9 understated `--allow-unscanned` (it skips the whole raw redaction scan). Both sustained (`envwrite.py:87`). Disposition: the plan's row check returns a message on every failure and `None` only on a pass; AC1 adds count and path-list mismatch examples; AC9 states the whole raw scan is skipped.
+- Shaping: round-1 findings resolved; 1 Major, 2 Minor from the repairs. The non-UTF-8 refusal had no line, step or kind for AC6 and an unclear `--allow-unscanned` rule; Construction tests still described the old AC6 check; the withheld message always printed a path. All sustained. Disposition: the UTF-8 refusal moved to AC4, runs with or without `--allow-unscanned`, names the file alone, and AC9 lists it as never skipped; Construction tests name the 12-character check; the message has a no-path form.
+
+### Round 3 (2026-12-29)
+
+- Security: Clean — ready to commit.
+- Shaping: round-2 findings resolved; 1 Minor: `verify_capture` decodes the chain and listed outputs first, so a non-UTF-8 file there gave `invalid input`, not the named refusal. Sustained. Disposition: the UTF-8 check runs on every sealed file before `verify_capture`; a test covers a listed read's non-UTF-8 output.
+- Shaping round 4: 1 Minor — `load_plan` runs before `verify_capture`, so a non-UTF-8 `plan.json` still gave `invalid input`. Sustained. Disposition: the UTF-8 check runs first in `seal_capture`; tests cover `plan.json`.
+- Shaping round 5: Clean — ready to commit.
+
+## Implementation reviews
+
+### Round 1 (2027-01-01)
+
+- Security: Clean — ready to commit.
+- Quality: 4 Concerns, 4 Nits. One allow-list message for four faults; rewrite and profile helpers copied a third time; AC6 leak check passed no values in decoding tests; allow-list tests counted errors without checking which; dead setup; a test name claiming an unrun case; missing types; cross-module use of `envlib._json_value`. All sustained.
+- Adversarial: 1 Blocker, 4 Concerns, 2 Nits. AC8 mutants not in the ledger (closeout item, recorded below after the fixes); AC6 helper passed no values for AC3–AC5; the no-profile refusal named no place; `html.unescape` decodes legacy named entities without `;`, so single-encoded `a%3D1%26region%3Dus-east-1` refused as still encoded (reproduced); spec status still Approved (closeout item); changelog missed the still-encoded and UTF-8 refusals; dead setup. All sustained. The session_match fixtures that now seal unscanned are deliberately two or more times encoded, the accepted double-encoding risk.
+- Disposition: each allow-list fault has its own message; the no-profile refusal names `chain.jsonl line 1`; the HTML step decodes numeric references with or without `;` and named references ending in `;` only, with `a%3D1%26region%3Dus-east-1` and `a=1&copy=2` as sealing examples and `&#56.8.8.8` refusing (a decoding-rule refinement inside AC5's "HTML character references", recorded here, no scope change); every refusal test passes its values to the leak helper; shared chain-rewrite and profile helpers; types, public `json_value`; changelog and formats.md updated.
+- Quality round 2: round-1 findings resolved; 2 Nits: the `_call_errors` and `_html_unescape` docstrings misstated the code. Sustained; both docstrings corrected.
+- Security round 2: 1 Nit: named references need `;`, so a second HTML layer written `&amp#56;` passed the still-encoded rule. Sustained. Disposition: `&amp` right before `#` is decoded; `&amp#56;.8.8.8` refuses as still-encoded (new test; mutant removing the rule reds it); formats.md states it; `a=1&copy=2` and `a%3D1%26region%3Dus-east-1` still seal.
+- Adversarial round 2: Clean — ready to commit.
+- Security round 3: 1 Nit: upper-case `&AMP` before `#` still passed the still-encoded rule. Sustained. Disposition: `&amp` and `&AMP` before `#` are both decoded (the only legacy spellings of `&`); the test covers both; formats.md says so.
+- Security round 4: Clean — ready to commit. All three implementation reviewers are clean.
+
+## AC8 mutation proof (2027-01-01)
+
+Each mutant applied to the source, `test_seal_recheck.py` run, source restored. Test IDs are `test_seal_recheck.py::<class>::<test>`.
+
+| Disabled | Tests that fail |
+| --- | --- |
+| Withheld check | `LetterCaseTests::test_a_key_that_differs_only_in_letter_case_is_refused_by_the_seal_and_the_verifier`; `WithheldCheckTests::test_a_count_or_path_list_that_differs_from_the_output_is_refused`, `::test_a_repeated_key_or_nan_in_the_stored_output_is_refused`, `::test_a_string_hop_that_is_not_json_is_refused`, `::test_a_value_at_a_listed_path_that_is_not_the_marker_is_refused`, `::test_every_failing_row_is_reported` |
+| Letter-case check | `LetterCaseTests::test_a_key_that_differs_only_in_letter_case_is_refused_by_the_seal_and_the_verifier` |
+| Profile required | `ProfileTests::test_no_profile_is_refused` |
+| Profile environment | `ProfileTests::test_a_profile_for_another_environment_is_refused` |
+| Profile digest | `ProfileTests::test_a_profile_that_sets_withhold_field_for_a_run_that_has_none_is_refused`, `::test_a_profile_whose_withhold_digest_differs_is_refused`, `::test_a_profile_with_none_for_a_run_that_withheld_is_refused` |
+| Allow-list check | `AllowListTests::test_a_call_row_for_a_read_off_the_allow_list_is_refused_with_its_line`, `::test_a_missing_or_unusable_step_is_refused`, `::test_a_plan_step_that_fails_the_plan_check_is_refused`, `::test_a_read_that_is_not_a_name_is_shown_as_a_placeholder`, `::test_a_step_that_names_another_read_is_refused`, `::test_an_off_list_read_is_refused_with_and_without_allow_unscanned` |
+| Decoding scan | `DecodingTests::test_a_line_that_one_more_pass_would_still_change_is_refused_as_still_encoded`, `::test_allow_unscanned_skips_the_decoded_scan_and_the_scan_finds_it_without`, `::test_an_encoded_public_address_is_refused_at_its_decoding_step` |
+| Still-encoded rule | `DecodingTests::test_a_line_that_one_more_pass_would_still_change_is_refused_as_still_encoded` |
+| Legacy-name skip (`html.unescape` used directly) | `DecodingTests::test_text_that_decodes_to_no_public_address_seals` |
+| `&amp` before `#` (and, separately, `&AMP`) | `DecodingTests::test_a_second_html_layer_written_with_amp_before_a_hash_is_still_encoded` (the `&AMP` subtest for the second) |
+
+The tests were written after the production code; these mutants are the red evidence.
+
+## Final gates (2027-01-01)
+
+- `test_seal_recheck.py` on Python 3.11: 31 passed, 35 subtests.
+- Shared-environment, roster and `tools/test_build_gate_chain.py`: 822 passed, 1,038 subtests, 130 s.
+- `make lint-ruff lint-mypy` exit 0; `python3 tools/changelog.py validate` exit 0.
+- `make precheck PRECHECK_ARGS="--with-tests --base origin/main"` exit 0 (7,049 passed, 1,018 subtests, 319 s).
+- The gate chain's pack-test shape check refused a `__main__` guard in the new test module; it was removed.
+
+AC1–AC7 rest on `test_seal_recheck.py` and the existing seal, verify and withholding suites; AC8 on the mutant table above; AC9 on the `test_skill_text.py` pin; AC10 on the eval query; AC11 on the gates above.

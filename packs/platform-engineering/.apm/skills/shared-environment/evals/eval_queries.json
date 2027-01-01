@@ -138,5 +138,10 @@
     "query": "Before I share this sealed evidence from our shared AWS sandbox, what kinds of public IP addresses can the redaction scan still miss?",
     "skill": "shared-environment",
     "should_trigger": true
+  },
+  {
+    "query": "capture.py seal refuses my observer capture run from our shared AWS sandbox and prints errors naming a chain line; why will this run not seal?",
+    "skill": "shared-environment",
+    "should_trigger": true
   }
 ]

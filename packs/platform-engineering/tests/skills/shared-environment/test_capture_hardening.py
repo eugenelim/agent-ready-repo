@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_capture import SCRIPTS, CaptureTests, aws, c, v
+from test_capture import SCRIPTS, CaptureTests, aws, c, rewrite_chain, seal_profile, v
 
 e = c.e
 UPPER, MIXED = "GHJKMNPQRSTVWXYZ", "GHJKMNPQRSTVWXYZghjkmnpqrstvwxyz"
@@ -139,7 +139,7 @@ class InMemoryRedactionTests(CaptureTests):
         call = next(x for x in rows if x["kind"] == "call")
         self.assertGreaterEqual(call["redactions"], 3)
         self.assertTrue(v.verify_capture(run, None).ok)
-        sealed = c.seal_capture(run, self.root / "seal")  # no allow_unscanned: the output is clean
+        sealed = c.seal_capture(run, self.root / "seal", profile=seal_profile(self.root))  # no allow_unscanned: the output is clean
         self.assertTrue(sealed.ok, sealed.errors)
 
     def test_unredactable_output_is_refused_and_stops_the_run(self):
@@ -244,8 +244,12 @@ class InMemoryRedactionTests(CaptureTests):
         ):
             _, run, result = self.run_one(self.body_executor(cloudtrail_body()))
         self.assertTrue(result.ok)
-        self.assertFalse(c.seal_capture(run, self.root / "seal-a").ok)
-        self.assertTrue(c.seal_capture(run, self.root / "seal-b", allow_unscanned=True).ok)
+        self.assertFalse(c.seal_capture(run, self.root / "seal-a", profile=seal_profile(self.root)).ok)
+        self.assertTrue(
+            c.seal_capture(
+                run, self.root / "seal-b", allow_unscanned=True, profile=seal_profile(self.root)
+            ).ok
+        )
 
     def test_a_chain_without_its_final_newline_is_refused(self):
         _, run, _ = self.run_one()
@@ -834,7 +838,7 @@ class HeadAndFieldTests(RequestIdTests):
             (row["step"], row["purpose"], row["redactions"]), (0, "list the instances", 0)
         )
         self.assertIsInstance(row["elapsed_ms"], int)
-        sealed = c.seal_capture(run, self.root / "seal")
+        sealed = c.seal_capture(run, self.root / "seal", profile=seal_profile(self.root))
         self.assertTrue(sealed.ok, sealed.errors)
         meta = json.loads((self.root / "seal" / "SEAL.json").read_bytes())
         self.assertEqual(
@@ -940,19 +944,7 @@ class HeadAndFieldTests(RequestIdTests):
         self.assertFalse(v.verify_capture(run, None).ok)
 
     def rechain(self, run, mutate):
-        chain = run / "chain.jsonl"
-        Path(run).chmod(0o700)
-        Path(chain).chmod(0o600)
-        prev, out = "0" * 64, []
-        for line in chain.read_text().splitlines():
-            row = json.loads(line)
-            if row["kind"] == "call":
-                mutate(row)
-            row["prev"] = prev
-            raw = (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
-            prev = e.sha256_hex(raw)
-            out.append(raw)
-        chain.write_bytes(b"".join(out))
+        rewrite_chain(run, lambda rows: [mutate(x) for x in rows if x["kind"] == "call"])
 
     def test_the_verifier_derives_request_ids_missing_instead_of_trusting_it(self):
         for label, mutate in (

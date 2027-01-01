@@ -151,3 +151,28 @@ class AddressDetectionDocsTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, section)
+
+
+class SealTimeChecksDocsTests(unittest.TestCase):
+    def test_formats_states_every_seal_time_check_and_its_limits(self) -> None:
+        """The seal's refusals have one home, so an owner can tell why a run will not seal."""
+        formats = (SKILL / "references" / "formats.md").read_text(encoding="utf-8")
+        section = formats.split("### Seal-time checks", 1)[1].split("\n## ", 1)[0]
+        section = " ".join(section.split())
+        for phrase in (
+            "`--profile`, the tracked profile the run was captured with, and refuses without it",
+            "`withhold_sha256`",
+            "letter case",
+            "capture allow-list",
+            "JSON `\\u` escapes",
+            "HTML character references",
+            "percent-encoding",
+            "`still-encoded`",
+            "encoded more than once",
+            "numeric ones, with or without the `;`, and named ones that end in `;`",
+            "Only the address kinds are rechecked after decoding",
+            "skips the whole raw redaction scan and the decoded address scan",
+            "never skips the profile, withheld, allow-list or UTF-8 check",
+            "do not stop someone who can rewrite the run folder, chain and plan together",
+        ):
+            self.assertIn(phrase, section)

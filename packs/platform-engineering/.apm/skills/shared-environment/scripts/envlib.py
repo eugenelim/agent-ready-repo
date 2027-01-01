@@ -12,6 +12,7 @@ import re
 import stat
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from html import unescape
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -1274,6 +1275,9 @@ def _json_value(text: str):
         return False, None
 
 
+json_value = _json_value  # public name for callers outside this module
+
+
 def _is_tag_list(value) -> bool:
     return isinstance(value, list) and all(
         isinstance(x, dict) and isinstance(x.get("Key"), str) and isinstance(x.get("Value"), str)
@@ -1358,6 +1362,10 @@ def _walk(value, steps: list, leaf=_hide) -> tuple:
         return encoded, count
     if not isinstance(value, dict):
         raise UnwithholdableOutput("a key step met a value that is not an object")
+    if leaf is _confirm and any(k != head and k.casefold() == head.casefold() for k in value):
+        # a key that differs from the path's only in letter case is a value the path would miss,
+        # and capture would not have withheld it
+        raise UnwithholdableOutput("an object holds a key that differs only in letter case")
     if head not in value:
         return value, 0
     walked, count = _walk(value[head], rest, leaf)
@@ -2048,3 +2056,88 @@ def redact_text(text, listed=(), keep_prefix=None):
     if scan_text(text, listed, keep_prefix):
         raise ValueError("invalid input")
     return text, count
+
+
+_JSON_ESCAPE = re.compile(
+    r"\\u(d[89ab][0-9a-f]{2})\\u(d[c-f][0-9a-f]{2})|\\u([0-9a-f]{4})", re.IGNORECASE
+)
+ADDRESS_KINDS = ("public-ip", "public-ipv6", "ec2-dns")
+
+
+def _json_unescape(text: str) -> str:
+    """Replace each JSON `\\uXXXX` escape; a surrogate pair becomes one character and a lone
+    surrogate stays as written."""
+
+    def one(m):
+        if m.group(1):
+            high, low = int(m.group(1), 16), int(m.group(2), 16)
+            return chr(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00))
+        code = int(m.group(3), 16)
+        return m.group(0) if 0xD800 <= code <= 0xDFFF else chr(code)
+
+    return _JSON_ESCAPE.sub(one, text)
+
+
+# A numeric reference (with or without the `;`) or a named one that ends in `;`. `html.unescape`
+# alone also decodes legacy names with no `;` (`&copy`, `&region`), which would read `a&region=x`
+# as encoded text.
+_HTML_REFERENCE = re.compile(
+    r"&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]*;|(?:amp|AMP)(?=#))"
+)
+
+
+def _html_unescape(text: str) -> str:
+    """Decode numeric HTML character references, with or without `;`, and named ones ending in `;`.
+
+    A legacy named reference without `;` (`&copy`, `&region`) is left as text, so ordinary query
+    strings are not read as still encoded; `&amp` or `&AMP` right before `#` is decoded, so a
+    second HTML layer written that way (`&amp#56;`) is still seen.
+    """
+    return _HTML_REFERENCE.sub(lambda m: unescape(m.group(0)), text)
+
+
+DECODING_STEPS = (
+    ("json-escape", _json_unescape),
+    ("html", _html_unescape),
+    ("percent", unquote),
+)
+
+
+def decoded_address_hits(text: str) -> list:
+    """(line, step, kind) for each public address that appears only after decoding.
+
+    Each line is decoded through JSON `\\u` escapes, HTML character references, then percent
+    encoding; a step's result is scanned only when it differs from the step before, and only the
+    address kinds count. A line that one more pass of all three decoders would still change yields
+    (line, "still-encoded", None). The text and the decoded results are never part of a hit.
+    """
+    hits = set()
+    for number, line in enumerate(text.split("\n"), 1):
+        current = line
+        for step, decode in DECODING_STEPS:
+            decoded = decode(current)
+            if decoded != current:
+                hits.update(
+                    (number, step, kind) for _, kind in scan_text(decoded) if kind in ADDRESS_KINDS
+                )
+            current = decoded
+        again = current
+        for _, decode in DECODING_STEPS:
+            again = decode(again)
+        if again != current:
+            hits.add((number, "still-encoded", None))
+    return sorted(hits, key=lambda h: (h[0], h[1], h[2] or ""))
+
+
+def shown_file(name: object) -> str:
+    """A file name as a message may show it: `<digits>.json`, `chain.jsonl` or `plan.json`."""
+    ok = isinstance(name, str) and (
+        re.fullmatch(r"[0-9]+\.json", name) or name in ("chain.jsonl", "plan.json")
+    )
+    return name if ok else "<file>"
+
+
+def shown_read(service: object, verb: object) -> str:
+    """A read as a message may show it, or a fixed placeholder when either part is not a name."""
+    ok = all(isinstance(x, str) and re.fullmatch(r"[a-z0-9-]{2,40}", x) for x in (service, verb))
+    return service + " " + verb if ok else "<read>"

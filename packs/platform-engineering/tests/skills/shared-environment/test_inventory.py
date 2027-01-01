@@ -236,7 +236,8 @@ class InventoryTests(unittest.TestCase):
         _, runfolder, result = self.run_one(run)
         self.assertTrue(result.ok, result.errors)
         dest = self.root / name
-        self.assertTrue(c.seal_capture(runfolder, dest).ok)
+        seal_profile = tc.seal_profile(self.root, environment="synthetic")
+        self.assertTrue(c.seal_capture(runfolder, dest, profile=seal_profile).ok)
         return dest
 
     def diff(self, journal: bytes, **kw):

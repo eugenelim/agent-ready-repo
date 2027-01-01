@@ -62,23 +62,40 @@ def _valid_withheld(value):
     )
 
 
-def check_withheld_row(row, data, withhold):
-    """Recheck one call row against the profile's `withhold` mapping; raise ValueError on a miss.
+def check_withheld_row(row: dict, data: bytes, withhold: dict) -> str | None:
+    """Recheck one call row against the profile's `withhold` mapping.
 
-    The row must list exactly the profile's paths for its read, and its output must hold the marker
-    (or null, or a tag list of markers) at each, counted as the row says.
+    Returns None on a pass, else a message naming the failing path when one is known and never
+    any part of the output. The row must list exactly the profile's paths for its read, and its
+    output must hold the marker (or null, or a tag list of markers) at each, counted as the row
+    says.
     """
     paths = withhold.get(row["service"] + " " + row["verb"], [])
     if "withheld" not in row:
-        if paths:
-            raise ValueError()
-        return
+        return None if not paths else "withheld fields not withheld"
     if not paths:
-        raise ValueError()
+        return "withheld fields not withheld"
+    try:
+        text = data.decode("utf-8")
+        if text != "" and not e.json_value(text)[0]:
+            return "withheld fields not withheld"
+        found = []
+        for path in sorted(set(paths)):
+            try:
+                found.extend(e.withheld_counts(text, [path]))
+            except e.UnwithholdableOutput:
+                return "withheld path " + path + " not withheld"
+    except UnicodeDecodeError:
+        return "withheld fields not withheld"
     # the counted list names each of the profile's paths once, sorted, so equality checks the
     # row's paths as well as its counts
-    if e.withheld_counts(data.decode("utf-8"), paths) != row["withheld"]:
-        raise ValueError()
+    if found != row["withheld"]:
+        listed = {x["path"]: x["count"] for x in row["withheld"]}
+        for item in found:
+            if listed.get(item["path"]) != item["count"]:
+                return "withheld path " + item["path"] + " not withheld"
+        return "withheld fields not withheld"
+    return None
 
 
 def verify_capture(
@@ -161,7 +178,18 @@ def verify_capture(
                     raise ValueError()
                 calls.append((row["service"], row["verb"]))
                 if withhold is not None:
-                    check_withheld_row(row, data, withhold)
+                    problem = check_withheld_row(row, data, withhold)
+                    if problem:
+                        r.errors.append(
+                            "chain.jsonl line "
+                            + str(seq)
+                            + " ("
+                            + e.shown_file(name)
+                            + ", "
+                            + e.shown_read(row["service"], row["verb"])
+                            + "): "
+                            + problem
+                        )
         if (
             len(rows) < 4
             or rows[0]["kind"] != "begin"
@@ -217,7 +245,9 @@ def verify_capture(
         if withhold is not None:
             expected = e.sha256_hex(e.canonical(withhold)) if withhold else None
             if rows[0].get("withhold_sha256") != expected:
-                raise ValueError()
+                r.errors.append(
+                    "chain.jsonl line 1: withhold_field setting differs from the run's"
+                )
             sums = {}
             for x in rows:
                 if x["kind"] == "call":
