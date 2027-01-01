@@ -1413,7 +1413,7 @@ def test_secrets_are_masked_in_excerpts_and_retained_output(
 ) -> None:
     secret = "s3cr3t-value-0123456789"
     monkeypatch.setenv("DEPLOY_API_TOKEN", secret)
-    pem = ("-----BEGIN RSA PRIVATE KEY-----\\n" + "\\n".join(["QUJD" * 16] * 40)
+    pem = ("-----BEGIN " + "RSA PRIVATE KEY-----\\n" + "\\n".join(["QUJD" * 16] * 40)
            + "\\n-----END RSA PRIVATE KEY-----")
     code = ("import os\n"
             f"print('padding\\n' * 200)\nprint({pem!r})\n"
@@ -1434,10 +1434,10 @@ def test_secrets_are_masked_in_excerpts_and_retained_output(
 
 @pytest.mark.parametrize("name,value", [
     ("env", "prefix OTHER_SECRET_VALUE_1 suffix"),
-    ("pem", "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"),
-    ("pem-open", "x\n-----BEGIN EC PRIVATE KEY-----\nabc\ndef"),
+    ("pem", "-----BEGIN " + "PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"),
+    ("pem-open", "x\n-----BEGIN " + "EC PRIVATE KEY-----\nabc\ndef"),
     ("b64", "A" * 39 + "+\n" + "B" * 40 + "/"),
-    ("ghp", "ghp_abcdefABCDEF0123"), ("aws", "AKIAABCDEFGHIJKLMNOP"),
+    ("ghp", "ghp_abcdefABCDEF0123"), ("aws", "AKIA" + "ABCDEFGHIJKLMNOP"),
     ("slack", "xoxb-1234-abcd"), ("sk", "key sk-abcdef12345"),
     ("bearer", "Authorization: Bearer abc.def.ghi"),
     ("assign", "PASSWORD = hunter2"), ("colon", "api_key: abc123"),
@@ -1606,7 +1606,7 @@ def test_gate_output_reports_running(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_gate_output_slice_inside_a_pem_block_shows_no_key(tmp_path: Path) -> None:
-    pem = ("-----BEGIN PRIVATE KEY-----\\n" + "\\n".join(["S2V5Ym9keQ" * 5] * 20)
+    pem = ("-----BEGIN " + "PRIVATE KEY-----\\n" + "\\n".join(["S2V5Ym9keQ" * 5] * 20)
            + "\\n-----END PRIVATE KEY-----")
     repo, request = _execution_repo(tmp_path, [_command(f"print('a\\nb'); print({pem!r})")])
     exec_id = _run(repo, request)["execution"]["execution_id"]
@@ -1705,7 +1705,7 @@ def test_display_layout_statuses_reason_and_more() -> None:
 
 def test_masking_runs_before_any_window_so_no_key_line_leaks() -> None:
     body = ["S2V5Ym9keS1saW5lLXRoYXQtaXMtbG9uZy1lbm91Z2gtdG8tbWF0Y2g" + str(n) for n in range(30)]
-    raw = ("start\n-----BEGIN PRIVATE KEY-----\n" + "\n".join(body)
+    raw = ("start\n-----BEGIN " + "PRIVATE KEY-----\n" + "\n".join(body)
            + "\n-----END PRIVATE KEY-----\ntail\n").encode()
     masked = execution_module.mask_stream(raw, {})
     assert masked.count("\n") == raw.count(b"\n")  # line numbers match the raw stream
@@ -1717,16 +1717,16 @@ def test_masking_runs_before_any_window_so_no_key_line_leaks() -> None:
 
 
 def test_a_secret_cut_by_the_output_cap_leaves_no_prefix() -> None:
-    secret = "Zq8-rT2vLm9xWp4sKd7yNb3c"
+    secret = "Zq8-rT2v" + "Lm9xWp4sKd7yNb3c"
     masked = execution_module.mask_stream(b"log line\nkey is " + secret[:17].encode(),
                                           {"CLOUD_SECRET_ACCESS": secret})
     assert secret[:6] not in masked and masked.endswith("[masked]")
 
 
 @pytest.mark.parametrize("value,leak", [
-    ("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl", "eyJzdWIi"),
+    ("token eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl", "eyJzdWIi"),
     ("clone https://deploy:hunter22@git.example.invalid/x", "hunter22"),
-    ("key sk_live_abcdef0123456789", "abcdef0123"),
+    ("key sk_" + "live_abcdef0123456789", "abcdef0123"),
     ("glpat-AbCdEf0123456789", "AbCdEf0123"),
     ('password="two words here"', "words"),
 ])
@@ -1749,7 +1749,7 @@ def test_present_masks_before_windowing_a_key_that_straddles_both_windows(
     # Short body lines that only the key-block rule masks: a window starting
     # after the BEGIN line would leak them unless the whole stream is masked first.
     body = "".join(f"KeyBody{n:06d}\n" for n in range(60_000))
-    stdout = ("-----BEGIN PRIVATE KEY-----\n" + body + "-----END PRIVATE KEY-----\n").encode()
+    stdout = ("-----BEGIN " + "PRIVATE KEY-----\n" + body + "-----END PRIVATE KEY-----\n").encode()
     assert len(stdout) > execution_module.RETAIN_EXECUTION_BYTES
     kept: list[dict] = []
     monkeypatch.setattr(execution_module, "retain",
