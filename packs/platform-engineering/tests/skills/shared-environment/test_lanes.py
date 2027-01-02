@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from test_capture import with_credential
 from test_owner_tools import e, module
 
 
@@ -1453,9 +1454,11 @@ class LaneTests(unittest.TestCase):
         self.assertFalse(
             capture_verify.verify_capture(self.root / "run-ok", frozen).ok
         )  # a lane capture verified without --lane
-        self.assertTrue(
-            module("capture").seal_capture(self.root / "run-ok", self.root / "sealed-ok").ok
-        )  # the observer can still seal its lane capture
+        with patch.object(Path, "home", return_value=self.root):
+            sealed = module("capture").seal_capture(
+                self.root / "run-ok", self.root / "sealed-ok", profile=with_credential(self.profile)
+            )
+        self.assertTrue(sealed.ok, sealed.errors)  # the observer can still seal its lane capture
         self.run_tool(
             "capture_verify", "--run-dir", self.root / "run-ok", "--plan", frozen, code=1
         )  # the command line never skips the lane check

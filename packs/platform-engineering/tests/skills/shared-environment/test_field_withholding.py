@@ -265,11 +265,12 @@ class RunRefusalTests(unittest.TestCase):
             self.assertEqual(v.main(), 1)
         self.assertIn(entries[0], json.loads(out.getvalue())["errors"])
 
-    def test_seal_and_verify_without_a_profile_ignore_bad_lines(self):
+    def test_seal_refuses_a_profile_with_bad_lines_and_lists_each_entry(self):
         _, run, _ = self.fx.run_one()
         bad = self.profile_file(*self.bad_lines())
         sealed = c.seal_capture(run, self.root / "seal", True, profile=bad)
-        self.assertTrue(sealed.ok, sealed.errors)
+        self.assertEqual(sealed.errors, e.parse_profile(bad)["withhold_errors"])
+        self.assertFalse((self.root / "seal").exists())
 
 
 class PreflightTests(unittest.TestCase):

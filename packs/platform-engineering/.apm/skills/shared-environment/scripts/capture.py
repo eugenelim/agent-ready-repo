@@ -1,5 +1,7 @@
 """Record a frozen metadata plan using the profile's observer credentials."""
 
+from __future__ import annotations
+
 import argparse
 import contextlib
 import json
@@ -420,16 +422,116 @@ def run_capture(
     return r
 
 
-def seal_capture(run_dir, dest, allow_unscanned=False, profile=None):
+def _ran_as_planned(argv, step: dict) -> bool:
+    """True when a call row's recorded argv is the command the runner builds from `step`: `aws`,
+    its credential and region options, the step's read and args, then `--output json`."""
+    return (
+        isinstance(argv, list)
+        and all(isinstance(x, str) for x in argv)
+        and len(argv) == len(step["args"]) + 9
+        and argv[0] == "aws"
+        and argv[1] == "--profile"
+        and argv[3] == "--region"
+        and argv[5:] == [step["service"], step["verb"], *step["args"], "--output", "json"]
+    )
+
+
+def _call_errors(rows: list, plan: dict, profile: dict) -> list[str]:
+    """One message per call row that is not a read this skill captures in a plan step that says
+    the same, as the runner would have run it.
+
+    A message names the chain line and the fault; only the off-list message names the read, and
+    only when both its parts match `[a-z0-9-]{2,40}`.
+    """
+    errors = []
+    steps = plan["steps"]
+    withhold = profile.get("withhold") or {}
+    # the runner builds argv from these two profile values (see `aws.build_argv`)
+    observer = [profile.get("observer_credential_ref"), profile.get("region")]
+    for row in rows:
+        if row["kind"] != "call":
+            continue
+        where = "chain.jsonl line " + str(row["seq"]) + ": "
+        read = (row["service"], row["verb"])
+        step = row.get("step")
+        planned = steps[step] if type(step) is int and 0 <= step < len(steps) else None
+        if read not in aws.ALLOW:
+            shown = e.shown_read(*read)
+            errors.append(
+                where
+                + "call to a read a capture never makes"
+                + ("" if shown == "<read>" else " (" + shown + ")")
+            )
+        elif planned is None:
+            errors.append(where + "call has no valid plan step")
+        elif not isinstance(planned, dict) or (
+            planned.get("service"),
+            planned.get("verb"),
+        ) != read:
+            errors.append(where + "plan step names another read")
+        elif not aws.check_step(planned)[0]:
+            errors.append(where + "plan step fails the plan check")
+        elif withhold.get(read[0] + " " + read[1]) and has_query_flag(planned["args"]):
+            # --query reshapes the output so a withheld path matches nothing; the runner refuses it
+            errors.append(where + "a read with withheld fields is planned with --query")
+        elif not _ran_as_planned(row.get("argv"), planned):
+            errors.append(where + "recorded command differs from its plan step")
+        elif [row["argv"][2], row["argv"][4]] != observer or "<local>" in observer:
+            errors.append(where + "recorded credential or region differs from the profile's")
+    return errors
+
+
+def seal_capture(
+    run_dir: str | Path, dest: str | Path, allow_unscanned: bool = False, profile=None
+) -> Report:
+    """Seal a capture run after rechecking it against the current tracked profile.
+
+    Refuses, naming the file, line and check but never a captured value, when a file is not
+    UTF-8, no profile is given or it does not match the run, a call row's output is not withheld
+    as the profile says, a call is to a read a capture never makes, or (unless `allow_unscanned`)
+    stored text decodes to a public address. A refusal leaves no seal folder unless it also says
+    `seal folder may remain`.
+    """
     import envwrite
 
-    keep_prefix, profile_sha256 = e.prefix_and_digest(profile)
     root = e.safe_path(run_dir)
-    plan, raw = load_plan(root / "plan.json")
-    checked = capture_verify.verify_capture(root, root / "plan.json", sealing=True)
-    if not checked.ok or checked.info["end"]["status"] != "valid":
-        return Report(errors=["invalid input"])
     files = [root / "chain.jsonl", root / "plan.json", *sorted((root / "out").iterdir())]
+    texts = {}
+    for path in files:
+        try:
+            texts[path] = e.read_bytes(e.safe_path(path, root)).decode("utf-8")
+        except UnicodeDecodeError:
+            return Report(errors=[e.shown_file(path.name) + ": not UTF-8"])
+    if profile is None:
+        return Report(errors=["chain.jsonl line 1: profile required"])
+    settings = e.parse_profile(profile)
+    keep_prefix, profile_sha256 = e.prefix_and_digest(profile)
+    plan, raw = load_plan(root / "plan.json")
+    checked = capture_verify.verify_capture(
+        root, root / "plan.json", sealing=True, profile=settings
+    )
+    if "rows" not in checked.info:
+        return Report(errors=checked.errors or ["invalid input"])
+    errors = list(checked.errors)
+    if checked.info["end"]["status"] != "valid":
+        errors.append("invalid input")
+    if checked.info["begin"]["environment"] != settings.get("environment"):
+        errors.append("chain.jsonl line 1: environment differs from the profile's")
+    errors += _call_errors(checked.info["rows"], plan, settings)
+    if not allow_unscanned:
+        for path, text in texts.items():
+            for line, step, kind in e.decoded_address_hits(text):
+                errors.append(
+                    e.shown_file(path.name)
+                    + " line "
+                    + str(line)
+                    + " ("
+                    + step
+                    + "): "
+                    + (kind or "text is still encoded after three decoding steps")
+                )
+    if errors:
+        return Report(errors=errors)
     return envwrite.write_seal(
         dest,
         files,
@@ -470,7 +572,10 @@ def main():
             sub.add_argument("--dest", required=True)
             sub.add_argument("--allow-unscanned", action="store_true")
             sub.add_argument(
-                "--profile", help="read the tracked keep_session_prefix from this profile"
+                "--profile",
+                required=True,
+                help="the current tracked profile, never an older one "
+                "(`formats.md` § `Seal-time checks`)",
             )
     args = p.parse_args()
     try:

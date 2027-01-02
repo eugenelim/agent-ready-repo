@@ -66,6 +66,12 @@ class Fixture(unittest.TestCase):
 
         return run
 
+    def sealing_profile(self, paths=(DESC,)):
+        """The tracked profile file that matches a run captured with `paths` withheld."""
+        return test_capture.seal_profile(
+            self.root, *("- withhold_field: " + READ + " " + x for x in paths)
+        )
+
     def reads(self):
         """The describe-instances calls the executor saw."""
         return [a for a, _, _ in self.fx.calls if "describe-instances" in a]
@@ -312,7 +318,7 @@ class LeakTests(Fixture):
         _, run, result = self.go(body(instances(SECRET_A, SECRET_B)))
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(leaks_in_run_folder(run, runs), {})
-        sealed = c.seal_capture(run, self.root / "seal")
+        sealed = c.seal_capture(run, self.root / "seal", profile=self.sealing_profile())
         self.assertTrue(sealed.ok, sealed.errors)
         self.assertEqual(leaks_in_run_folder(self.root / "seal", runs), {})
         self.assertTrue((self.root / "seal" / "SEAL.json").is_file())
@@ -364,7 +370,16 @@ class LeakTests(Fixture):
         )
         self.assertEqual(code, 0, text)
         streams.append(text)
-        code, text = call(c.main, "seal", "--run-dir", str(run), "--dest", str(self.root / "s"))
+        code, text = call(
+            c.main,
+            "seal",
+            "--run-dir",
+            str(run),
+            "--dest",
+            str(self.root / "s"),
+            "--profile",
+            str(profile),
+        )
         self.assertEqual(code, 0, text)
         streams.append(text)
         code, text = call(
@@ -392,35 +407,16 @@ class VerifierBase(Fixture):
         return run
 
     def profile_file(self, *paths, name="profile", read=READ):
-        lines = "".join("- withhold_field: " + read + " " + p + "\n" for p in paths)
-        path = self.root / name
-        path.write_text("- environment: test\n" + lines)
-        return path
+        return test_capture.seal_profile(
+            self.root, *("- withhold_field: " + read + " " + p for p in paths), name=name
+        )
 
     def check(self, *paths, run=None, profile=None):
         profile = profile or self.profile_file(*(paths or self.paths))
         return v.verify_capture(run or self.run, self.plan_path, profile=profile)
 
     def tamper(self, rows_edit=None, outputs=None, run=None):
-        run = run or self.run
-        chain = run / "chain.jsonl"
-        rows = [json.loads(x) for x in chain.read_text().splitlines()]
-        for name, data in (outputs or {}).items():
-            (run / "out" / name).chmod(0o600)
-            (run / "out" / name).write_bytes(data)
-            for row in rows:
-                if row.get("stdout_file") == name:
-                    row["stdout_sha256"], row["bytes"] = e.sha256_hex(data), len(data)
-        if rows_edit:
-            rows_edit(rows)
-        prev, lines = "0" * 64, []
-        for seq, row in enumerate(rows, 1):
-            row["seq"], row["prev"] = seq, prev
-            line = e.canonical(row) + b"\n"
-            prev = e.sha256_hex(line)
-            lines.append(line)
-        chain.chmod(0o600)
-        chain.write_bytes(b"".join(lines))
+        test_capture.rewrite_chain(run or self.run, rows_edit, outputs)
 
     def call_row(self, rows):
         return next(x for x in rows if x["kind"] == "call")

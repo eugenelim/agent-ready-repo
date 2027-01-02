@@ -314,7 +314,7 @@ class ToolTests(unittest.TestCase):
             "verb": "describe-instances",
             "args": [],
         }
-        capture.plan = {"format": 1, "environment": "test", "steps": [capture.step]}
+        capture.plan = {"format": 1, "environment": "synthetic", "steps": [capture.step]}
         plan = capture.frozen()
         body = json.dumps({"Sessions": [SESSION, SESSION.replace("ci-window-1", "alice")]})
 
@@ -325,8 +325,8 @@ class ToolTests(unittest.TestCase):
             return 0, body.encode(), b"", False
 
         profile = {
-            "environment": "test",
-            "region": "us-east-1",
+            "environment": "synthetic",
+            "region": "test-region",  # the region of the tracked profile the seal reads
             "observer_identity": "111111111111/observer-role",
             "observer_credential_ref": "observer",
             "expected_identity": "111111111111/owner-role",
@@ -346,10 +346,22 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(refused.ok)
         self.assertEqual(calls, [])
         self.assertFalse((self.root / "run-bad").exists())
-        tracked = self.profile_with("ci-")
-        self.run_tool("capture", "seal", "--run-dir", run, "--dest", self.root / "s-no", code=1)
+        with self.assertRaises(SystemExit):  # --profile is required
+            self.run_tool("capture", "seal", "--run-dir", run, "--dest", self.root / "s-no")
         self.run_tool(
-            "capture", "seal", "--run-dir", run, "--dest", self.root / "s-ok", "--profile", tracked
+            "capture",
+            "seal",
+            "--run-dir",
+            run,
+            "--dest",
+            self.root / "s-bare",
+            "--profile",
+            tc.with_credential(self.profile_with(None)),
+            code=1,
+        )
+        tracked = self.profile_with("ci-")
+        self.run_tool(
+            "capture", "seal", "--run-dir", run, "--dest", self.root / "s-ok", "--profile", tc.with_credential(tracked)
         )
         meta = json.loads((self.root / "s-ok" / "SEAL.json").read_text())
         self.assertEqual(meta["kept_session_prefix"], "ci-")

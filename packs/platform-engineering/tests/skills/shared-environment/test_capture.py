@@ -35,6 +35,71 @@ v = load("capture_verify")
 parity = load("observer_parity")
 
 
+def seal_profile(
+    root,
+    *lines,
+    environment="test",
+    name="seal-profile",
+    region="us-east-1",
+    credential="observer",
+):
+    """A tracked profile file holding `lines`: the profile a run captured with the fixture's
+    profile is sealed and verified against (the same environment, region and observer
+    credential the runner recorded)."""
+    path = Path(root) / name
+    head = [
+        "- environment: " + environment,
+        "- region: " + region,
+        "- observer_credential_ref: " + credential,
+    ]
+    path.write_text("".join(x + "\n" for x in [*head, *lines]))
+    return path
+
+
+def with_credential(profile, credential="observer", name="sealing-profile"):
+    """A copy of a tracked profile file that also names the observer credential the runner
+    recorded, for a suite whose own profile leaves it to the test's run profile."""
+    copy = Path(profile).with_name(name)
+    text = Path(profile).read_text(encoding="utf-8")
+    copy.write_text(text + "- observer_credential_ref: " + credential + "\n", encoding="utf-8")
+    return copy
+
+
+def rewrite_chain(run, rows_edit=None, outputs=None, plan_edit=None):
+    """Rewrite a run folder and re-link its chain, so only the rule under test fails.
+
+    `outputs` maps an output file name to new bytes (the call row's digest and size follow);
+    `plan_edit` changes the parsed plan, which is written back with the `begin` line's digest;
+    `rows_edit` changes the parsed chain rows last. `prev` and `seq` are rebuilt.
+    """
+    run = Path(run)
+    chain = run / "chain.jsonl"
+    rows = [json.loads(x) for x in chain.read_text().splitlines()]
+    for name, data in (outputs or {}).items():
+        (run / "out" / name).chmod(0o600)
+        (run / "out" / name).write_bytes(data)
+        for row in rows:
+            if row.get("stdout_file") == name:
+                row["stdout_sha256"], row["bytes"] = c.e.sha256_hex(data), len(data)
+    if plan_edit is not None:
+        plan = json.loads((run / "plan.json").read_bytes())
+        plan_edit(plan)
+        (run / "plan.json").chmod(0o600)
+        (run / "plan.json").write_bytes(json.dumps(plan).encode())
+        rows[0]["plan_sha256"] = c.e.sha256_hex((run / "plan.json").read_bytes())
+    if rows_edit:
+        rows_edit(rows)
+    prev, lines = "0" * 64, []
+    for seq, row in enumerate(rows, 1):
+        row["seq"], row["prev"] = seq, prev
+        line = c.e.canonical(row) + b"\n"
+        prev = c.e.sha256_hex(line)
+        lines.append(line)
+    run.chmod(0o700)
+    chain.chmod(0o600)
+    chain.write_bytes(b"".join(lines))
+
+
 class CaptureTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -168,7 +233,7 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(v.verify_capture(run, plan).ok)
         self.assertEqual(next((run / "out").iterdir()).stat().st_mode & 0o777, 0o400)
         self.assertFalse(c.run_capture(plan, self.profile, run, self.executor).ok)
-        sealed = c.seal_capture(run, self.root / "seal", True)
+        sealed = c.seal_capture(run, self.root / "seal", True, seal_profile(self.root))
         self.assertTrue(sealed.ok, sealed.errors)
         meta = json.loads((self.root / "seal" / "SEAL.json").read_bytes())
         self.assertEqual(meta["capture_plan_sha256"], c.e.sha256_hex(plan.read_bytes()))
@@ -186,7 +251,7 @@ class CaptureTests(unittest.TestCase):
         rows = [json.loads(x) for x in (run / "chain.jsonl").read_bytes().splitlines()]
         self.assertEqual(rows[-2]["reason"], "identity-mismatch")
         self.assertEqual(rows[-1]["status"], "invalid")
-        self.assertFalse(c.seal_capture(run, self.root / "seal", True).ok)
+        self.assertFalse(c.seal_capture(run, self.root / "seal", True, seal_profile(self.root)).ok)
 
     def test_profile_refusals(self):
         plan = self.frozen()
@@ -260,7 +325,7 @@ class CaptureTests(unittest.TestCase):
         run = self.root / "run"
         self.assertTrue(c.run_capture(frozen, self.profile, run, self.executor).ok)
         dest = self.root / "capture-seal"
-        self.assertTrue(c.seal_capture(run, dest, True).ok)
+        self.assertTrue(c.seal_capture(run, dest, True, seal_profile(self.root)).ok)
         self.assertEqual(
             json.loads((dest / "SEAL.json").read_bytes())["expectations_sha256"],
             self.plan["expectations_sha256"],
@@ -312,10 +377,14 @@ class CaptureTests(unittest.TestCase):
         original = chain.read_bytes()
         chain.write_bytes(original.replace(b'"prev":"', b'"prev":"a', 1))
         self.assertFalse(v.verify_capture(run).ok)
-        self.assertFalse(c.seal_capture(run, self.root / "broken", True).ok)
+        self.assertFalse(
+            c.seal_capture(run, self.root / "broken", True, seal_profile(self.root)).ok
+        )
         chain.write_bytes(b"\n".join(original.split(b"\n")[:-2]) + b"\n")
         self.assertFalse(v.verify_capture(run).ok)
-        self.assertFalse(c.seal_capture(run, self.root / "missing", True).ok)
+        self.assertFalse(
+            c.seal_capture(run, self.root / "missing", True, seal_profile(self.root)).ok
+        )
 
     def test_read_only_imports(self):
         tree = ast.parse((SCRIPTS / "capture_verify.py").read_text())
@@ -331,19 +400,22 @@ class CaptureTests(unittest.TestCase):
         _, run, _ = self.run_one()
         events = self.root / "events.json"
         rows = [
-            {"EventId": str(i), "EventName": name, "Username": "role/observer-role"}
+            {"EventId": str(i), "EventName": name, "Username": "arn:aws:sts::111111111111:assumed-role/observer-role/s"}
             for i, name in enumerate(("GetCallerIdentity", "DescribeInstances"))
         ]
         events.write_text(json.dumps({"Events": rows}))
         self.assertTrue(parity.parity(events, run, "observer-role").ok)
         events.write_text(json.dumps({"Records": []}))
         r = parity.parity(events, run, "observer-role")
+        self.assertEqual(r.errors, ["no event matches the observer tag"])
+        events.write_text(json.dumps({"Events": rows[:1]}))
+        r = parity.parity(events, run, "observer-role")
         self.assertTrue(r.ok)
         self.assertTrue(r.warnings)
         rows.append({
             "EventId": "extra",
             "EventName": "DeleteVpc",
-            "Username": "role/observer-role",
+            "Username": "arn:aws:sts::111111111111:assumed-role/observer-role/s",
         })
         events.write_text(json.dumps({"Events": rows}))
         self.assertFalse(parity.parity(events, run, "observer-role").ok)

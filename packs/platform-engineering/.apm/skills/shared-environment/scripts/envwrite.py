@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import json
 import os
 import secrets
@@ -11,6 +12,8 @@ from pathlib import Path
 
 import envappend as a
 import envlib as e
+
+NOT_NEW_FOLDER = "destination is not a new private folder: write seals on a local disk"
 
 
 def refused() -> e.Report:
@@ -52,82 +55,269 @@ def _exclusive(path: Path, data: bytes) -> None:
         raise
 
 
+def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
+    """Create `name` inside the folder `dirfd` names, write `data`, and leave it read-only. The
+    file is made and changed only through its own descriptor, never by path. Returns the file's
+    device and inode."""
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dirfd)
+    done = 0  # bytes written so far
+    try:
+        while done < len(data):
+            done += os.write(fd, memoryview(data)[done:])
+        os.fsync(fd)
+        os.fchmod(fd, 0o400)
+        made = os.fstat(fd)
+        return (made.st_dev, made.st_ino)
+    except BaseException:
+        made = os.fstat(fd)
+        # The same rule as clean-up: only a name still showing exactly this file goes.
+        if _still_ours(dirfd, name, (made.st_dev, made.st_ino), data[:done]):
+            os.unlink(name, dir_fd=dirfd)
+        raise
+    finally:
+        os.close(fd)
+
+
+def _still_ours(dirfd: int, name: str, identity: tuple[int, int], data: bytes) -> bool:
+    """True when `name` in the folder `dirfd` is a regular file with the device and inode this
+    call recorded, no other name, and exactly the bytes it wrote. On a file system that reuses
+    freed inode numbers, the bytes keep a file made later under the same name unless it holds
+    exactly the written bytes. The name is opened without following a link and without
+    blocking on a FIFO; one file is open at a time."""
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dirfd)
+    try:
+        now = os.fstat(fd)
+        if not stat.S_ISREG(now.st_mode) or (now.st_dev, now.st_ino) != identity:
+            return False
+        if now.st_nlink != 1 or now.st_size != len(data):  # a second name: not only ours
+            return False
+        chunks, total = [], 0
+        while total <= len(data):
+            chunk = os.read(fd, min(1 << 20, len(data) + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        return b"".join(chunks) == data
+    finally:
+        os.close(fd)
+
+
+def _seal_contents(
+    files: list,
+    subject: str | None,
+    allow_unscanned: bool,
+    listed: tuple,
+    capture_plan_sha256: str | None,
+    expectations_sha256: str | None,
+    keep_prefix: str | None,
+    profile_sha256: str | None,
+) -> dict[str, bytes]:
+    """Every file of the seal, `SEAL.json` and `SHA256SUMS` included, as name -> bytes. ValueError
+    (or OSError) on any input the seal must refuse; nothing is written."""
+    keep_prefix = e.check_keep_prefix(keep_prefix)
+    if allow_unscanned:
+        keep_prefix = None  # no scan runs, so no name is kept under the prefix
+    elif keep_prefix is not None and not e._digest(profile_sha256):
+        raise ValueError()  # a kept prefix is recorded with the profile it came from
+    contents: dict[str, bytes] = {}
+    paths = [e.safe_path(p) for p in files]
+    subject_path = e.safe_path(subject) if subject is not None else None
+    if subject_path is not None and subject_path not in paths:
+        paths.append(subject_path)
+    for path in paths:
+        name = path.name
+        if (
+            name in contents
+            or name in ("SEAL.json", "SHA256SUMS")
+            or any(c in name for c in "\r\n")
+        ):
+            raise ValueError()
+        data = e.read_bytes(path)
+        if not allow_unscanned and e.scan_text(data.decode("utf-8"), listed, keep_prefix):
+            raise ValueError()
+        contents[name] = data
+    data = contents[subject_path.name] if subject_path else b""
+    if subject_path and (not data or not data.endswith(b"\n")):
+        raise ValueError()
+    meta = {
+        "format": 1,
+        "created_utc": e.utc_now(),
+        "files": len(contents),
+        "subject": subject_path.name if subject_path else None,
+        "subject_bytes": len(data),
+        "subject_sha256": e.sha256_hex(data),
+        "subject_head_sha256": e.sha256_hex(data.split(b"\n")[-2] + b"\n")
+        if data
+        else e.sha256_hex(b""),
+    }
+    if allow_unscanned:
+        meta["unscanned"] = True
+    if keep_prefix is not None:
+        meta["kept_session_prefix"] = keep_prefix
+        meta["profile_sha256"] = profile_sha256
+    for key, value in (
+        ("capture_plan_sha256", capture_plan_sha256),
+        ("expectations_sha256", expectations_sha256),
+    ):
+        if value is not None:
+            if not e._digest(value):
+                raise ValueError()
+            meta[key] = value
+    contents["SEAL.json"] = e.canonical(meta) + b"\n"
+    contents["SHA256SUMS"] = "".join(
+        e.sha256_hex(value) + "  " + name + "\n" for name, value in sorted(contents.items())
+    ).encode("utf-8")
+    return contents
+
+
 def write_seal(
     dest: str,
     files: list,
     subject: str | None = None,
     allow_unscanned: bool = False,
     listed: tuple = (),
-    capture_plan_sha256=None,
-    expectations_sha256=None,
-    keep_prefix=None,
-    profile_sha256=None,
+    capture_plan_sha256: str | None = None,
+    expectations_sha256: str | None = None,
+    keep_prefix: str | None = None,
+    profile_sha256: str | None = None,
 ) -> e.Report:
+    """Write a sealed folder at `dest` from `files`. A refusal leaves no folder behind, or says
+    `seal folder may remain` when it cannot prove what it made is gone."""
     try:
-        keep_prefix = e.check_keep_prefix(keep_prefix)
-        if allow_unscanned:
-            keep_prefix = None  # no scan runs, so no name is kept under the prefix
-        elif keep_prefix is not None and not e._digest(profile_sha256):
-            raise ValueError()  # a kept prefix is recorded with the profile it came from
-        root = e.safe_path(dest)
-        contents = {}
-        paths = [e.safe_path(p) for p in files]
-        subject_path = e.safe_path(subject) if subject is not None else None
-        if subject_path is not None and subject_path not in paths:
-            paths.append(subject_path)
-        for path in paths:
-            name = path.name
-            if (
-                name in contents
-                or name in ("SEAL.json", "SHA256SUMS")
-                or any(c in name for c in "\r\n")
-            ):
-                raise ValueError()
-            data = e.read_bytes(path)
-            if not allow_unscanned and e.scan_text(data.decode("utf-8"), listed, keep_prefix):
-                raise ValueError()
-            contents[name] = data
-        data = contents[subject_path.name] if subject_path else b""
-        if subject_path and (not data or not data.endswith(b"\n")):
-            raise ValueError()
-        meta = {
-            "format": 1,
-            "created_utc": e.utc_now(),
-            "files": len(contents),
-            "subject": subject_path.name if subject_path else None,
-            "subject_bytes": len(data),
-            "subject_sha256": e.sha256_hex(data),
-            "subject_head_sha256": e.sha256_hex(data.split(b"\n")[-2] + b"\n")
-            if data
-            else e.sha256_hex(b""),
-        }
-        if allow_unscanned:
-            meta["unscanned"] = True
-        if keep_prefix is not None:
-            meta["kept_session_prefix"] = keep_prefix
-            meta["profile_sha256"] = profile_sha256
-        for key, value in (
-            ("capture_plan_sha256", capture_plan_sha256),
-            ("expectations_sha256", expectations_sha256),
-        ):
-            if value is not None:
-                if not e._digest(value):
-                    raise ValueError()
-                meta[key] = value
-        contents["SEAL.json"] = e.canonical(meta) + b"\n"
-        sums = "".join(
-            e.sha256_hex(value) + "  " + name + "\n" for name, value in sorted(contents.items())
-        ).encode("utf-8")
-        Path(root).mkdir(mode=0o700)
-        for name, value in contents.items():
-            _exclusive(root / name, value)
-            Path(root / name).chmod(0o400)
-        _exclusive(root / "SHA256SUMS", sums)
-        Path(root / "SHA256SUMS").chmod(0o400)
-        Path(root).chmod(0o500)
-        return e.verify_seal(root)
+        contents = _seal_contents(
+            files,
+            subject,
+            allow_unscanned,
+            listed,
+            capture_plan_sha256,
+            expectations_sha256,
+            keep_prefix,
+            profile_sha256,
+        )
+        return _write_checked(e.safe_path(dest), contents)
     except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
         return refused()
+
+
+def _write_checked(root: Path, contents: dict[str, bytes]) -> e.Report:
+    """Create the folder `root`, write `contents` into it, make it read-only and verify it. On a
+    refusal after the folder exists, remove what this call made."""
+    parentfd = os.open(root.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.mkdir(
+            root.name, 0o700, dir_fd=parentfd
+        )  # an existing destination fails here, untouched
+        try:
+            dirfd = os.open(
+                root.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parentfd
+            )
+        except OSError as exc:
+            report = _may_remain(refused())
+            if exc.errno in (errno.ELOOP, errno.ENOTDIR):  # a link or file swapped in
+                report.errors.append(NOT_NEW_FOLDER)
+            return report
+        try:
+            try:
+                made = os.fstat(dirfd)
+            except OSError:
+                return _may_remain(refused())
+            identity = (made.st_dev, made.st_ino)
+            # Residual gap: the name could be swapped between mkdir and open. Only a folder that
+            # looks freshly made by this user (ours, empty, no group or other access) is used; a
+            # swapped-in empty 0o700 folder of the same user cannot be told apart.
+            if (
+                not stat.S_ISDIR(made.st_mode)
+                or made.st_uid != os.getuid()
+                or made.st_mode & 0o077
+            ):
+                report = _may_remain(refused())
+                report.errors.append(NOT_NEW_FOLDER)
+                return report
+            try:
+                fresh = _is_empty(dirfd)
+            except OSError:  # the folder looks like ours: remove it if it is still empty
+                report = refused()
+                if not _discard(parentfd, root.name, dirfd, identity, [], {}):
+                    _may_remain(report)
+                return report
+            if not fresh:
+                report = _may_remain(refused())
+                report.errors.append(NOT_NEW_FOLDER)
+                return report
+            # The files this call created, with device and inode: the only ones it may remove.
+            written: list[tuple[str, tuple[int, int]]] = []
+            try:
+                for name, value in contents.items():
+                    written.append((name, _exclusive_at(dirfd, name, value)))
+                os.fchmod(dirfd, 0o500)
+                report = e.verify_seal(root)  # reads by path
+            except (OSError, ValueError, TypeError, UnicodeError, RecursionError):
+                report = refused()
+            if not report.ok and not _discard(
+                parentfd, root.name, dirfd, identity, written, contents
+            ):
+                _may_remain(report)
+            return report
+        finally:
+            os.close(dirfd)
+    finally:
+        os.close(parentfd)
+
+
+def _is_empty(dirfd: int) -> bool:
+    """True when the folder `dirfd` names holds no entry."""
+    with os.scandir(dirfd) as entries:
+        return next(entries, None) is None
+
+
+def _may_remain(report: e.Report) -> e.Report:
+    """Add the `seal folder may remain` refusal to `report` and return it."""
+    report.errors.append("seal folder may remain")
+    return report
+
+
+def _discard(
+    parentfd: int,
+    name: str,
+    dirfd: int,
+    identity: tuple[int, int],
+    written: list[tuple[str, tuple[int, int]]],
+    contents: dict[str, bytes],
+) -> bool:
+    """Remove the folder `name` this call made and the files it wrote; True when the folder is
+    gone. `written` pairs each written name with the device and inode it had; `contents` holds
+    the bytes written under each name. A file goes by name through the folder's own descriptor,
+    only while `_still_ours` holds. The folder name is removed only while it still shows the
+    kept device and inode. Residual gap: it could be swapped between that check
+    and the rmdir, but rmdir takes only an empty folder, so the worst case is an empty folder.
+    With nothing written, the folder's mode and entries are never changed. A written name that no
+    longer shows the file this call made is kept, and the folder with it."""
+    try:
+        kept = False
+        if written:
+            os.fchmod(dirfd, 0o700)
+            for entry, made in written:
+                try:
+                    same = _still_ours(dirfd, entry, made, contents[entry])
+                except FileNotFoundError:
+                    continue
+                except OSError:  # a link or other non-file now holds the name
+                    same = False
+                if not same:
+                    kept = True
+                    continue
+                # Residual gap: the name could be swapped between `_still_ours` and this unlink.
+                os.unlink(entry, dir_fd=dirfd)
+        if kept:
+            return False
+        found = os.stat(name, dir_fd=parentfd, follow_symlinks=False)
+        if not stat.S_ISDIR(found.st_mode) or (found.st_dev, found.st_ino) != identity:
+            return False
+        os.rmdir(name, dir_fd=parentfd)  # only an empty folder goes
+        return True
+    except OSError:
+        return False
 
 
 def redact_file(src: str, listed: tuple = (), keep_prefix: str | None = None) -> e.Report:

@@ -4,6 +4,7 @@ Bound role: independent reviewer. No provider calls; no writes except a `hold` l
 
 ## Floors
 - Run `observer_parity.py` and `capture_verify.py` before CLEAN (in a lane, `capture_verify.py --lane L --decisions D --journal J`, with the journal covering the capture's start time: a lane capture without a verified observer binding row is `[owner]`-grade); an observer seal without a matching chain is `[owner]`-grade.
+- `observer_parity.py --observer-tag` takes the observer role name as it appears after `assumed-role/` in the principal ARN, never an AWS CLI profile name. `no event matches the observer tag` is fixed by passing the right tag or fetching a later events window, not by dropping the check.
 - When the tracked profile sets `withhold_field`, run `capture_verify.py --profile P` on every capture as well: it is the withholding check (`formats.md` § `Withheld fields`). A refusal, or a warning that a listed path matched nothing in a read the run called, is a finding until the owner explains it (a mistyped key's case is the usual cause). Without `--profile`, the check does not look at withholding, so a pass without it says nothing about withheld fields.
 - Label every claim `[me]` (recomputed from raw files), `[obs]` (observer seal) or `[owner]` (owner's word). Never CLEAN on `[owner]` alone. No `[obs]` seal taken after the change means no CLEAN.
 - Never quote a scanned string. Report file, line and kind only.

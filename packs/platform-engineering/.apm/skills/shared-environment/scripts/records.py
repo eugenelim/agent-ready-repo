@@ -151,8 +151,11 @@ def push(profile: dict, seal: str, executor=capture.default_executor) -> e.Repor
     try:
         cfg = config(profile)
         root = e.safe_path(seal)
-        if not PART.fullmatch(root.name) or not e.verify_seal(root).ok:
+        verified = e.verify_seal(root) if PART.fullmatch(root.name) else None
+        if verified is None or not verified.ok:
             raise RecordsError("seal invalid")
+        if verified.info.get("unscanned"):
+            raise RecordsError("seal unscanned")  # never shared: the redaction scan did not run
         names = sorted(p.name for p in root.iterdir())
         if (
             not names
@@ -302,8 +305,11 @@ def pull(
             Path(out).chmod(0o400)
         for seal in sorted({s for s, _, _ in found}):
             Path(root / seal).chmod(0o500)
-            if not e.verify_seal(root / seal).ok:
+            verified = e.verify_seal(root / seal)
+            if not verified.ok:
                 raise RecordsError("pulled seal does not verify")
+            if verified.info.get("unscanned"):
+                r.warnings.append("unscanned seal: " + seal)
             r.info["seals"].append(seal)
         Path(root).chmod(0o500)
     except (RecordsError, OSError, ValueError, capture.OutputLimit) as error:

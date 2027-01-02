@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from test_capture import with_credential
+
 SCRIPTS = (
     Path(__file__).resolve().parents[3] / ".apm" / "skills" / "shared-environment" / "scripts"
 )
@@ -350,7 +352,7 @@ class CaptureCoverageTests(EventsFilesTests):
         result = cap.run_capture(frozen, profile, run, executor)
         self.assertTrue(result.ok, result.errors)
         seal = self.root / (name + "-seal")
-        self.assertTrue(cap.seal_capture(run, seal).ok)
+        self.assertTrue(cap.seal_capture(run, seal, profile=with_credential(self.profile)).ok)
         return str(seal)
 
     def sweep(self, seals, start=WIN[0], end=WIN[1], *extra, **kw):
