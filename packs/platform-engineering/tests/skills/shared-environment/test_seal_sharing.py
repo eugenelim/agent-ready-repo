@@ -452,6 +452,47 @@ class SealCleanupTests(Base):
         self.assertIn(MAY_REMAIN, r.errors)
         self.assertEqual(moved.stat().st_nlink, 2)
 
+    def fail_second_fsync(self, action) -> object:
+        """Run a seal whose second `fsync` does `action(path of the file being written)` and
+        then fails. Returns the report."""
+        real_fsync = os.fsync
+        calls = []
+
+        def failing_fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                ino = os.fstat(fd).st_ino
+                action(next(p for p in self.dest.iterdir() if p.stat().st_ino == ino))
+                raise OSError("disk full")
+            real_fsync(fd)
+
+        with patch.object(envwrite.os, "fsync", failing_fsync):
+            return self.seal()
+
+    def test_a_write_error_never_removes_a_file_changed_in_place(self) -> None:
+        kept = {}
+
+        def change(path: Path) -> None:  # other bytes of the same length, same inode
+            kept["name"] = path.name
+            kept["data"] = bytes(255 - b for b in path.read_bytes())
+            path.write_bytes(kept["data"])
+
+        r = self.fail_second_fsync(change)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual((self.dest / kept["name"]).read_bytes(), kept["data"])
+
+    def test_a_write_error_never_removes_a_link_put_over_the_name(self) -> None:
+        kept = {}
+
+        def link(path: Path) -> None:
+            kept["name"] = path.name
+            path.rename(self.root / "moved-out")
+            path.symlink_to(self.root / "moved-out")
+
+        r = self.fail_second_fsync(link)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertTrue((self.dest / kept["name"]).is_symlink())
+
     def test_a_write_error_after_a_file_was_written_removes_the_folder(self) -> None:
         calls = []
         real_fsync = os.fsync

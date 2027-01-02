@@ -60,19 +60,18 @@ def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
     file is made and changed only through its own descriptor, never by path. Returns the file's
     device and inode."""
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dirfd)
+    done = 0  # bytes written so far
     try:
-        view = memoryview(data)
-        while view:
-            view = view[os.write(fd, view) :]
+        while done < len(data):
+            done += os.write(fd, memoryview(data)[done:])
         os.fsync(fd)
         os.fchmod(fd, 0o400)
         made = os.fstat(fd)
         return (made.st_dev, made.st_ino)
     except BaseException:
         made = os.fstat(fd)
-        now = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
-        # Still open, so the inode is ours; a second name means it is not only ours.
-        if (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino) and now.st_nlink == 1:
+        # The same rule as clean-up: only a name still showing exactly this file goes.
+        if _still_ours(dirfd, name, (made.st_dev, made.st_ino), data[:done]):
             os.unlink(name, dir_fd=dirfd)
         raise
     finally:
