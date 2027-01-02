@@ -326,6 +326,40 @@ class SealCleanupTests(Base):
         self.assertEqual(outside.read_bytes(), b"outside")
         self.assertEqual(stat.S_IMODE(outside.stat().st_mode), 0o640)
 
+    def test_a_link_to_the_written_file_put_over_its_name_is_never_removed(self) -> None:
+        def link(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "note.txt").rename(self.root / "moved-note")
+            (root / "note.txt").symlink_to(self.root / "moved-note")
+
+        r = self.refuse_with(link)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertTrue((self.dest / "note.txt").is_symlink())
+        self.assertEqual((self.root / "moved-note").read_bytes(), b"hello\n")
+
+    def test_a_hard_link_to_the_written_file_put_back_under_its_name_is_never_removed(
+        self,
+    ) -> None:
+        def relink(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "note.txt").rename(self.root / "moved-note")
+            os.link(self.root / "moved-note", root / "note.txt")
+
+        r = self.refuse_with(relink)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual((self.dest / "note.txt").read_bytes(), b"hello\n")
+        self.assertEqual((self.root / "moved-note").stat().st_nlink, 2)
+
+    def test_a_fifo_put_over_a_written_name_is_kept_without_blocking(self) -> None:
+        def fifo(root: Path) -> None:
+            root.chmod(0o700)
+            (root / "note.txt").unlink()
+            os.mkfifo(root / "note.txt", 0o600)
+
+        r = self.refuse_with(fifo)
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertTrue(stat.S_ISFIFO((self.dest / "note.txt").lstat().st_mode))
+
     def test_a_copy_with_the_same_bytes_put_over_a_written_name_is_never_removed(self) -> None:
         def copy(root: Path) -> None:
             root.chmod(0o700)

@@ -80,14 +80,16 @@ def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
 
 def _still_ours(dirfd: int, name: str, identity: tuple[int, int], data: bytes) -> bool:
     """True when `name` in the folder `dirfd` is a regular file with the device and inode this
-    call recorded and exactly the bytes it wrote. The bytes guard a file system that reuses a
-    freed inode number for a file made later under the same name; one file is open at a time."""
+    call recorded, no other name, and exactly the bytes it wrote. On a file system that reuses
+    freed inode numbers, the bytes keep a file made later under the same name unless it holds
+    exactly the written bytes. The name is opened without following a link and without
+    blocking on a FIFO; one file is open at a time."""
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dirfd)
     try:
         now = os.fstat(fd)
         if not stat.S_ISREG(now.st_mode) or (now.st_dev, now.st_ino) != identity:
             return False
-        if now.st_size != len(data):
+        if now.st_nlink != 1 or now.st_size != len(data):  # a second name: not only ours
             return False
         chunks, total = [], 0
         while total <= len(data):
