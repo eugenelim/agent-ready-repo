@@ -71,7 +71,8 @@ def _exclusive_at(dirfd: int, name: str, data: bytes) -> tuple[int, int]:
     except BaseException:
         made = os.fstat(fd)
         now = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
-        if (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino):  # still open: ours
+        # Still open, so the inode is ours; a second name means it is not only ours.
+        if (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino) and now.st_nlink == 1:
             os.unlink(name, dir_fd=dirfd)
         raise
     finally:

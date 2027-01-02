@@ -7,6 +7,7 @@ import os
 import stat
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -356,7 +357,16 @@ class SealCleanupTests(Base):
             (root / "note.txt").unlink()
             os.mkfifo(root / "note.txt", 0o600)
 
-        r = self.refuse_with(fifo)
+        done: list = []
+        worker = threading.Thread(target=lambda: done.append(self.refuse_with(fifo)), daemon=True)
+        worker.start()
+        worker.join(timeout=10)
+        blocked = worker.is_alive()
+        if blocked:  # release the reader so a failing run ends instead of hanging
+            os.close(os.open(self.dest / "note.txt", os.O_WRONLY | os.O_NONBLOCK))
+            worker.join(timeout=10)
+        self.assertFalse(blocked, "write_seal blocked on the FIFO")
+        r = done[0]
         self.assertIn(MAY_REMAIN, r.errors)
         self.assertTrue(stat.S_ISFIFO((self.dest / "note.txt").lstat().st_mode))
 
@@ -421,6 +431,26 @@ class SealCleanupTests(Base):
         self.assertIn(MAY_REMAIN, r.errors)
         kept = [p for p in self.dest.iterdir() if p.read_bytes() == b"foreign"]
         self.assertEqual(len(kept), 1)
+
+    def test_a_write_error_never_removes_a_name_put_back_as_a_hard_link(self) -> None:
+        real_fsync = os.fsync
+        calls = []
+        moved = self.root / "moved-out"
+
+        def relinking_fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                ino = os.fstat(fd).st_ino
+                target = next(p for p in self.dest.iterdir() if p.stat().st_ino == ino)
+                target.rename(moved)
+                os.link(moved, target)
+                raise OSError("disk full")
+            real_fsync(fd)
+
+        with patch.object(envwrite.os, "fsync", relinking_fsync):
+            r = self.seal()
+        self.assertIn(MAY_REMAIN, r.errors)
+        self.assertEqual(moved.stat().st_nlink, 2)
 
     def test_a_write_error_after_a_file_was_written_removes_the_folder(self) -> None:
         calls = []
